@@ -317,7 +317,8 @@ function MessageItemImpl({ message, phase, elapsed, isLast, busy, onAsk, onRetry
 
         {!streaming && message.timeline && message.timeline.length > 0 && <ExecutionTimeline stages={message.timeline} />}
         {!streaming && message.decision?.kind === 'rebalance' && (
-          <RebalanceDecision decision={message.decision as AiRebalanceDecision} onRetry={isLast && !busy ? onRetry : undefined} />
+          <RebalanceDecision decision={message.decision as AiRebalanceDecision} onRetry={isLast && !busy ? onRetry : undefined}
+            scopeInText={message.content?.includes('Phạm vi: chỉ cuốn')} />
         )}
         {!streaming && message.decision?.kind !== 'rebalance' && (
           <CopilotDecision decision={message.decision as AiDecision | null | undefined} onDraft={isLast ? onAsk : undefined} disabled={busy} />

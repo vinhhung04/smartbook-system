@@ -494,6 +494,7 @@ export interface AiRebalanceWarehouse {
   shortage_qty: number;
   surplus_variants: number;
   surplus_qty: number;
+  available_qty?: number | null;
   forecast_demand_qty: number;
   incoming_qty: number;
   outgoing_qty: number;

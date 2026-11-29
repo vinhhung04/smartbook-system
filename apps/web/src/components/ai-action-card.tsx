@@ -419,7 +419,7 @@ export function ActionCard({ action, onConfirmed, onCancelled }: ActionCardProps
       { label: 'Chi phí mua', value: `${fmt(Math.round(cost))} ₫` },
     ];
     if (metrics.shortage_covered_pct !== undefined && metrics.shortage_covered_pct !== null) {
-      why.push({ tone: 'info', text: `Phương án đáp ứng ${metrics.shortage_covered_pct}% thiếu hụt; còn thiếu ${metrics.remaining_shortage_qty ?? '—'} bản.` });
+      why.push({ tone: 'info', text: `Phương án đáp ứng ${Number(metrics.shortage_covered_pct).toLocaleString('vi-VN')}% thiếu hụt; còn thiếu ${metrics.remaining_shortage_qty ?? '—'} bản.` });
     }
     if (proposals.length) why.push({ tone: 'warning', text: `${proposals.length} việc cần Manager khác phối hợp: chỉ là đề xuất, sẽ không được tạo.` });
     onConfirmEffect = [

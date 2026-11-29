@@ -57,8 +57,17 @@ function Stat({ label, value }: { label: string; value: string }) {
 /** Stages the backend reports as completed for this turn - nothing is marked done ahead of it. */
 export function ExecutionTimeline({ stages }: { stages?: AiTimelineStage[] }) {
   if (!stages?.length) return null;
+  // one line by default: nine chips on every turn crowded the answer (demo review 2026-11-29)
+  const run = stages.filter((s) => s.status !== 'skipped');
+  const done = run.filter((s) => s.status === 'done').length;
+  const problems = run.length - done;
   return (
-    <ol aria-label="Tiến trình xử lý" data-testid="rebalance-timeline" className="flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
+    <details data-testid="rebalance-timeline-summary" className="text-[12px] text-muted-foreground">
+      <summary className="inline-flex cursor-pointer items-center gap-1">
+        {problems ? <AlertTriangle className="h-3 w-3 text-amber-600" aria-hidden="true" /> : <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
+        Đã xử lý {done}/{run.length} bước{problems ? ` · ${problems} bước có cảnh báo` : ''}
+      </summary>
+    <ol aria-label="Tiến trình xử lý" data-testid="rebalance-timeline" className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
       {stages.map((s) => (
         <li key={s.key} data-status={s.status}
           className={cn('inline-flex items-center gap-1', s.status === 'done' ? 'text-foreground/80' : s.status === 'failed' ? 'text-rose-700 dark:text-rose-300' : 'text-muted-foreground/70')}>
@@ -71,6 +80,7 @@ export function ExecutionTimeline({ stages }: { stages?: AiTimelineStage[] }) {
         </li>
       ))}
     </ol>
+    </details>
   );
 }
 
@@ -164,7 +174,11 @@ function DiffRow({ row: [label, a, b, diff, t], kind }: {
   );
 }
 
-export function RebalanceDecision({ decision, onRetry }: { decision?: AiRebalanceDecision | null; onRetry?: () => void }) {
+export function RebalanceDecision({ decision, onRetry, scopeInText }: {
+  decision?: AiRebalanceDecision | null; onRetry?: () => void;
+  /** the answer text already opens with the one-book scope line */
+  scopeInText?: boolean;
+}) {
   if (!decision || decision.kind !== 'rebalance') return null;
   if (decision.error) {
     const denied = decision.permission_denied;
@@ -198,24 +212,21 @@ export function RebalanceDecision({ decision, onRetry }: { decision?: AiRebalanc
   const cmp = decision.comparison;
   const showBudget = decision.budget_vnd !== null && decision.budget_vnd !== undefined;
   const optionLabel = (code?: string | null) => options.find((o) => o.code === code)?.label ?? code ?? NONE;
-  return (
-    <div className="space-y-3" data-testid="rebalance-decision">
-      {decision.book && (
-        <p data-testid="rebalance-book-scope" className="text-[12px] text-muted-foreground">
-          Phạm vi: chỉ cuốn <span className="font-medium text-foreground">{decision.book.title}</span> — các số dưới đây không phải của cả kho.
-        </p>
-      )}
-      {decision.conclusion && <p className="text-[14px] font-medium leading-relaxed text-foreground">{decision.conclusion}</p>}
+  const oneBook = Boolean(decision.book);
+  const cards: { key: CardKey; node: React.ReactNode }[] = [];
 
-      {d && (
+  if (d) cards.push({ key: 'diagnosis', node: (
         <Card title="Chẩn đoán tồn kho" icon={<Warehouse className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-diagnosis">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat label="Kho được phân tích" value={num(d.warehouses_analyzed)} />
-            <Stat label="Đầu sách thiếu" value={num(d.shortage_variants)} />
-            <Stat label="Đầu sách dư" value={num(d.surplus_variants)} />
-            <Stat label="Nhu cầu dự kiến (bản)" value={num(d.forecast_demand_qty)} />
-          </div>
-          <ul className="mt-2.5 divide-y divide-border/70 text-[12.5px]">
+          {/* one book: "Đầu sách thiếu 2" is the same title at two warehouses, so the tiles say nothing */}
+          {!oneBook && (
+            <div className="mb-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Stat label="Kho được phân tích" value={num(d.warehouses_analyzed)} />
+              <Stat label="Đầu sách thiếu" value={num(d.shortage_variants)} />
+              <Stat label="Đầu sách dư" value={num(d.surplus_variants)} />
+              <Stat label="Nhu cầu dự kiến (bản)" value={num(d.forecast_demand_qty)} />
+            </div>
+          )}
+          <ul className="divide-y divide-border/70 text-[12.5px]">
             {d.per_warehouse.map((w) => (
               <li key={w.warehouse_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1.5">
                 <span className="flex items-center gap-1.5 font-medium text-foreground">
@@ -223,15 +234,17 @@ export function RebalanceDecision({ decision, onRetry }: { decision?: AiRebalanc
                   <Tag tone={w.access === 'WRITE' ? 'border-border text-muted-foreground' : PERMISSION.PROPOSAL_ONLY.tone}>{ACCESS_LABEL[w.access] ?? w.access}</Tag>
                 </span>
                 <span className="tabular-nums text-muted-foreground">
-                  thiếu {w.shortage_qty} bản ({w.shortage_variants} đầu sách) · dư {w.surplus_qty} bản ({w.surplus_variants}) · nhu cầu {num(w.forecast_demand_qty)}
+                  {oneBook
+                    ? `tồn ${num(w.available_qty)} · thiếu ${w.shortage_qty} · dư ${w.surplus_qty} bản`
+                    : `thiếu ${w.shortage_qty} bản (${w.shortage_variants} đầu sách) · dư ${w.surplus_qty} bản (${w.surplus_variants}) · nhu cầu ${num(w.forecast_demand_qty)}`}
                 </span>
               </li>
             ))}
           </ul>
         </Card>
-      )}
+  ) });
 
-      {transfers.length > 0 && (
+  if (transfers.length > 0) cards.push({ key: 'transfers', node: (
         <Card title="Cơ hội điều chuyển" icon={<Truck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-transfers">
           <ul className="divide-y divide-border/70 text-[12.5px]">
             {transfers.map((t, i) => (
@@ -251,16 +264,16 @@ export function RebalanceDecision({ decision, onRetry }: { decision?: AiRebalanc
             ))}
           </ul>
         </Card>
-      )}
+  ) });
 
-      {options.length > 0 && (
+  if (options.length > 0) cards.push({ key: 'options', node: (
         <Card title="So sánh phương án" icon={<Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-comparison">
           <OptionsTable options={options} />
           {decision.recommendation?.rule && <p className="mt-2 text-[11.5px] text-muted-foreground">Quy tắc xếp hạng: {decision.recommendation.rule}</p>}
         </Card>
-      )}
+  ) });
 
-      {showBudget && best && (
+  if (showBudget && best) cards.push({ key: 'budget', node: (
         <Card title="Phân bổ ngân sách mua mới" icon={<ClipboardCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-budget">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Stat label="Ngân sách" value={vnd(decision.budget_vnd)} />
@@ -276,9 +289,9 @@ export function RebalanceDecision({ decision, onRetry }: { decision?: AiRebalanc
             </p>
           )}
         </Card>
-      )}
+  ) });
 
-      {cmp && (
+  if (cmp) cards.push({ key: 'whatif', node: (
         <Card title="So sánh kịch bản (trước → sau)" icon={<Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-whatif">
           <div className="-mx-3.5 overflow-x-auto px-3.5 sm:-mx-4 sm:px-4">
             <table className="w-full min-w-[340px] border-collapse text-[12.5px] [&_td]:whitespace-nowrap">
@@ -316,22 +329,60 @@ export function RebalanceDecision({ decision, onRetry }: { decision?: AiRebalanc
           </div>
           {cmp.executable && <p className="mt-2 text-[11.5px] text-muted-foreground">"Phần bạn tự thực hiện được": phương án không cần kho khác phối hợp.</p>}
         </Card>
+  ) });
+
+  // Only the cards this turn is about; the rest stay one click away (demo review 2026-11-29:
+  // every turn re-drew all five cards, burying the new figures two screens down).
+  const wanted = shownCards(decision.focus);
+  let shown = wanted ? cards.filter((c) => wanted.includes(c.key)) : cards;
+  if (!shown.length && wanted?.length) shown = cards.slice(0, 1);
+  const more = cards.filter((c) => !shown.includes(c));
+  const TITLE: Record<CardKey, string> = {
+    diagnosis: 'Chẩn đoán tồn kho', transfers: 'Cơ hội điều chuyển', options: 'So sánh phương án',
+    budget: 'Phân bổ ngân sách', whatif: 'So sánh kịch bản',
+  };
+  return (
+    <div className="space-y-3" data-testid="rebalance-decision">
+      {decision.book && !scopeInText && (
+        <p data-testid="rebalance-book-scope" className="text-[12px] text-muted-foreground">
+          Phạm vi: chỉ cuốn <span className="font-medium text-foreground">{decision.book.title}</span> — các số dưới đây không phải của cả kho.
+        </p>
+      )}
+      {shown.map((c) => <div key={c.key}>{c.node}</div>)}
+      {more.length > 0 && (
+        <details data-testid="rebalance-more" className="group rounded-xl border border-dashed border-border px-3.5 py-2">
+          <summary className="cursor-pointer text-[12.5px] font-medium text-muted-foreground">
+            Xem thêm số liệu: {more.map((c) => TITLE[c.key]).join(', ')}
+          </summary>
+          <div className="mt-2.5 space-y-3">{more.map((c) => <div key={c.key}>{c.node}</div>)}</div>
+        </details>
       )}
 
-      {(decision.assumptions?.length ?? 0) > 0 && (
+      {((decision.assumptions?.length ?? 0) > 0 || decision.evidence?.source) && (
         <details className="text-[12px] text-muted-foreground">
-          <summary className="cursor-pointer">Giả định và giới hạn dữ liệu</summary>
+          <summary className="cursor-pointer">Giả định, giới hạn và nguồn dữ liệu</summary>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
-            {decision.assumptions!.map((a) => <li key={a}>{a}</li>)}
+            {(decision.assumptions ?? []).map((a) => <li key={a}>{a}</li>)}
             {decision.data_quality?.transfer_lead_time_days == null && <li>Thời gian điều chuyển: {NONE} (chưa đủ lịch sử).</li>}
+            {decision.evidence?.source && <li>Nguồn: {decision.evidence.source}</li>}
           </ul>
         </details>
       )}
-      {decision.evidence?.retrieved_at && (
-        <p className="text-[11.5px] text-muted-foreground">Nguồn: {decision.evidence.source} · truy xuất {new Date(decision.evidence.retrieved_at).toLocaleString('vi-VN')}</p>
-      )}
     </div>
   );
+}
+
+type CardKey = 'diagnosis' | 'transfers' | 'options' | 'budget' | 'whatif';
+
+/** The cards a turn is about, from its focus; null (older answers without a focus) shows every card. */
+function shownCards(focus?: string[] | null): CardKey[] | null {
+  if (!focus?.length) return null;
+  const f = new Set(focus);
+  if (f.has('CREATE_DRAFT') || f.has('CONFIRM_ACTION')) return [];  // the draft card is the answer
+  if (f.has('WHAT_IF') || f.has('BUDGET_OPTIMIZATION')) return ['budget', 'whatif'];
+  if (f.has('DECISION_COMPARISON') || f.has('HYBRID_DECISION')) return ['transfers', 'options'];
+  if (f.has('DECISION_EXPLANATION')) return ['options'];
+  return ['diagnosis', 'transfers'];
 }
 
 /** G. What confirming the draft really did: request codes, statuses, what another manager must do. */
