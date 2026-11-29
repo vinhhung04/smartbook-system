@@ -15,4 +15,4 @@ Danh sách cập nhật nằm ở trang Chi nhánh trên website.
 
 ## Kho sách của SmartBook có tiếp bạn đọc không?
 
-Không. Ngoài các chi nhánh, SmartBook có các kho lưu trữ và phân phối (Kho Ha Noi, Kho HCM Chinh, Kho Đà Nẵng, Kho Cần Thơ). Kho dùng cho nghiệp vụ nhập, cất trữ, điều chuyển và xuất sách, không phải nơi phục vụ bạn đọc. Bạn đọc mượn, nhận sách đặt trước và trả sách tại các chi nhánh.
+Không. Ngoài các chi nhánh, SmartBook có các kho lưu trữ và phân phối (Kho Hà Nội, Kho HCM Chính, Kho Đà Nẵng, Kho Cần Thơ). Kho dùng cho nghiệp vụ nhập, cất trữ, điều chuyển và xuất sách, không phải nơi phục vụ bạn đọc. Bạn đọc mượn, nhận sách đặt trước và trả sách tại các chi nhánh.
