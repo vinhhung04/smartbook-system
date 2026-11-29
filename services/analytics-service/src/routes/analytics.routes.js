@@ -62,6 +62,7 @@ router.get('/weeding-suggestions', declareDataScope('WAREHOUSE_SCOPED'), authent
 
 router.use(authenticateToken, readAnalytics);
 
+router.get('/warehouses', declareDataScope('WAREHOUSE_SCOPED'), attachWarehouseScope(), analyticsController.getWarehouseOptions);
 router.get('/dashboard/kpis', declareDataScope('WAREHOUSE_SCOPED'), attachWarehouseScope(), analyticsController.getDashboardKpis);
 router.get('/borrow-trends', declareDataScope('WAREHOUSE_SCOPED'), readBorrowAnalytics, attachWarehouseScope(), analyticsController.getBorrowTrends);
 router.get('/top-books', declareDataScope('WAREHOUSE_SCOPED'), attachWarehouseScope(), analyticsController.getTopBooks);

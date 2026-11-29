@@ -129,6 +129,18 @@ function scopeParam(req) {
   return req.warehouseScope ? [...req.warehouseScope] : null;
 }
 
+const getWarehouseOptions = asyncHandler(async (req, res) => {
+  const data = await query(
+    inventoryPool,
+    `SELECT id::text AS id, code, name
+     FROM warehouses
+     WHERE ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
+     ORDER BY code, id`,
+    [scopeParam(req)],
+  );
+  res.json({ data });
+});
+
 // Borrow-domain figures (loans, reservations, fines) need analytics.borrow.read,
 // like /overdue-summary: a MANAGER does not hold it. A service-key
 // call (no req.user) and a superuser see them.
@@ -1935,6 +1947,7 @@ module.exports = {
   getTopBooks,
   getOverdueSummary,
   getFineSummary,
+  getWarehouseOptions,
   getWarehouseStockRisk,
   getWarehouseStockItems,
   getReorderSuggestions,

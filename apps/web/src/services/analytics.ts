@@ -340,6 +340,10 @@ export function getWarehouseStockRisk(params?: WarehouseParam) {
   return unwrap<WarehouseStockRiskItem[]>(gatewayAPI.get('/analytics/warehouse-stock-risk', { params }));
 }
 
+export function getWarehouseOptions() {
+  return unwrap<Array<{ id: string; code: string; name: string }>>(gatewayAPI.get('/analytics/warehouses'));
+}
+
 export function getReservationFunnel(params?: WarehouseParam) {
   return unwrap<ReservationFunnel>(gatewayAPI.get('/analytics/reservation-funnel', { params }));
 }
@@ -352,7 +356,7 @@ export function getAgingInventory(params?: { days?: number; limit?: number }) {
   return unwrap<AgingInventoryData>(gatewayAPI.get('/analytics/aging-inventory', { params }));
 }
 
-export function getWeedingSuggestions(params?: { days?: number; limit?: number }) {
+export function getWeedingSuggestions(params?: WarehouseParam & { days?: number; limit?: number }) {
   return unwrap<WeedingSuggestionsData>(gatewayAPI.get('/analytics/weeding-suggestions', { params }));
 }
 
@@ -371,6 +375,7 @@ export const analyticsService = {
   getOverdueSummary,
   getFineSummary,
   getWarehouseStockRisk,
+  getWarehouseOptions,
   getReservationFunnel,
   getReorderSuggestions,
   getAgingInventory,
