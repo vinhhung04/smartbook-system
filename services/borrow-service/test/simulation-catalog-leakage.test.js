@@ -6,13 +6,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { buildManifest, withExpansion, SQL_PATH } = require('../prisma/simulation/build-catalog-manifest');
-const EXPANSION_PATH = path.resolve(__dirname, '../../../data/catalog-expansion-books.json');
+const { buildManifest, withExpansion, enrichmentIsbns, SQL_PATH, EXPANSION_PATH } = require('../prisma/simulation/build-catalog-manifest');
 const manifest = require('../prisma/simulation/catalog-manifest.json');
 
-test('catalog-manifest.json is in sync with the enrichment SQL and data/catalog-expansion-books.json', { skip: !fs.existsSync(SQL_PATH) && 'catalog SQL not present (container build)' }, () => {
-  const base = buildManifest(fs.readFileSync(SQL_PATH, 'utf8'));
-  const expected = fs.existsSync(EXPANSION_PATH) ? withExpansion(base, JSON.parse(fs.readFileSync(EXPANSION_PATH, 'utf8'))) : base;
+const sourcesPresent = fs.existsSync(SQL_PATH) && fs.existsSync(EXPANSION_PATH);
+test('catalog-manifest.json is in sync with the enrichment SQL and data/catalog-expansion-books.json', { skip: !sourcesPresent && 'catalog sources not present (container build)' }, () => {
+  const sql = fs.readFileSync(SQL_PATH, 'utf8');
+  const expected = withExpansion(buildManifest(sql), JSON.parse(fs.readFileSync(EXPANSION_PATH, 'utf8')), enrichmentIsbns(sql));
   assert.deepEqual(expected, manifest);
 });
 
