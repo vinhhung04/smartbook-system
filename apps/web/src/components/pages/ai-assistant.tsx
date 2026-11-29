@@ -578,7 +578,8 @@ export function AIAssistantPage() {
           {/* Kept mounted while the Action Center is open: a streaming answer and the reading position survive the switch. */}
           <TabsContent value="chat" forceMount className="relative flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
             <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
-            <div ref={scrollRef} data-assistant-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {/* Keep absolutely positioned message labels inside the conversation's scroll area. */}
+            <div ref={scrollRef} data-assistant-scroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <div ref={contentRef}
                 className={cn('mx-auto flex w-full max-w-[50rem] 2xl:max-w-[56rem] flex-col px-5 pb-8 pt-6 sm:px-6', messages.length === 0 && 'min-h-full justify-center')}>
                 {messages.length === 0 ? (
