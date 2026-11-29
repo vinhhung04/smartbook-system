@@ -70,7 +70,13 @@ function provenance(options) {
 function unitCostByVariant() {
   const { manifestBuilder } = simulationModules();
   const sql = fs.readFileSync(manifestBuilder.SQL_PATH, 'utf8');
-  return new Map(manifestBuilder.parseInserts(sql, 'book_variants').map((row) => [row.id, Number(row.unit_cost)]));
+  const costs = new Map(manifestBuilder.parseInserts(sql, 'book_variants').map((row) => [row.id, Number(row.unit_cost)]));
+  // the expansion titles (data/catalog-expansion-books.json) are in the manifest since 2026-11-30
+  if (manifestBuilder.EXPANSION_PATH && fs.existsSync(manifestBuilder.EXPANSION_PATH)) {
+    const list = JSON.parse(fs.readFileSync(manifestBuilder.EXPANSION_PATH, 'utf8'));
+    for (const [id, cost] of manifestBuilder.expansionUnitCosts(list)) if (!costs.has(id)) costs.set(id, cost);
+  }
+  return costs;
 }
 
 function observedDataset(overrides = {}) {
