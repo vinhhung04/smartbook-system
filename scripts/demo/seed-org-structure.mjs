@@ -25,7 +25,7 @@ function readEnvVar(name, fallback) {
   const match = readFileSync(envPath, "utf8").match(new RegExp(`^${name}=(.*)$`, "m"));
   return match ? match[1].trim() : fallback;
 }
-const dbUser = readEnvVar("DB_USER", "user");
+const dbUser = readEnvVar("DB_USER", readEnvVar("POSTGRES_USER", "user"));
 const DB = { auth: readEnvVar("AUTH_DB_NAME", "auth_db"), inventory: readEnvVar("INVENTORY_DB_NAME", "inventory_db") };
 
 function psql(database, sql) {

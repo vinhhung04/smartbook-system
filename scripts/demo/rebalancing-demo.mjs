@@ -36,7 +36,7 @@ if (["production", "prod"].includes(String(readEnvVar("NODE_ENV", process.env.NO
   process.exit(2);
 }
 
-const dbUser = readEnvVar("DB_USER", "user");
+const dbUser = readEnvVar("DB_USER", readEnvVar("POSTGRES_USER", "user"));
 const DB = {
   auth: readEnvVar("AUTH_DB_NAME", "auth_db"),
   inventory: readEnvVar("INVENTORY_DB_NAME", "inventory_db"),
