@@ -19,8 +19,9 @@ const BASIS: Record<RecognitionCandidate['match_basis'], string> = {
   VISUAL_ONLY: 'Khớp hình ảnh bìa',
 };
 
-function Candidate({ c, choosable, chosen, onChoose }: {
+function Candidate({ c, choosable, chosen, onChoose, staffView }: {
   c: RecognitionCandidate; choosable: boolean; chosen: boolean; onChoose?: (c: RecognitionCandidate) => void;
+  staffView?: boolean;
 }) {
   const avail = c.availability;
   return (
@@ -47,10 +48,12 @@ function Candidate({ c, choosable, chosen, onChoose }: {
         {avail ? (
           <p className="text-[11px] text-foreground">
             {/* public pickup branches, as readers see them - not the warehouses a staff member manages */}
+            {/* "8 bản tại chi nhánh Hà Nội" next to "12 bản ở Kho Đà Nẵng" read as a contradiction (2026-11-29) */}
             {avail.available_quantity
-              ? `Độc giả mượn được ${avail.available_quantity} bản tại chi nhánh`
-              : 'Chưa có bản nào cho độc giả mượn tại chi nhánh'}
-            {avail.branches.length > 0 && `: ${avail.branches.map((b) => `${b.name}: ${b.available_quantity}`).join('; ')}`}
+              ? `Sẵn cho độc giả mượn tại chi nhánh: ${avail.available_quantity} bản`
+              : 'Chi nhánh chưa có bản nào cho độc giả mượn'}
+            {avail.branches.length > 0 && ` (${avail.branches.map((b) => `${b.name}: ${b.available_quantity}`).join('; ')})`}
+            {staffView && <span className="text-muted-foreground"> · chưa tính tồn ở kho nội bộ</span>}
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -70,8 +73,10 @@ function Candidate({ c, choosable, chosen, onChoose }: {
   );
 }
 
-export function BookRecognitionCard({ recognition, chosenBookId, onChoose, onRetake }: {
+export function BookRecognitionCard({ recognition, chosenBookId, onChoose, onRetake, staffView }: {
   recognition: BookRecognition;
+  /** staff page: say the branch count leaves out internal warehouses */
+  staffView?: boolean;
   chosenBookId?: string | null;
   onChoose?: (candidate: RecognitionCandidate) => void;
   onRetake?: () => void;
@@ -95,7 +100,7 @@ export function BookRecognitionCard({ recognition, chosenBookId, onChoose, onRet
         <ul className="space-y-1.5">
           {shown.map((c) => (
             <Candidate key={c.book_id} c={c} choosable={recognition.status === 'AMBIGUOUS'}
-              chosen={chosenBookId === c.book_id} onChoose={onChoose} />
+              chosen={chosenBookId === c.book_id} onChoose={onChoose} staffView={staffView} />
           ))}
         </ul>
       ) : (

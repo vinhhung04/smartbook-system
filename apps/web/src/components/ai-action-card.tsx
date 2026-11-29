@@ -470,6 +470,8 @@ export function ActionCard({ action, onConfirmed, onCancelled }: ActionCardProps
     );
   }
 
+  const planRisk = isRebalance ? String(((p.option_metrics || {}) as Record<string, unknown>).risk_level || '') : '';
+  const shownRisk = planRisk in RISK_LABEL ? planRisk : action.risk;
   const warnings = (action.warnings || []).filter((w) => !(needsAssignee && /người thực hiện/i.test(w)));
   const sources = (p.sources || action.sources || []).map((s: any) => (typeof s === 'string' ? s : s?.name)).filter(Boolean);
 
@@ -490,7 +492,9 @@ export function ActionCard({ action, onConfirmed, onCancelled }: ActionCardProps
       facts={facts}
       badges={(
         <>
-          <StatusBadge label={RISK_LABEL[action.risk] ?? action.risk} variant={getStatusVariant('pendingActionRisk', action.risk)} />
+          {/* a rebalancing draft shows the plan's risk, as the option cards do: the action's own
+              "Rủi ro vừa" beside the plan's "Rủi ro cao" read as a contradiction (demo review 2026-11-29) */}
+          <StatusBadge label={RISK_LABEL[shownRisk] ?? shownRisk} variant={getStatusVariant('pendingActionRisk', shownRisk)} />
           <StatusBadge label={AI_ACTION_STATUS_LABEL[localStatus] ?? localStatus} variant={getStatusVariant('aiAction', localStatus)} />
         </>
       )}
