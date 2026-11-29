@@ -1,0 +1,40 @@
+# Vòng 6 – nhóm vấn đề đối chiếu mã (5, 6, 12, 13, 15)
+
+Đầu vào: `work\d36\word\document.xml`. Mã nguồn: repo `smartbook-system`, nhánh `hungg` (các tệp dẫn dưới đây đều đã có trên `origin/main`, kiểm bằng `git merge-base --is-ancestor`). ID là ID gốc của d36. 25 ops, `applied 25 ok, 0 failed`.
+
+## (a) Thay đổi
+
+| Vấn đề | ID | Tóm tắt | Căn cứ mã (tệp:dòng) |
+|---|---|---|---|
+| 5 | P905 (2.2.3) | Thêm 1 câu "Trong SmartBook": Inventory phát; Gateway nhận để đẩy thông báo; Borrow nhận sự kiện tồn kho để báo khi sách có lại (dẫn 6.4.3). | `services/borrow-service/src/lib/rabbitmq-consumer.js:16-20,91-93`; `services/borrow-service/src/index.js:139-143` |
+| 5 | T79 (Bảng 4.2), hàng mới sau r8 | Inventory → Borrow, Outbox/RabbitMQ, hai sự kiện. Bảng 4.2 trước đó chỉ có Inventory → Gateway, mâu thuẫn với văn bản mới. | như trên; `services/borrow-service/src/services/availability-alert.service.js:17` |
+| 5 | P6165 (6.4.3) | Bỏ "phía nhận duy nhất là API Gateway". Hai phía nhận, mỗi bên hàng đợi bền + DLQ; Gateway nhận sự kiện tạo phiếu giữ; Borrow nhận `inventory.stock.changed`, `inventory.reservation.released`, đọc lại số sách sẵn sàng tại chi nhánh nhận sách, chuyển đăng ký ACTIVE → NOTIFIED bằng cập nhật có điều kiện trong cùng giao dịch ghi thông báo; cả hai khử trùng theo trạng thái nghiệp vụ, chưa ghi bảng inbox. | `availability-alert.service.js:20-26,42-55,60-86`; `borrow-service/src/lib/rabbitmq-consumer.js:7-10,84-93`; `apps/api-gateway/src/lib/rabbitmq-consumer.js:16-19`; `borrow-service/prisma/schema.prisma:534-547` (bảng integration_inbox có nhưng `grep integration_inbox` trong `borrow-service/src`, `api-gateway/src` không có lượt dùng) |
+| 6 | P914 (2.3.1) | Thêm 1 câu: sau chữ ký còn tra Redis để biết token bị thu hồi; Redis không trả lời → chính sách dự phòng có giới hạn (dẫn 4.2.1). | `packages/shared/runtime/token-revocation.cjs:1-23` |
+| 6 | P4660 (4.2.1) | Giải thích khóa `jti` (đăng xuất) và mốc cutoff (đổi mật khẩu, khóa, đổi vai trò; token có iat ≤ cutoff bị thu hồi); ba trạng thái VALID/REVOKED/UNKNOWN; timeout 300 ms; giữ kết quả thu hồi đã thấy; dùng lại VALID tối đa 60 s; deny-writes (đọc đi qua, ghi 503) mặc định và deny-all; AI Service xác minh qua `/auth/me`, 503 khi không xác minh được. Sửa khẳng định "khóa tài khoản có hiệu lực ngay ở mọi service" thành có điều kiện (Redis hoạt động bình thường / gián đoạn). | `token-revocation.cjs:13-23,54,68-79,81-102,117-133`; `services/inventory-service/src/middlewares/auth.middleware.js:8,35-39` (tương tự auth/borrow/analytics/monitoring middleware); `services/auth-service/src/lib/token-revocation.js:62-77`; `auth-service/src/controllers/auth.controller.js:817,907`, `iam.controller.js:565,748`; `services/ai-service/agent_permissions.py:46-89` |
+| 12 | Sau P5382 (4.5.3): 1 đoạn dẫn + 6 chú thích + 6 bảng 4 cột (like T88) + 1 đoạn kết | Bảng 4.N2–4.N7: outbound_orders, outbound_order_items, picking_tasks, picking_task_items, packing_tasks, packing_task_items; chỉ cột chính, liên kết, số lượng, trạng thái. Đoạn kết: root_order_id, outbound_order_item_id, short_qty, REPICK với parent_id; packing_scan_events và packing_camera_evidence để ở Hình 4.15(b). | `services/inventory-service/prisma/schema.prisma:334-347,350-375,377-392,406-431,434-454,457-480,482-499`; REPICK/parent_id: `src/controllers/picking.controller.js:625-648`; short_qty: `picking.controller.js:2631`; scan_invoice_code: `src/controllers/packing.controller.js:93-103` |
+| 13 | Sau P5153 (4.5.3): 1 đoạn dẫn + chú thích Bảng 4.N1 + bảng 4 cột (table_build, widths 1900/2500/2500/1888 = 8788) + 1 đoạn giải thích | Biến động theo nghiệp vụ lưu thông: đặt giữ, hủy/hết hạn giữ, nhận sách (giữ → mượn), trả tốt, trả hỏng, mất sách; điều kiện WHERE; loại stock_movements. Đoạn sau bảng: đặt giữ/nhận sách không đổi on_hand_qty; trả về vị trí khác; UPDATE có điều kiện chống âm khi tranh chấp; idempotency_key duy nhất chống trừ lặp; khóa theo dòng mượn và từ chối dòng đã trả; cùng giao dịch với stock_movements. | Đặt giữ `src/controllers/borrow-integration.controller.js:353,408-427,448-459`; hủy giữ `:530-531,565-579,585-596` + `src/services/borrow-reservation-guard.service.js:3-15`; nhận sách `:689-707` + `borrow-reservation-guard.service.js:17-29`; trả/hỏng/mất `:783-786,820-834,841-889,891-918,931-949`; replay theo khóa `:359,536-547,823-827`; khóa duy nhất `prisma/schema.prisma:817` |
+| 15 | P6251 (6.10.3) thay + 1 đoạn mới sau | Sao lưu: 02:30 và trước triển khai/nạp dữ liệu (bỏ "hoặc khôi phục"), từ chối khi còn writer chạy mà không `--quiesce`; 4 CSDL + globals + evidence + cấu hình; monitoring_db kèm nếu có; GPG, manifest, SHA256; không tự xóa; offsite bắt buộc theo mặc định, rclone copy + check. Khôi phục: độc lập, dự án Compose riêng, từ chối Compose production và lưu trữ dùng chung; kiểm SHA256 + manifest + dump đọc được + đường dẫn tar an toàn; CSDL và thư mục tệp đích phải trống; nạp `--single-transaction --exit-on-error`; cấu hình/vai trò không tự áp dụng; monitoring_db không tự khôi phục; verify-backup = khôi phục thật; vẫn cần kiểm chứng dữ liệu nghiệp vụ và tệp. Giữ câu healthcheck 5 phút / 85%. | `deploy/scripts/backup.sh:2-3,10,24-25,31-33,54-57,58-65,66-71,73-75,77-80`; `deploy/scripts/restore.sh:2,6-14,20-40,52-61,62-66,67-72,73`; `deploy/scripts/verify-backup.sh:2-4`; `deploy/scripts/bootstrap-vps.sh:135-136`; `deploy/scripts/deploy.sh:46`; `deploy/scripts/seed-demo.sh:21`; `deploy/scripts/healthcheck.sh:35` |
+
+## (b) Nội dung đã lược bỏ
+- P6165: cụm "phía nhận duy nhất là API Gateway" (sai so với mã).
+- P6251: "kiểm tra khôi phục thử vào một cơ sở dữ liệu tạm và so số bảng với cơ sở dữ liệu thật" và "kịch bản khôi phục tự sao lưu trạng thái hiện có trước khi khôi phục" (không còn trong `restore.sh`/`verify-backup.sh`); "trước mỗi lần … khôi phục" (restore.sh không gọi backup.sh).
+- P4660: "nên việc khóa tài khoản có hiệu lực ngay ở mọi service" được thay bằng câu có điều kiện.
+
+## (c) Điểm không viết vì mã không xác nhận / ngoài phạm vi
+- Issue 13: nhập, xuất, chuyển kho không đưa vào bảng (chưa đối chiếu từng luồng); không đặt công thức tổng tồn (ví dụ on_hand = available + reserved + …) vì mã không khẳng định bất biến này. Luồng phân bổ lại phiếu giữ (`reallocateBorrowReservation`, dòng 1009–1166) không đưa vào bảng để gọn.
+- Issue 12: không liệt kê tập giá trị trạng thái của các bảng xuất kho (không có CHECK/enum trong lược đồ, giá trị rải trong controller); chỉ ghi giá trị mặc định. Bỏ các cột thời gian phụ (assigned_at, started_at, created_at, updated_at…) và cột người giao việc.
+- Issue 15: việc đích offsite đã được cấu hình trên production không kiểm được từ mã → giữ câu "chưa được xác nhận" (khớp P6256). Không nêu `REVOCATION_UNKNOWN_POLICY` được đặt ở đâu: không tìm thấy trong tệp compose/env mẫu → mặc định deny-writes.
+- Issue 6: không đo thực tế hành vi khi Redis gián đoạn; mô tả theo mã và giá trị mặc định.
+
+## (d) Cần chủ đề tài quyết định
+- Bảng 4.N1 nằm trước Bảng 4.9 hiện hành → đánh số lại tự động sẽ đẩy Bảng 4.9–4.16 lên; cần kiểm các dẫn chiếu "Bảng 4.9…4.16" ở chương khác sau khi đánh số. Chú thích mới chèn bằng `like` P5155/P5309 (style SB Table Caption) nhưng không mang trường SEQ – người điều phối cần đánh số như các vòng trước.
+- 7 bảng mới làm mục 4.5.3 dài thêm khoảng 2 trang; nếu cần gọn, có thể chuyển Bảng 4.N4–4.N7 sang phụ lục.
+
+## (e) Đề nghị cho phạm vi khác
+- T106.r5 (Bảng 7.x, P6372) chỉ nhắc "consumer của gateway"; consumer của Borrow Service chưa có ca kiểm thử nêu trong Chương 7 – không sửa.
+- P999 (2.5) và P1091 (kết chương 2) vẫn đúng, không sửa.
+
+## (f) Kiểm tra
+- `python -I tools\sbdoc.py apply work\d36\word\document.xml out6\code\ops.json out6\code\check.xml` → `applied 25 ok, 0 failed`; dump `check.txt` (đã chép styles.xml) và đọc lại P905, T79, P4660, P914, khối stock_balances, khối 6 bảng xuất kho, P6165, P6251 và đoạn mới.
+- Grep cụm nhật ký trong ops.json: 1 lượt "không còn" (nghĩa "không còn dòng nào thỏa điều kiện", không phải nghĩa lịch sử).
+- Tổng độ rộng bảng table_build = 8788.
