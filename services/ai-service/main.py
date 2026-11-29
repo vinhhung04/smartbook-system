@@ -4974,6 +4974,15 @@ async def _finalize_assistant_turn(
         # a rebalancing diagnosis / comparison is a list of the plan's own figures: the system
         # writes it, so it can never disagree with the cards (see system_answer)
         answer, withdrawn = written, []
+        # the checks above read the model's draft: only sentences still shown keep their flags (live 2026-11-29:
+        # "gọi một phương án là tối ưu" stayed on a system-written answer that never says it)
+        kept = copilot_verification.Report([c for c in report.claims if c.text and c.text in written], report.sheet)
+        verification = copilot_verification.summarize(
+            kept, copilot_verification.status_of(kept, repaired=False, fallback=False), repaired=[], retried=retried,
+            started=faith_started, semantic=semantic_info)
+        shown_issues = [i for i in semantic if i.phrase and i.phrase in written]
+        faithfulness = copilot_faithfulness.summarize(shown_issues, "warning" if shown_issues else "passed", retried,
+                                                      faith_started)
 
     pending_action_data = None
     if answered_normally and verification["safe_to_act"]:

@@ -706,7 +706,9 @@ def validate(claims: list[dict], answer: str, sheet: cv.Sheet, collected: dict) 
                        "Dữ liệu hệ thống không ghi nhận yếu tố này, nên không thể khẳng định đây là nguyên nhân.")
                 continue
             if metric == "optimality":
-                if hedged or re.search(r"\b(theo (thu tu|muc) uu tien|thu tu cua he thong|xep hang cua he thong)\b", norm):
+                # "tốt nhất về nghiệp vụ" is the engine's ranked label, not a claim (live 2026-11-29)
+                if hedged or re.search(r"\b(theo (thu tu|muc) uu tien|thu tu cua he thong|xep hang cua he thong|"
+                                       r"tot nhat ve nghiep vu)\b", norm):
                     continue
                 _claim(out, sent, "OPTIMALITY", cv.UNSUPPORTED,
                        "Hệ thống xếp thứ tự theo quy tắc, không tối ưu hóa toàn cục — không thể gọi là tối ưu/tốt nhất.")

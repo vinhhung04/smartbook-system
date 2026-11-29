@@ -807,7 +807,8 @@ _CLAUSE_END = re.compile(r"[.;:!?\n,]")
 # "mức (độ) chắc chắn: trung bình" names the certainty level - not a claim.
 _CERTAIN = re.compile(r"\b(?<!mức )(?<!độ )(chắc chắn|rõ ràng là|hiển nhiên|không còn nghi ngờ)\b")
 _CAUSAL_WORDS = re.compile(r"(chủ yếu (là )?do|nguyên nhân (chính|chủ yếu)|chính là do|\blà do\b|bắt nguồn từ|\bgây ra\b)")
-_OPTIMAL = re.compile(r"(tối ưu(?! hóa| hoá| hơn)|tốt nhất)")  # "nếu cần tối ưu hơn" is a goal, not a claim
+# "nếu cần tối ưu hơn" is a goal and "tốt nhất về nghiệp vụ" the engine's ranked label - not claims
+_OPTIMAL = re.compile(r"(tối ưu(?! hóa| hoá| hơn)|tốt nhất(?! về nghiệp vụ))")
 # "100% nhu cầu (68.375.250 ₫)", 'từ "100% nhu cầu" xuống "75%"' name a budget
 # scenario - not a coverage claim.
 _FULL = re.compile(r"(đáp ứng (toàn bộ|đầy đủ|đủ|hết|100%)|toàn bộ nhu cầu|(?<![\"“])100% nhu cầu(?!\s*\()|"

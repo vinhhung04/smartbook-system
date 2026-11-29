@@ -181,3 +181,46 @@ class OneBookPlanTests(unittest.TestCase):
     def test_no_book_named_means_every_book(self):
         plans, _ = converse(["Tìm cơ hội điều chuyển sách về kho TP.HCM."])
         self.assertEqual(self._book_args(plans[0]), [None])
+
+
+class NaturalPhrasingTests(unittest.TestCase):
+    """Live 2026-11-29, cover-photo demo asked in everyday words."""
+    T = '7 Thói Quen Hiệu Quả - Bìa Cứng (Tái Bản 2022)'
+    START = f'Kho HCM đang thiếu cuốn này, nên chuyển từ kho khác qua hay mua thêm? (sách "{T}")'
+
+    def _reb(self, plan):
+        return (plan.entities or {}).get("rebalance") or {}
+
+    def test_why_not_hanoi_keeps_hcm_as_destination(self):
+        for q in ("Hà Nội còn sách mà sao không dùng?", "Sao không lấy mấy cuốn ở Hà Nội về luôn?"):
+            plans, _ = converse([self.START, q, "Tạo bản nháp giúp mình"])
+            for p in plans[1:]:
+                self.assertEqual([w["name"] for w in self._reb(p)["destinations"]], ["Kho HCM Chinh"], q)
+            self.assertEqual(self._reb(plans[1])["primary"], "DECISION_EXPLANATION", q)
+
+    def test_casual_draft_wording_is_a_draft(self):
+        for q in ("Ok, làm theo phương án 200 nghìn lúc nãy, lên nháp giúp mình nha", "Lên nháp giúp mình nhé",
+                  "Chốt phương án 200k đi", "Làm theo phương án đó giúp mình"):
+            plans, _ = converse([self.START, "Mình chỉ có khoảng 200 nghìn để mua thêm thì nên làm sao?", q])
+            self.assertEqual(self._reb(plans[-1])["primary"], "CREATE_DRAFT", q)
+        for q in ("Nhập hàng từ Đà Nẵng về HCM được không?", "Nếu ngân sách tăng lên thì đề xuất gì?"):
+            self.assertNotIn("CREATE_DRAFT", cp.rebalance_focus(cp.normalize_query(q), q), q)
+
+    def test_book_budget_or_draft_turn_without_rebalancing_talk_is_that_books_plan(self):
+        # photo with the default question first, so no rebalancing talk yet
+        first = f'Đây là sách gì? Tình hình tồn kho và lượt mượn của sách này thế nào? (sách "{self.T}")'
+        for q in ("Có 200k thôi thì sao", "Chốt phương án 200k đi", "Tạo bản nháp giúp mình"):
+            plans, _ = converse([first, f'{q} (sách "{self.T}")'])
+            calls = [c["args"] for c in plans[-1].required_tools if c["name"] == TOOL]
+            self.assertTrue(calls and calls[-1].get("book_title") == self.T, q)
+        plans, _ = converse([first])
+        self.assertNotEqual(plans[0].intent, "INVENTORY_REBALANCING_QUERY")
+
+    def test_hint_guess_does_not_pull_a_why_follow_up_out_of_the_talk(self):
+        # the semantic hint read "sao không dùng" as aging stock (live 2026-11-29)
+        plans, state = converse([self.START])
+        plan = cp.build_plan("Hà Nội còn sách mà sao không dùng?", state, WAREHOUSES, NOW,
+                             hint=cp.SemanticHint(capabilities=[cp.AGING]))
+        self.assertEqual(plan.intent, "INVENTORY_REBALANCING_QUERY")
+        self.assertEqual([w["name"] for w in self._reb(plan)["destinations"]], ["Kho HCM Chinh"])
+        self.assertEqual([t["name"] for t in plan.required_tools], [TOOL])  # no aging-stock table

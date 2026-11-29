@@ -484,6 +484,7 @@ def _option_figure_scan(answer: str, collected: dict) -> list[tuple[str, str | N
             allowed_vnd.setdefault(code, []).extend(float(v) for v in (
                 o.get("purchase_cost_vnd"), o.get("remaining_budget_vnd"), r.get("budget_vnd"),
                 *[p.get("cost_vnd") for p in o.get("purchases") or []]) if isinstance(v, (int, float)))
+    current_options = found[-1].get("options") or {}
     allowed_pct["ANY"] = [v for vs in list(allowed_pct.values()) for v in vs]
     allowed_vnd["ANY"] = [v for vs in list(allowed_vnd.values()) for v in vs]
     out, context, columns = [], None, None
@@ -542,6 +543,14 @@ def _option_figure_scan(answer: str, collected: dict) -> list[tuple[str, str | N
             pool = (allowed_pct if kind == "pct" else allowed_vnd).get(option)
             if pool is not None and not any(abs(value - a) <= tol for a in pool):
                 bad = bad or option
+        # live 2026-11-29: the hybrid called "rủi ro vừa" (its unlimited-budget risk) at 200.000 ₫, where it is HIGH
+        if not _RISK_COMPARE.search(_fold(line)):
+            for m in _RISK_WORD.finditer(_fold(line)):
+                named = [c for p, c in mentions if p <= m.start()]
+                option = named[-1] if named else context
+                level = (current_options.get(option) or {}).get("risk_level")
+                if level in _RISK and _RISK_FOLD.get(m.group(1)) != level:
+                    bad = bad or option
         if bad:
             out.append((line, bad))
     return out
@@ -570,6 +579,10 @@ def option_figure_replacements(answer: str, collected: dict) -> dict[str, str]:
     return out
 
 
+_RISK_WORD = re.compile(r"rui ro (thap|vua|trung binh|cao)")
+_RISK_FOLD = {"thap": "LOW", "vua": "MEDIUM", "trung binh": "MEDIUM", "cao": "HIGH"}
+# a line about the earlier scenario may give that scenario's risk
+_RISK_COMPARE = re.compile(r"\b(truoc|ban dau|luc nay|so voi)\b")
 _SCALED = re.compile(r"\d[\d.,]*\s*(?:triệu|trieu|tr|tỷ|tỉ)\b", re.IGNORECASE)
 # an amount written to the đồng ("44.554.270 ₫") is a copied figure, so it must be that figure; a
 # rounded one ("~44,5 triệu") gets its own rounding through scaled_amounts

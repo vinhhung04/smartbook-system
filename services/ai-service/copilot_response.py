@@ -736,11 +736,15 @@ def _render_rebalancing(r: dict) -> str:
     if r.get("what_if"):
         lines.append(f"Điều kiện giả định: {json.dumps(r['what_if'], ensure_ascii=False)}")
     for d in r.get("diagnosis") or []:
-        lines.append(f"- Kho {d.get('warehouse')} ({_ACCESS_VI.get(d.get('access'), '')}): {d.get('variants_tracked')} đầu sách; "
+        # live 2026-11-29: "Kho Hà Nội còn 2 bản" for a warehouse holding 0 (its shortage was 2)
+        lines.append(f"- Kho {d.get('warehouse')} ({_ACCESS_VI.get(d.get('access'), '')}): tồn khả dụng "
+                     f"{n(d.get('available_qty'))} bản; {d.get('variants_tracked')} đầu sách; "
                      f"thiếu {d.get('shortage_variants')} đầu sách / {d.get('shortage_qty')} bản; dư {d.get('surplus_variants')} "
                      f"đầu sách / {d.get('surplus_qty')} bản; nhu cầu dự kiến trong thời gian chờ hàng "
                      f"{d.get('forecast_demand_qty')} bản; đang về {d.get('incoming_qty')}, đã hứa chuyển đi {d.get('outgoing_qty')}")
     if r.get("diagnosis"):
+        lines.append("Một kho chỉ là kho nguồn khi có số DƯ (tồn khả dụng vượt mức cần giữ); kho đang thiếu thì không "
+                     "chuyển đi được. Kho chỉ xem thì người dùng không tự tạo yêu cầu chuyển đi được.")
         # live 2026-11-26: "đáp ứng 100% nhu cầu dự kiến (6 bản)" for a plan covering a shortage of 11
         lines.append("Định nghĩa: \"thiếu\" = số bản cần bổ sung để đạt mức tồn cần có (nhu cầu dự kiến trong thời gian chờ "
                      "hàng + tồn an toàn), nên có thể lớn hơn nhu cầu dự kiến. \"Đáp ứng X%\" là phần trăm của SỐ THIẾU, "

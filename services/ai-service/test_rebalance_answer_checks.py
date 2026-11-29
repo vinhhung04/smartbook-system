@@ -145,3 +145,30 @@ class DraftNoteQuantityTests(unittest.TestCase):
                   "Bạn vui lòng xác nhận để tạo phiếu chính thức."):
             self.assertTrue(re.search(main._DRAFT_CONTRADICTIONS, s, re.I), s)
         self.assertFalse(re.search(main._DRAFT_CONTRADICTIONS, "Hệ thống đề xuất tổng cộng 14 bản với mức ưu tiên cao.", re.I))
+
+
+class RiskLabelTests(unittest.TestCase):
+    """Live 2026-11-29: at 200.000 ₫ the hybrid was written "rủi ro vừa" (its unlimited-budget
+    risk) while the plan said HIGH; the engine's own "tốt nhất về nghiệp vụ" was flagged as a claim."""
+    COLLECTED = {"analyze_inventory_rebalancing": {"options": {
+        "HYBRID": {"label": "Kết hợp điều chuyển + mua mới", "shortage_covered_pct": 91.7, "purchase_cost_vnd": 175000,
+                   "remaining_budget_vnd": 25000, "risk_level": "HIGH", "covered_qty": 11, "total_shortage_qty": 12},
+        "TRANSFER_ONLY": {"label": "Chỉ điều chuyển", "shortage_covered_pct": 83.3, "purchase_cost_vnd": 0,
+                          "remaining_budget_vnd": 200000, "risk_level": "HIGH"}}, "budget_vnd": 200000}}
+
+    def test_wrong_risk_of_an_option_is_caught_and_replaced(self):
+        wrong = "Kết hợp điều chuyển + mua mới: đáp ứng 91,7% số thiếu; rủi ro vừa."
+        self.assertEqual(rd.option_figure_issues(wrong, self.COLLECTED), [wrong])
+        self.assertIn("91,7%", rd.option_figure_replacements(wrong, self.COLLECTED)[wrong])
+
+    def test_right_risk_and_earlier_scenario_are_not_flagged(self):
+        for right in ("Kết hợp điều chuyển + mua mới: đáp ứng 91,7% số thiếu; rủi ro cao.",
+                      "Chỉ điều chuyển: đáp ứng 83,3% số thiếu, rủi ro cao.",
+                      "So với kịch bản trước, kết hợp có rủi ro vừa."):
+            self.assertEqual(rd.option_figure_issues(right, self.COLLECTED), [], right)
+
+    def test_engine_ranked_label_is_not_an_optimality_claim(self):
+        import copilot_explain as ce
+        expl = {"mode": ce.DECISION, "flags": []}
+        found = ce.overclaims("Phương án tốt nhất về nghiệp vụ: Kết hợp điều chuyển + mua mới.", expl)
+        self.assertEqual([f["phrase"] for f in found if "tốt nhất" in f["phrase"]], [])
