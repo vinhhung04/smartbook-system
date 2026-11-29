@@ -309,7 +309,7 @@ export function ReportsPage() {
         noBorrowAccess ? emptyPage<Loan>() : fetchAllPages<Loan>((p) => borrowService.getLoans(p)),
         noBorrowAccess ? emptyPage<Fine>() : fetchAllPages<Fine>((p) => borrowService.getFines(p)),
         bookService.getAll(),
-        stockMovementService.getAll({ pageSize: 500, warehouse_id: warehouseId || undefined }),
+        stockMovementService.getAll({ summary: 1, warehouse_id: warehouseId || undefined }),
       ]);
 
       if (loanResp.status === 'fulfilled') {
@@ -465,6 +465,8 @@ export function ReportsPage() {
       if (!m.created_at) continue;
       const key = buckets.bucketOf(isoDay(m.created_at));
       const qty = Number(m.quantity || 0);
+      // a putaway (receiving dock → shelf) is INBOUND too, but moves copies already received
+      if (m.movement_type === 'INBOUND' && m.from_location_id) continue;
       // Copies leave the stock as OUTBOUND or BORROW and come back as INBOUND or RETURN; transfers,
       // holds (RESERVE/RELEASE) and adjustments are not flow in or out of the warehouse here.
       if (INFLOW_TYPES.has(m.movement_type) && inMap.has(key)) { inMap.set(key, (inMap.get(key) || 0) + qty); totalIn += qty; }
