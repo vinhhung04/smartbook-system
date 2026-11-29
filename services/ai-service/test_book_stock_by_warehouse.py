@@ -312,3 +312,12 @@ class DemoFollowUpTests(unittest.TestCase):
             {"title": "X", "quantity": 12, "by_warehouse": [{"warehouse_name": "Kho Đà Nẵng", "available_quantity": 12}]}]})
         self.assertIn("Kho Đà Nẵng: 12 bản (kho nội bộ)", text)
         self.assertIn("Không viết \"sẵn sàng cho mượn\"", text)
+
+    def test_collaborative_transfers_survive_the_line_cut(self):
+        import copilot_tools as ct
+        rows = [{"variant_id": f"v{i}", "quantity": 5, "permission": "EXECUTABLE"} for i in range(20)] + \
+               [{"variant_id": "hn", "quantity": 2, "permission": "COLLABORATIVE"}]
+        shown = ct._rebalance_option({"code": "HYBRID", "transfers": rows}, {})["transfers"]
+        self.assertEqual(len(shown), ct._REBALANCE_LINES)
+        self.assertEqual(shown[-1]["permission"], "COLLABORATIVE")
+        self.assertEqual(ct._rebalance_option({"code": "HYBRID", "transfers": rows}, {})["transfer_lines_total"], 21)

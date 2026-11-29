@@ -840,10 +840,52 @@ def reason_replacements(answer: str, collected: dict) -> dict[str, str]:
     return out
 
 
+_DEMAND_FIGURE = re.compile(r"nhu cau du kien\D{0,40}?(\d+(?:[.,]\d+)?)\s*ban\b")
+
+
+def demand_figure_issues(answer: str, collected: dict) -> list[str]:
+    """A warehouse's forecast demand given as another figure (demo 2026-11-30: "Kho Hà Nội … nhu cầu
+    dự kiến trong thời gian chờ hàng là 2 bản" - 2 is its shortage, its forecast demand is 0)."""
+    from copilot_plan import normalize_query
+    rows = [(_wh_key(d.get("warehouse") or ""), d.get("forecast_demand_qty"))
+            for d in _current(collected).get("diagnosis") or []]
+    out = []
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", answer or ""):
+        text = normalize_query(sentence)
+        named = [(k, f) for k, f in rows if k and re.search(rf"\b{re.escape(k)}\b", text)]
+        if len(named) != 1 or not isinstance(named[0][1], (int, float)):
+            continue
+        if any(abs(float(m.group(1).replace(",", ".")) - named[0][1]) > 0.5 for m in _DEMAND_FIGURE.finditer(text)):
+            out.append(sentence)
+    return out
+
+
+_USE_LEFTOVER = re.compile(r"\b(su dung|dung|tan dung)\b.{0,40}\bcon lai\b|\bcon lai\b.{0,30}\b(de|cho) (mua|bu|xu ly)\b")
+
+
+def leftover_issues(answer: str, collected: dict) -> list[str]:
+    """Advice to spend the remaining budget on the shortage when it buys no copy (demo 2026-11-30:
+    "bạn có thể sử dụng 25.000 ₫ còn lại" with copies at 175.000 ₫)."""
+    from copilot_plan import normalize_query
+    left, cheapest = leftover_vs_cheapest(collected)
+    if left is None or cheapest is None or left >= cheapest:
+        return []
+    return [s for s in re.split(r"(?<=[.!?])\s+|\n+", answer or "") if _USE_LEFTOVER.search(normalize_query(s))]
+
+
+def leftover_vs_cheapest(collected: dict) -> tuple[float | None, float | None]:
+    """The best option's remaining budget and the cheapest copy still short (None when unknown)."""
+    current = _current(collected)
+    left = _best(current).get("remaining_budget_vnd") if current else None
+    costs = [s.get("unit_cost") for s in current.get("top_shortages") or [] if isinstance(s.get("unit_cost"), (int, float))]
+    return (left if isinstance(left, (int, float)) else None), (min(costs) if costs else None)
+
+
 def answer_issues(answer: str, collected: dict) -> list[str]:
     return (permission_issues(answer, collected) + option_issues(answer, collected) + demand_issues(answer, collected)
             + transfer_issues(answer, collected) + option_figure_issues(answer, collected)
-            + reason_issues(answer, collected))
+            + reason_issues(answer, collected) + demand_figure_issues(answer, collected)
+            + leftover_issues(answer, collected))
 
 
 def answer_instruction(sentences: list[str], collected: dict) -> str | None:
@@ -878,6 +920,16 @@ def answer_instruction(sentences: list[str], collected: dict) -> str | None:
         parts.append("Sai lý do: chỉ điều chuyển không đủ vì " + (transfer_only_reason(collected) or "")
                      + " Không giải thích bằng tổng số dư của kho hay tổng thiếu mọi kho. Viết lại: "
                      + " | ".join(x.strip()[:160] for x in reason_issues(joined, collected)))
+    if demand_figure_issues(joined, collected):
+        parts.append("Sai nhu cầu dự kiến: " + "; ".join(
+            f"{x.get('warehouse')} nhu cầu dự kiến {x.get('forecast_demand_qty')} bản, thiếu {x.get('shortage_qty')} bản"
+            for x in current.get("diagnosis") or []) + ". \"Thiếu\" là số bản cần thêm để đạt mức cần giữ, không phải "
+            "nhu cầu dự kiến. Viết lại: " + " | ".join(x.strip()[:160] for x in demand_figure_issues(joined, collected)))
+    if leftover_issues(joined, collected):
+        left, cheapest = leftover_vs_cheapest(collected)
+        parts.append(f"Sai gợi ý: ngân sách còn lại {_vnd(left)} không đủ mua thêm 1 bản (bản rẻ nhất đang thiếu "
+                     f"{_vnd(cheapest)}), nên không gợi ý dùng số tiền này để bù phần thiếu. Viết lại: "
+                     + " | ".join(x.strip()[:160] for x in leftover_issues(joined, collected)))
     wrong_demand = demand_issues(" ".join(sentences), collected)
     if wrong_demand:
         best = (current.get("options") or {}).get(rec.get("best_business_option")) or {}

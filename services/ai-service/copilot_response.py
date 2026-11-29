@@ -733,6 +733,12 @@ def _render_rebalancing(r: dict) -> str:
                      + (f" Chỉ {', '.join(other)} cần Manager kho đó phối hợp." if other else ""))
     if r.get("budget_vnd") is not None:
         lines.append(f"Ngân sách mua mới: {n(r['budget_vnd'])} ₫")
+        import copilot_rebalance_decision as _rd
+        left, cheapest = _rd.leftover_vs_cheapest({"analyze_inventory_rebalancing": r})
+        if left is not None and cheapest is not None and left < cheapest:
+            # demo 2026-11-30: "bạn có thể sử dụng 25.000 ₫ còn lại" to cover the shortage
+            lines.append(f"Ngân sách còn lại {n(left)} ₫ không đủ mua thêm 1 bản (bản rẻ nhất đang thiếu {n(cheapest)} ₫): "
+                         "không gợi ý dùng số tiền còn lại để bù phần thiếu.")
     if r.get("what_if"):
         lines.append(f"Điều kiện giả định: {json.dumps(r['what_if'], ensure_ascii=False)}")
     for d in r.get("diagnosis") or []:
@@ -1033,6 +1039,17 @@ def _can_read_borrow(user_ctx) -> bool:
     return bool(getattr(user_ctx, "is_superuser", False)) or "analytics.borrow.read" in (getattr(user_ctx, "permissions", None) or [])
 
 
+_PLAN_PERMISSIONS = {"analytics.reports.view", "analytics.dashboard.read", "analytics.forecast.view", "analytics.read",
+                     "reports.read"}  # analytics-service readAnalytics, which /rebalancing-plan requires
+
+
+def _can_plan(user_ctx) -> bool:
+    if user_ctx is None:
+        return False
+    return bool(getattr(user_ctx, "is_superuser", False)) or bool(
+        _PLAN_PERMISSIONS & set(getattr(user_ctx, "permissions", None) or []))
+
+
 def _rebalance_followups(plan: QueryPlan) -> list[str]:
     """Next steps of the same rebalancing talk (live 2026-11-29: "Nếu ngân sách nhập chỉ 10 triệu thì nên
     nhập gì?" under a one-book plan led away from that book)."""
@@ -1052,6 +1069,10 @@ def _rebalance_followups(plan: QueryPlan) -> list[str]:
 def _followups(plan: QueryPlan, collected: dict, user_ctx, warehouses: list[dict]) -> list[str]:
     if plan.intent == "INVENTORY_REBALANCING_QUERY":
         return _rebalance_followups(plan)
+    if "book_search" in plan.capabilities and (plan.entities or {}).get("book_title") and _can_plan(user_ctx):
+        # a cover photo / a named book: the next step of the demo is that book's plan, not
+        # "Nên ưu tiên xử lý việc gì hôm nay?" (demo review 2026-11-30)
+        return ["Nên điều chuyển hay mua thêm cuốn này?", "So sánh ba phương án cho cuốn này"]
     caps = set(plan.capabilities)
     borrow_ok = _can_read_borrow(user_ctx)
     first_title = None

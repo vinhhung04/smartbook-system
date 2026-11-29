@@ -737,13 +737,21 @@ def _rebalance_option(option: dict, names: dict) -> dict:
         return names.get(wid, wid)
     keep = {k: v for k, v in option.items() if k not in ("transfers", "purchases", "unpriced_lines")}
     keep["label"] = _REBALANCE_OPTION_VI.get(option.get("code"), option.get("code"))
+    rows = option.get("transfers") or []
+    shown = rows[:_REBALANCE_LINES]
+    collab = [t for t in rows if t.get("permission") != "EXECUTABLE"]
+    if collab and not any(t.get("permission") != "EXECUTABLE" for t in shown):
+        # keep room for lines another manager must approve: with a large surplus elsewhere they sorted
+        # past the cut and the "Cần Manager kho nguồn" case vanished from the card (2026-11-30)
+        room = min(3, len(collab))
+        shown = rows[:_REBALANCE_LINES - room] + collab[:room]
     keep["transfers"] = [{
         "variant_id": t.get("variant_id"), "title": t.get("title"), "quantity": t.get("quantity"),
         "from_warehouse_id": t.get("from_warehouse_id"), "from_warehouse": wh(t.get("from_warehouse_id")),
         "to_warehouse_id": t.get("to_warehouse_id"), "to_warehouse": wh(t.get("to_warehouse_id")),
         "source_available_after": t.get("source_available_after"), "source_protected_qty": t.get("source_protected_qty"),
         "permission": t.get("permission"), "permission_reason": t.get("permission_reason"),
-    } for t in (option.get("transfers") or [])[:_REBALANCE_LINES]]
+    } for t in shown]
     keep["purchases"] = [{
         "variant_id": p.get("variant_id"), "title": p.get("title"), "quantity": p.get("quantity"),
         "warehouse_id": p.get("warehouse_id"), "warehouse": wh(p.get("warehouse_id")), "cost_vnd": p.get("cost"),

@@ -251,3 +251,45 @@ class DemoReadabilityTests(unittest.TestCase):
     def test_engine_label_is_not_doubled(self):
         self.assertEqual(rd.reader_text("là phương án tốt nhất về mặt nghiệp vụ hiện tại"),
                          "là phương án tốt nhất về nghiệp vụ hiện tại")
+
+
+class DemoWordingTests(unittest.TestCase):
+    """Demo run of 2026-11-30."""
+    COLLECTED = {"analyze_inventory_rebalancing": {
+        "diagnosis": [{"warehouse": "Kho HCM Chính", "forecast_demand_qty": 7, "shortage_qty": 12},
+                      {"warehouse": "Kho Hà Nội", "forecast_demand_qty": 0, "shortage_qty": 2}],
+        "options": {"HYBRID": {"label": "Kết hợp điều chuyển + mua mới", "remaining_budget_vnd": 25000}},
+        "recommendation": {"best_business_option": "HYBRID"},
+        "top_shortages": [{"unit_cost": 175000}], "budget_vnd": 200000}}
+
+    def test_shortage_given_as_forecast_demand_is_caught(self):
+        wrong = ("Kho Hà Nội đang thiếu: Tồn kho của cuốn này tại Kho Hà Nội là 0 bản, trong khi nhu cầu dự kiến "
+                 "trong thời gian chờ hàng là 2 bản.")
+        self.assertEqual(rd.demand_figure_issues(wrong, self.COLLECTED), [wrong])
+        right = "Kho Hà Nội thiếu 2 bản, nhu cầu dự kiến trong thời gian chờ hàng 0 bản."
+        self.assertEqual(rd.demand_figure_issues(right, self.COLLECTED), [])
+        self.assertIn("Sai nhu cầu dự kiến", rd.answer_instruction([wrong], self.COLLECTED))
+
+    def test_spending_a_leftover_that_buys_nothing_is_caught(self):
+        wrong = "Để xử lý phần còn thiếu này, bạn có thể sử dụng 25.000 ₫ còn lại hoặc chờ thêm ngân sách bổ sung."
+        self.assertEqual(rd.leftover_issues(wrong, self.COLLECTED), [wrong])
+        self.assertEqual(rd.leftover_issues("Ngân sách còn lại 25.000 ₫.", self.COLLECTED), [])
+        rich = {"analyze_inventory_rebalancing": {**self.COLLECTED["analyze_inventory_rebalancing"],
+                "options": {"HYBRID": {"label": "x", "remaining_budget_vnd": 400000}}}}
+        self.assertEqual(rd.leftover_issues(wrong, rich), [])
+
+    def test_fact_sheet_says_the_leftover_buys_no_copy(self):
+        import copilot_response as cr
+        text = cr._render_rebalancing(self.COLLECTED["analyze_inventory_rebalancing"])
+        self.assertIn("không đủ mua thêm 1 bản", text)
+
+    def test_cover_photo_lookup_suggests_that_books_plan(self):
+        import copilot_response as cr
+        from types import SimpleNamespace
+        plan = cp.QueryPlan(intent="BOOK_SEARCH_QUERY", normalized="", capabilities=["book_search"])
+        plan.entities = {"book_title": "7 Thói Quen"}
+        staff = SimpleNamespace(is_superuser=False, permissions=["analytics.dashboard.read"])
+        self.assertEqual(cr._followups(plan, {}, staff, []),
+                         ["Nên điều chuyển hay mua thêm cuốn này?", "So sánh ba phương án cho cuốn này"])
+        reader = SimpleNamespace(is_superuser=False, permissions=["catalog.read"])
+        self.assertNotIn("Nên điều chuyển hay mua thêm cuốn này?", cr._followups(plan, {}, reader, []))
