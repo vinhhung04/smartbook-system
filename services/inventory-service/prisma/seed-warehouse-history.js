@@ -108,16 +108,19 @@ async function loadContext(db) {
     `SELECT id::text, code, name FROM warehouses WHERE is_active ORDER BY code`);
   const locations = await db.$queryRawUnsafe(
     `SELECT id::text, warehouse_id::text, location_type, is_pickable FROM locations WHERE is_active ORDER BY location_code, id`);
+  const demoIds = new Set();
   const variants = await db.$queryRawUnsafe(
     `SELECT id::text, sku, unit_cost::float AS unit_cost, list_price::float AS list_price
        FROM book_variants WHERE is_active ORDER BY sku, id`)
-    .then((rows) => rows.filter((v) => !DEMO_SKUS.has(v.sku)));
+    .then((rows) => rows.filter((v) => !(DEMO_SKUS.has(v.sku) && demoIds.add(v.id))));
   const suppliers = await db.$queryRawUnsafe(`SELECT id::text FROM suppliers WHERE status = 'ACTIVE' ORDER BY code`);
   const supplierVariants = await db.$queryRawUnsafe(
     `SELECT supplier_id::text, variant_id::text, lead_time_days, default_cost::float AS default_cost FROM supplier_variants ORDER BY supplier_id, variant_id`);
   const balances = await db.$queryRawUnsafe(
     `SELECT variant_id::text, location_id::text, warehouse_id::text, on_hand_qty, available_qty, borrowed_qty
-       FROM stock_balances ORDER BY variant_id, location_id`);
+       FROM stock_balances ORDER BY variant_id, location_id`)
+    // the demo titles' stock (e.g. older warehouse stock on production) is never moved either
+    .then((rows) => rows.filter((b) => !demoIds.has(b.variant_id)));
   const knownUsers = await db.$queryRawUnsafe(
     `SELECT DISTINCT ordered_by_user_id::text AS id FROM purchase_orders ORDER BY 1 LIMIT 20`);
 
