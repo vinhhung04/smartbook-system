@@ -1,0 +1,194 @@
+# Mô hình miền chi tiết (Hình 4.4 và 4.5). Cú pháp: scripts/diagrams/diagram-design/uml_grid.py
+# Nguồn đối chiếu (28/11/2026): services/{auth,inventory,borrow,monitoring}-service/prisma/schema.prisma,
+# services/ai-service/schema.sql. Lớp khái niệm, thuộc tính tóm tắt. Nét đứt: tham chiếu logic (không khóa ngoại).
+
+== domain-04a-procurement | Mô hình miền: mua hàng và nhận hàng
+c sup 0 0 | Nhà cung cấp | mã, tên; mã số thuế; trạng thái
+c pr 1 0 | Yêu cầu mua | số lượng; lý do; trạng thái
+c wh 2 0 | Kho | mã kho; loại kho
+c resp 0 1 | Đề xuất của nhà cung cấp | quyết định; ngày giao dự kiến; trạng thái duyệt
+c po 1 1 | Đơn đặt hàng | số đơn; ngày đặt; trạng thái
+c rev 2 1 | Bản sửa đổi đơn | trạng thái; nội dung thay đổi
+c inv 0 2 | Hóa đơn | số hóa đơn; tổng tiền; trạng thái
+c dn 1 2 | Phiếu giao hàng | số phiếu giao; đơn vị vận chuyển; trạng thái
+c gr 2 2 | Phiếu nhập | số phiếu; trạng thái; ngày nhận
+c ret 0 3 | Trả hàng nhà cung cấp | số phiếu; lý do; trạng thái
+c diff 1 3 | Biên bản chênh lệch | loại chênh lệch; lý do; cách xử lý
+c mov 2 3 | Biến động kho | loại; số lượng
+r sup po | 1 | * | cung cấp
+r pr po | * | 0..1 | chuyển thành
+r wh po | 1 | * | nhận về
+r po resp | 1 | * | được đề xuất
+r po rev | 1 | * | sửa đổi
+r po inv | 1 | * | lập
+r inv dn | 0..1 | * | giao theo
+r dn gr | 0..1 | * | nhận theo
+r gr diff | 0..1 | * | phát sinh
+r gr ret | 1 | * | trả lại
+r gr mov |  |  | ghi sổ | dep
+legend assoc | Liên kết (bội số ở hai đầu)
+legend dep | Phụ thuộc
+
+== domain-04b-stock | Mô hình miền: kho và tồn kho
+c wh 0 0 | Kho | mã kho; tên; loại kho
+c var 2 0 | Ấn bản | ISBN, SKU; mã vạch; giá bìa
+c loc 0 1 | Vị trí | mã vị trí; khu, dãy, kệ; sức chứa
+c bal 1 1 | Tồn kho | tồn thực, khả dụng; đã giữ, đang mượn; hư hỏng, đang chuyển
+c hold 2 1 | Giữ tồn | mã giữ; số lượng; hạn giữ
+c unit 0 2 | Đơn vị tồn | mã vạch từng cuốn; tình trạng
+c mov 1 2 | Biến động kho | loại; số lượng; lý do, chứng từ
+c alert 2 2 | Cảnh báo tồn | loại cảnh báo; trạng thái
+r wh loc | 1 | * | gồm
+r wh bal | 1 | * | quản lý
+r loc bal | 1 | * | chứa
+r var bal | 1 | * | tồn theo
+r var hold | 1 | * | được giữ
+r loc unit | 0..1 | * | đặt tại
+r bal mov | 1 | * | thay đổi
+r var alert | 1 | * | cảnh báo
+legend assoc | Liên kết (bội số ở hai đầu)
+
+== domain-04c-operations | Mô hình miền: xuất kho, chuyển kho, kiểm kê và công việc
+c out 0 0 | Phiếu xuất kho | số phiếu; loại xuất; trạng thái
+c wh 1 0 | Kho | mã kho; loại kho
+c audit 2 0 | Phiếu kiểm kê | số phiếu; người đếm; trạng thái
+c pick 0 1 | Phiếu lấy hàng | số việc; loại lấy; trạng thái
+c trans 1 1 | Phiếu chuyển kho | số phiếu; trạng thái; ngày gửi, nhận
+c line 2 1 | Dòng kiểm kê | số hệ thống; số đếm; chênh lệch
+c pack 0 2 | Công việc đóng gói | số việc; trạng thái
+c tdiff 1 2 | Hồ sơ chênh lệch chuyển kho | trạng thái; ngày xử lý
+c task 2 2 | Công việc nhân viên | loại; ưu tiên; hạn, trạng thái
+c cam 0 3 | Bằng chứng đóng gói | loại ảnh, video; kết quả AI kiểm tra
+c exc 2 3 | Báo cáo sự cố kho | loại sự cố; trạng thái; cách xử lý
+r wh out | 1 | * | xuất
+r wh audit | 1 | * | kiểm kê
+r wh trans | 1 | * | nguồn, đích
+r out pick | 1 | * | lấy hàng
+r out pack | 1 | * | đóng gói
+r pack cam | 1 | * | ghi lại
+r trans tdiff | 1 | 0..1 | chênh lệch
+r audit line | 1 | * | gồm
+r wh task | 0..1 | * | giao việc
+r wh exc | 1 | * | ghi nhận
+legend assoc | Liên kết (bội số ở hai đầu)
+
+== domain-04d-catalog | Mô hình miền: danh mục sách
+c author 0 0 | Tác giả | họ tên; tiểu sử
+c pub 1 0 | Nhà xuất bản | tên; mã
+c cat 2 0 | Thể loại | tên; thể loại cha
+c group 0 1 | Nhóm tác phẩm | tên tác phẩm
+c book 1 1 | Sách | mã sách; nhan đề, phụ đề; lần xuất bản
+c draft 2 1 | Bản nháp đối soát metadata | ISBN; đề xuất của AI; trạng thái
+c sup 0 2 | Nhà cung cấp | mã, tên
+c var 1 2 | Ấn bản | ISBN, SKU; loại bìa; giá vốn, giá bìa
+c dup 2 2 | Hồ sơ duyệt trùng lặp | quyết định; trạng thái
+r author book | * | * | sáng tác
+r pub book | 0..1 | * | xuất bản
+r cat book | * | * | phân loại
+r group book | 0..1 | * | gom
+r book var | 1 | 1..* | có
+r draft book | * | 0..1 | áp dụng vào | dep
+r sup var | * | * | cung cấp
+r dup book | * | 0..1 | chọn | dep
+legend assoc | Liên kết (bội số ở hai đầu)
+legend dep | Phụ thuộc
+
+== domain-05a-identity-ai | Mô hình miền: người dùng, phân quyền và trợ lý AI
+c perm 0 0 | Quyền | mã; phân hệ, hành động
+c role 1 0 | Vai trò | mã; tên
+c otp 2 0 | Mã xác thực OTP | mục đích; hạn dùng; số lần thử
+c scope 0 1 | Phạm vi kho | mức quyền đọc, ghi
+c user 1 1 | Người dùng | tên đăng nhập; email; trạng thái
+c cust 2 1 | Khách hàng | mã khách hàng; trạng thái
+c doc 0 2 | Tài liệu tri thức | kho tài liệu; tiêu đề
+c conv 1 2 | Hội thoại AI | tiêu đề; trạng thái
+c msg 2 2 | Tin nhắn AI | vai trò; nội dung
+c log 0 3 | Nhật ký hành động AI | sự kiện; người thực hiện
+c act 1 3 | Hành động chờ xác nhận | loại; mức rủi ro; hạn 10 phút
+r perm role | * | * | gồm
+r role user | * | * | được gán
+r user otp | 1 | * | nhận
+r user scope | 1 | * | được cấp
+r user cust | 1 | 0..1 | liên kết | dash
+r user conv | 1 | * | mở | dash
+r conv msg | 1 | * | gồm
+r conv act | 0..1 | * | đề xuất
+r act log | 1 | * | ghi
+legend assoc | Liên kết trong cùng service
+legend dash | Tham chiếu logic giữa hai service
+
+== domain-05b-circulation | Mô hình miền: đặt giữ và mượn trả
+c plan 0 0 | Gói hội viên | số cuốn tối đa; số ngày mượn; phí phạt/ngày; giờ giữ chỗ
+c mem 1 0 | Hội viên | số thẻ; thời hạn; trạng thái
+c cust 2 0 | Khách hàng | mã khách hàng; trạng thái; dư nợ phạt
+c var 0 1 | Ấn bản | ISBN, SKU
+c resv 2 1 | Phiếu đặt giữ | trạng thái; hạn giữ; mã nhận sách
+c item 1 2 | Cuốn mượn | hạn trả; ngày trả; tình trạng
+c loan 2 2 | Phiếu mượn | ngày mượn; hạn trả; trạng thái
+c ren 1 3 | Gia hạn | hạn cũ, hạn mới; lý do
+r plan mem | 1 | * | áp dụng
+r cust mem | 1 | * | đăng ký
+r cust resv | 1 | * | đặt
+r cust loan | 1 | * | mượn
+r resv loan | 0..1 | 0..1 | chuyển thành
+r loan item | 1 | 1..* | gồm
+r item ren | 1 | * | gia hạn
+r var resv | 1 | * | được giữ | dash
+r var item | 1 | * | được mượn | dash
+legend assoc | Liên kết trong cùng service
+legend dash | Tham chiếu logic giữa hai service
+
+== domain-05c-fines-wallet | Mô hình miền: phí phạt, thanh toán và ví khách hàng
+c item 0 0 | Cuốn mượn | hạn trả; tình trạng
+c cust 1 0 | Khách hàng | mã khách hàng; dư nợ phạt
+c topup 2 0 | Giao dịch nạp ví | mã giao dịch; số tiền; trạng thái
+c fine 0 1 | Phí phạt | loại; số tiền; trạng thái
+c dep 1 1 | Tiền cọc | số tiền; số đã khấu trừ; trạng thái
+c wallet 2 1 | Ví khách hàng | số dư khả dụng; số dư tạm giữ
+c pay 0 2 | Thanh toán phạt | phương thức; số tiền; ngày trả
+c vnp 1 2 | Giao dịch VNPay | mã giao dịch; số tiền; trạng thái
+c ledger 2 2 | Sổ ví | loại bút toán; số tiền; số dư sau
+r item fine | 0..1 | * | phát sinh
+r cust fine | 1 | * | chịu
+r fine pay | 1 | * | được trả
+r fine vnp | 1 | * | thanh toán qua
+r item dep | 1 | 0..1 | đặt cọc
+r wallet dep | 1 | * | giữ
+r cust wallet | 1 | 0..1 | sở hữu
+r cust topup | 1 | * | nạp
+r wallet ledger | 1 | * | ghi sổ
+legend assoc | Liên kết (bội số ở hai đầu)
+
+== domain-05d-engagement | Mô hình miền: tương tác của khách hàng
+c review 0 0 | Đánh giá sách | số sao; nhận xét; trạng thái
+c cust 1 0 | Khách hàng | mã khách hàng; trạng thái
+c wish 2 0 | Sách yêu thích | ngày thêm
+c notif 0 1 | Thông báo | kênh; tiêu đề; trạng thái đọc
+c book 1 1 | Sách | mã sách; nhan đề
+c alert 2 1 | Đăng ký báo có sách | trạng thái; ngày báo
+r cust review | 1 | * | viết
+r cust wish | 1 | * | lưu
+r cust alert | 1 | * | đăng ký
+r cust notif | 1 | * | nhận
+r book review | 1 | * | được đánh giá | dash
+r book wish | 1 | * | được lưu | dash
+r book alert | 1 | * | được chờ | dash
+legend assoc | Liên kết trong cùng service
+legend dash | Tham chiếu logic giữa hai service
+
+== domain-05e-monitoring | Mô hình miền: giám sát hệ thống và sự cố
+c policy 0 0 | Chính sách cảnh báo | điều kiện khớp; kênh bật; thời gian chờ
+c incid 1 0 | Sự cố | mức độ; trạng thái; dịch vụ
+c event 2 0 | Sự kiện sự cố | loại sự kiện; người thực hiện
+c chan 0 1 | Kênh cảnh báo | loại kênh; trạng thái bật
+c deliv 1 1 | Lượt gửi cảnh báo | trạng thái; số lần thử
+c notif 2 1 | Thông báo hệ thống | loại; mức độ; tiêu đề
+c try 1 2 | Lần thử gửi | kết quả; lỗi
+c read 2 2 | Đánh dấu đã đọc | người đọc; thời điểm
+r incid event | 1 | * | ghi
+r incid deliv | 0..1 | * | cảnh báo
+r chan deliv | 1 | * | gửi qua
+r deliv try | 1 | * | thử
+r incid notif | 1 | * | thông báo
+r notif read | 1 | * | được đọc
+legend assoc | Liên kết (bội số ở hai đầu)

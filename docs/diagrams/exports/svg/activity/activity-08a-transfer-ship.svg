@@ -1,0 +1,64 @@
+<svg viewBox="0 0 808 850.53" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="activity-08a-transfer-ship-title activity-08a-transfer-ship-desc">
+<title id="activity-08a-transfer-ship-title">Hình 3.8a Tạo, duyệt và gửi hàng</title>
+<desc id="activity-08a-transfer-ship-desc">Sơ đồ hoạt động UML có làn: Quản lý, Nhân viên kho nguồn, Hệ thống, Nhân viên kho đích.</desc>
+<defs>
+<marker id="activity-08a-transfer-ship-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#000000"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="36.0" y="33.3" width="736.0" height="784.0" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<rect x="36.0" y="33.3" width="736.0" height="40" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<line x1="220.0" y1="33.3" x2="220.0" y2="817.3" stroke="#000000" stroke-width="1"/>
+<line x1="404.0" y1="33.3" x2="404.0" y2="817.3" stroke="#000000" stroke-width="1"/>
+<line x1="588.0" y1="33.3" x2="588.0" y2="817.3" stroke="#000000" stroke-width="1"/>
+<text x="128.0" y="58.264999999999986" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Quản lý</text>
+<text x="312.0" y="58.264999999999986" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Nhân viên kho nguồn</text>
+<text x="496.0" y="58.264999999999986" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Hệ thống</text>
+<text x="680.0" y="58.264999999999986" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Nhân viên kho đích</text>
+<path d="M 128.0 113.3 L 128.0 137.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 128.0 165.3 L 128.0 189.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 128.0 221.3 L 128.0 227.3 Q 128.0 233.3 134.0 233.3 L 488.0 233.3 Q 496.0 233.3 496.0 239.3 L 496.0 245.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 510.0 259.3 L 626.0 259.3 Q 634.0 259.3 634.0 251.3 L 634.0 159.3 Q 634.0 151.3 626.0 151.3 L 142.0 151.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 496.0 273.3 L 496.0 297.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 496.0 329.3 L 496.0 335.3 Q 496.0 341.3 490.0 341.3 L 136.0 341.3 Q 128.0 341.3 128.0 348.3 L 128.0 355.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 142.0 369.3 L 452.0 369.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 496.0 385.3 L 496.0 409.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 128.0 383.3 L 128.0 472.3 Q 128.0 480.3 136.0 480.3 L 412.0 480.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 496.0 505.3 L 496.0 511.3 Q 496.0 517.3 490.0 517.3 L 320.0 517.3 Q 312.0 517.3 312.0 523.3 L 312.0 529.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 312.0 579.3 L 312.0 603.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 312.0 653.3 L 312.0 659.3 Q 312.0 665.3 318.0 665.3 L 488.0 665.3 Q 496.0 665.3 496.0 671.3 L 496.0 677.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<path d="M 496.0 745.3 L 496.0 769.3" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-08a-transfer-ship-arrow)"/>
+<rect x="514.0" y="239.3" width="80.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="517.0" y="252.3" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[thiếu hàng]</text>
+<rect x="501.0" y="275.3" width="60.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="504.0" y="288.3" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[đủ hàng]</text>
+<rect x="146.0" y="349.3" width="56.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="149.0" y="362.3" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[từ chối]</text>
+<rect x="71.0" y="385.3" width="52.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="74.0" y="398.3" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[duyệt]</text>
+<circle cx="128.0" cy="102.26499999999999" r="10" fill="#000000"/>
+<polygon points="128.0,137.265 142.0,151.265 128.0,165.265 114.0,151.265" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="42.0" y="189.265" width="172.0" height="32.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="128.0" y="210.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Tạo yêu cầu chuyển kho</text>
+<polygon points="496.0,245.265 510.0,259.265 496.0,273.265 482.0,259.265" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="426.0" y="297.265" width="140.0" height="32.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="318.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Lưu phiếu yêu cầu</text>
+<polygon points="128.0,355.265 142.0,369.265 128.0,383.265 114.0,369.265" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="452.0" y="353.265" width="88.0" height="32.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="374.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Hủy phiếu</text>
+<circle cx="496.0" cy="420.265" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.4"/><circle cx="496.0" cy="420.265" r="6.5" fill="#000000"/>
+<rect x="412.0" y="455.265" width="168.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="476.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Duyệt phiếu, tạo danh</text>
+<text x="496.0" y="494.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">sách lấy hàng</text>
+<rect x="226.0" y="529.265" width="172.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="312.0" y="550.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Lấy hàng như xuất kho</text>
+<text x="312.0" y="568.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">(UC26)</text>
+<rect x="238.0" y="603.265" width="148.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="312.0" y="624.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Quét mã phiếu, xác</text>
+<text x="312.0" y="642.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">nhận gửi đi</text>
+<rect x="410.0" y="677.265" width="172.0" height="68.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="698.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Trừ tồn nguồn, chuyển</text>
+<text x="496.0" y="716.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">sang đang vận chuyển,</text>
+<text x="496.0" y="734.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">tạo phiếu nhập</text>
+<circle cx="496.0" cy="783.265" r="14" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<text x="496.0" y="788.265" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">A</text>
+</svg>

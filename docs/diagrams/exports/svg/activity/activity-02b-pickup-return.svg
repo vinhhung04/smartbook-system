@@ -1,0 +1,76 @@
+<svg viewBox="0 0 808 969.6" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="activity-02b-pickup-return-title activity-02b-pickup-return-desc">
+<title id="activity-02b-pickup-return-title">Hình 3.2b Nhận sách, trả sách và tính phí phạt</title>
+<desc id="activity-02b-pickup-return-desc">Sơ đồ hoạt động UML có làn: Khách hàng, Hệ thống, Thủ thư.</desc>
+<defs>
+<marker id="activity-02b-pickup-return-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#000000"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="36.0" y="36.8" width="736.0" height="896.0" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<rect x="36.0" y="36.8" width="736.0" height="40" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<line x1="255.7" y1="36.8" x2="255.7" y2="932.8" stroke="#000000" stroke-width="1"/>
+<line x1="552.3" y1="36.8" x2="552.3" y2="932.8" stroke="#000000" stroke-width="1"/>
+<text x="145.8507462686567" y="61.80000000000001" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Khách hàng</text>
+<text x="404.0" y="61.80000000000001" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Hệ thống</text>
+<text x="662.1492537313433" y="61.80000000000001" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Thủ thư</text>
+<path d="M 146.0 122.8 L 146.0 148.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 160.0 162.8 L 314.0 162.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 404.0 178.8 L 404.0 202.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 146.0 176.8 L 146.0 248.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 146.0 280.8 L 146.0 286.8 Q 146.0 292.8 152.0 292.8 L 654.0 292.8 Q 662.0 292.8 662.0 298.8 L 662.0 304.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 662.0 336.8 L 662.0 342.8 Q 662.0 348.8 656.0 348.8 L 412.0 348.8 Q 404.0 348.8 404.0 356.8 L 404.0 371.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 390.0 385.8 L 232.0 385.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 146.0 410.8 L 146.0 448.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 404.0 399.8 L 404.0 434.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 404.0 484.8 L 404.0 490.8 Q 404.0 496.8 398.0 496.8 L 154.0 496.8 Q 146.0 496.8 146.0 502.8 L 146.0 508.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 146.0 540.8 L 146.0 546.8 Q 146.0 552.8 152.0 552.8 L 654.0 552.8 Q 662.0 552.8 662.0 558.8 L 662.0 564.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 662.0 614.8 L 662.0 620.8 Q 662.0 626.8 656.0 626.8 L 412.0 626.8 Q 404.0 626.8 404.0 632.8 L 404.0 638.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 404.0 688.8 L 404.0 712.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 404.0 740.8 L 404.0 764.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 418.0 726.8 L 526.0 726.8 Q 534.0 726.8 534.0 734.8 L 534.0 844.8 Q 534.0 852.8 526.0 852.8 L 418.0 852.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 404.0 814.8 L 404.0 838.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<path d="M 404.0 866.8 L 404.0 890.8" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-02b-pickup-return-arrow)"/>
+<rect x="164.0" y="142.8" width="88.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="167.0" y="155.8" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[hủy, quá hạn]</text>
+<rect x="151.0" y="178.8" width="92.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="154.0" y="191.8" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[đến đúng hạn]</text>
+<rect x="330.0" y="365.8" width="56.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="333.0" y="378.8" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[mã sai]</text>
+<rect x="409.0" y="401.8" width="72.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="412.0" y="414.8" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[mã hợp lệ]</text>
+<rect x="409.0" y="742.8" width="104.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="412.0" y="755.8" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[trễ, hỏng, mất]</text>
+<rect x="422.0" y="706.8" width="100.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="425.0" y="719.8" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[không vi phạm]</text>
+<circle cx="146.0" cy="108.80000000000001" r="14" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<text x="146.0" y="113.80000000000001" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">A</text>
+<polygon points="146.0,148.8 160.0,162.8 146.0,176.8 132.0,162.8" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="314.0" y="146.8" width="180.0" height="32.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="404.0" y="167.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Hủy phiếu, nhả tồn đã giữ</text>
+<circle cx="404.0" cy="213.8" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.4"/><circle cx="404.0" cy="213.8" r="6.5" fill="#000000"/>
+<rect x="52.0" y="248.8" width="188.0" height="32.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="146.0" y="269.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Xuất trình mã nhận sách</text>
+<rect x="588.0" y="304.8" width="148.0" height="32.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="662.0" y="325.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Quét mã nhận sách</text>
+<polygon points="404.0,371.8 418.0,385.8 404.0,399.8 390.0,385.8" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="60.0" y="360.8" width="172.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="146.0" y="381.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Nhận báo mã không hợp</text>
+<text x="146.0" y="399.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">lệ</text>
+<circle cx="146.0" cy="459.8" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.4"/><circle cx="146.0" cy="459.8" r="6.5" fill="#000000"/>
+<rect x="262.0" y="434.8" width="284.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="404.0" y="455.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Chuyển tồn đã giữ thành đang mượn, tạo</text>
+<text x="404.0" y="473.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">phiếu mượn</text>
+<rect x="48.0" y="508.8" width="196.0" height="31.999999999999943" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="146.0" y="529.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Nhận sách, sau đó đem trả</text>
+<rect x="558.0" y="564.8" width="208.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="662.0" y="585.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Ghi tình trạng và kệ trả từng</text>
+<text x="662.0" y="603.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">cuốn</text>
+<rect x="262.0" y="638.8" width="284.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="404.0" y="659.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Nhập lại sách (trừ sách mất), đóng phiếu</text>
+<text x="404.0" y="677.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">mượn</text>
+<polygon points="404.0,712.8 418.0,726.8 404.0,740.8 390.0,726.8" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="314.0" y="764.8" width="180.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="404.0" y="785.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Tạo phí phạt, thông báo</text>
+<text x="404.0" y="803.8" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">khách hàng</text>
+<polygon points="404.0,838.8 418.0,852.8 404.0,866.8 390.0,852.8" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<circle cx="404.0" cy="901.8" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.4"/><circle cx="404.0" cy="901.8" r="6.5" fill="#000000"/>
+</svg>
