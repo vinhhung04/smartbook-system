@@ -172,3 +172,72 @@ class RiskLabelTests(unittest.TestCase):
         expl = {"mode": ce.DECISION, "flags": []}
         found = ce.overclaims("Phương án tốt nhất về nghiệp vụ: Kết hợp điều chuyển + mua mới.", expl)
         self.assertEqual([f["phrase"] for f in found if "tốt nhất" in f["phrase"]], [])
+
+
+class DemoReadabilityTests(unittest.TestCase):
+    """Demo review 2026-11-29: wrong "tự thực hiện được" label, off-topic follow-ups, English codes."""
+    COLLECTED = {"analyze_inventory_rebalancing": {"options": {
+        "HYBRID": {"label": "Kết hợp điều chuyển + mua mới", "shortage_covered_pct": 91.7},
+        "TRANSFER_ONLY": {"label": "Chỉ điều chuyển", "shortage_covered_pct": 83.3}},
+        "recommendation": {"best_business_option": "HYBRID", "executable_option": "HYBRID"}}}
+
+    def test_self_executable_label_on_the_wrong_option_is_caught(self):
+        wrong = "**Phương án bạn tự thực hiện được:** Chỉ điều chuyển — đáp ứng 83,3% số thiếu."
+        self.assertEqual(rd.option_issues(wrong, self.COLLECTED), [wrong])
+        right = "Phương án bạn tự thực hiện được: Kết hợp điều chuyển + mua mới."
+        self.assertEqual(rd.option_issues(right, self.COLLECTED), [])
+
+    def test_rebalancing_follow_ups_stay_on_the_book(self):
+        import copilot_response as cr
+        plan = cp.QueryPlan(intent="INVENTORY_REBALANCING_QUERY", normalized="", capabilities=["rebalance", "reorder"])
+        plan.entities = {"rebalance": {"focus": ["HYBRID_DECISION"], "book": "X", "budget_vnd": 200000}}
+        out = cr._followups(plan, {}, None, [])
+        self.assertEqual(out, ["Nếu ngân sách giảm 20% thì sao?", "Tạo bản nháp cho phương án này"])
+        plan.entities["rebalance"] = {"focus": ["INVENTORY_DIAGNOSIS"], "book": "X", "budget_vnd": None}
+        self.assertIn("So sánh ba phương án cho cuốn này", cr._followups(plan, {}, None, []))
+
+    def test_draft_reply_names_the_option_in_vietnamese(self):
+        import rebalance_actions as ra
+        text = ra.draft_answer({"option": "HYBRID", "option_label": "Kết hợp điều chuyển + mua mới",
+                                "option_metrics": {"shortage_covered_pct": 91.7, "purchase_cost_vnd": 175000}})
+        self.assertIn("(Kết hợp điều chuyển + mua mới): đáp ứng 91,7% số thiếu", text)
+        self.assertNotIn("HYBRID", text)
+
+    def test_a_removed_heading_takes_its_bullets(self):
+        answer = ("Mở đầu.\n**Phương án bạn tự thực hiện được:** Chỉ điều chuyển\n- Đáp ứng 83,3% số thiếu.\n"
+                  "- Còn thiếu 2 bản.\n\nKết luận.")
+        out = rd.strip_sentences(answer, ["**Phương án bạn tự thực hiện được:** Chỉ điều chuyển"])
+        self.assertEqual(out, "Mở đầu.\n\nKết luận.")
+        # a removed bullet leaves its sibling bullets alone
+        self.assertEqual(rd.strip_sentences("- a sai.\n- b đúng.", ["- a sai."]), "- b đúng.")
+
+    def test_reader_text_has_no_option_codes_and_uses_decimal_commas(self):
+        text = rd.reader_text("Kết hợp điều chuyển + mua mới (HYBRID): đáp ứng 91.7% số thiếu; TRANSFER_ONLY đáp ứng 83.3 %.")
+        self.assertEqual(text, "Kết hợp điều chuyển + mua mới: đáp ứng 91,7% số thiếu; Chỉ điều chuyển đáp ứng 83,3 %.")
+        self.assertEqual(rd.reader_text("chi phí 175.000 ₫"), "chi phí 175.000 ₫")
+
+    def test_reader_text_names_the_engine_ranking(self):
+        self.assertEqual(rd.reader_text("Phương án tốt nhất thay đổi sang Chỉ điều chuyển."),
+                         "Phương án tốt nhất về nghiệp vụ thay đổi sang Chỉ điều chuyển.")
+        self.assertEqual(rd.reader_text("phương án tốt nhất về nghiệp vụ là X"), "phương án tốt nhất về nghiệp vụ là X")
+
+    def test_overclaiming_words_are_said_the_way_the_ranking_supports(self):
+        # sentences flagged in the live demo runs of 2026-11-29
+        cases = {
+            'phương án "Chỉ điều chuyển" trở thành lựa chọn tối ưu nhất về mặt nghiệp vụ.':
+                'phương án "Chỉ điều chuyển" trở thành lựa chọn được xếp hạng cao nhất về mặt nghiệp vụ.',
+            'Phương án "Chỉ điều chuyển" vẫn là phương án duy nhất bạn có thể tự tạo.':
+                'Phương án "Chỉ điều chuyển" vẫn là phương án bạn có thể tự tạo.',
+            "hệ thống đề xuất phương án kết hợp để tối ưu nguồn lực:":
+                "hệ thống đề xuất phương án kết hợp để tận dụng nguồn lực:",
+            "là giải pháp khả thi nhất để đáp ứng kịp thời": "là giải pháp được xếp hạng cao nhất để đáp ứng kịp thời",
+        }
+        for wrong, right in cases.items():
+            self.assertEqual(rd.reader_text(wrong), right)
+        for kept in ("Hệ thống không tối ưu hóa toàn cục.", "Nếu cần tối ưu hơn, hãy tăng ngân sách."):
+            self.assertEqual(rd.reader_text(kept), kept)
+
+    def test_rewritten_wording_passes_the_checks(self):
+        import copilot_faithfulness as cf
+        text = rd.reader_text("Chỉ điều chuyển trở thành lựa chọn tối ưu nhất về mặt nghiệp vụ.")
+        self.assertEqual(cf._OPTIMAL.search(cf.without_engine_label(cf.normalize_text(text))), None)

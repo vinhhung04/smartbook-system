@@ -1027,7 +1027,25 @@ def _can_read_borrow(user_ctx) -> bool:
     return bool(getattr(user_ctx, "is_superuser", False)) or "analytics.borrow.read" in (getattr(user_ctx, "permissions", None) or [])
 
 
+def _rebalance_followups(plan: QueryPlan) -> list[str]:
+    """Next steps of the same rebalancing talk (live 2026-11-29: "Nếu ngân sách nhập chỉ 10 triệu thì nên
+    nhập gì?" under a one-book plan led away from that book)."""
+    reb = (plan.entities or {}).get("rebalance") or {}
+    focus = set(reb.get("focus") or [])
+    which = "cho cuốn này" if reb.get("book") else ""
+    out = []
+    if not focus & {"DECISION_COMPARISON", "HYBRID_DECISION"}:
+        out.append(f"So sánh ba phương án {which}".strip())
+    if reb.get("budget_vnd") is not None and "WHAT_IF" not in focus:
+        out.append("Nếu ngân sách giảm 20% thì sao?")
+    if not focus & {"CREATE_DRAFT", "CONFIRM_ACTION"}:
+        out.append("Tạo bản nháp cho phương án này")
+    return out
+
+
 def _followups(plan: QueryPlan, collected: dict, user_ctx, warehouses: list[dict]) -> list[str]:
+    if plan.intent == "INVENTORY_REBALANCING_QUERY":
+        return _rebalance_followups(plan)
     caps = set(plan.capabilities)
     borrow_ok = _can_read_borrow(user_ctx)
     first_title = None

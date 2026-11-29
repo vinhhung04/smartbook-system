@@ -1012,6 +1012,9 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     focus = rebalance_focus(text, message)
     if (budget_pct is not None or (budget_delta is not None and in_topic)) and "WHAT_IF" not in focus:
         focus = sorted([*focus, "WHAT_IF"], key=REB_FOCUS.index)
+    if budgets and "BUDGET_OPTIMIZATION" not in focus:
+        # "Mình chỉ có khoảng 200 nghìn để mua thêm…" names a budget without the word (live 2026-11-29)
+        focus = sorted([f for f in [*focus, "BUDGET_OPTIMIZATION"] if f != "INVENTORY_DIAGNOSIS"], key=REB_FOCUS.index)
     primary = focus[0]
     carried: list[str] = []
     assumptions = list(assumptions)

@@ -85,6 +85,7 @@ def build_payload(data: dict, args: dict) -> dict | None:
         purchases = purchases[:max(0, MAX_LINES - sum(len(g["lines"]) for g in transfers))]
     return {
         "option": code,
+        "option_label": option.get("label") or copilot_tools._REBALANCE_OPTION_VI.get(code),
         "option_metrics": {k: option.get(k) for k in (
             "total_shortage_qty", "transfer_qty", "purchase_qty", "remaining_shortage_qty", "shortage_covered_pct",
             "purchase_cost_vnd", "remaining_budget_vnd", "risk_level")},
@@ -306,8 +307,11 @@ def draft_answer(payload: dict) -> str:
     and the card below it can never show different lines or totals."""
     m = payload.get("option_metrics") or {}
     cost = f"{int(m.get('purchase_cost_vnd') or 0):,}".replace(",", ".")
-    lines = [f"Tôi đã chuẩn bị bản nháp theo phương án bạn tự thực hiện được ({payload.get('option')}): đáp ứng "
-             f"{m.get('shortage_covered_pct')}% thiếu hụt, chi phí mua mới khoảng {cost} ₫."]
+    # live 2026-11-29: "(HYBRID): đáp ứng 91.7%" next to cards reading "91,7%"
+    pct = f"{m.get('shortage_covered_pct')}".replace(".", ",")
+    lines = [f"Tôi đã chuẩn bị bản nháp theo phương án bạn tự thực hiện được "
+             f"({payload.get('option_label') or payload.get('option')}): đáp ứng {pct}% số thiếu, chi phí mua mới "
+             f"khoảng {cost} ₫."]
     for g in payload.get("transfers") or []:
         qty = sum(line["quantity"] for line in g["lines"])
         lines.append(f"- Yêu cầu điều chuyển {g.get('from_warehouse')} → {g.get('to_warehouse')}: "

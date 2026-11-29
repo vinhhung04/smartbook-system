@@ -224,3 +224,8 @@ class NaturalPhrasingTests(unittest.TestCase):
         self.assertEqual(plan.intent, "INVENTORY_REBALANCING_QUERY")
         self.assertEqual([w["name"] for w in self._reb(plan)["destinations"]], ["Kho HCM Chinh"])
         self.assertEqual([t["name"] for t in plan.required_tools], [TOOL])  # no aging-stock table
+
+    def test_a_named_amount_is_a_budget_turn(self):
+        plans, _ = converse([self.START, "Mình chỉ có khoảng 200 nghìn để mua thêm thì nên làm sao?"])
+        self.assertIn("BUDGET_OPTIMIZATION", self._reb(plans[-1])["focus"])
+        self.assertEqual(self._reb(plans[-1])["budget_vnd"], 200000)

@@ -4797,6 +4797,8 @@ async def _finalize_assistant_turn(
     # every check below - no business tool is called again.
     sheet = copilot_verification.build_sheet(collected_data, explanation, visualizations[0])
     answer, label_issues = copilot_faithfulness.strip_internal_labels(answer)
+    if copilot_rebalance_decision.results(collected_data):
+        answer = copilot_rebalance_decision.reader_text(answer)  # before the checks read it
     # The few-shot example's invented figures, copied into the answer (audit E-5).
     example_grounding = f"{json.dumps(collected_data, ensure_ascii=False, default=str)}\n{grounded_context}\n{message_text}"
     answer, _copied = copilot_response.strip_example_copies(answer, plan, example_grounding)
@@ -4896,6 +4898,8 @@ async def _finalize_assistant_turn(
             answer = RAW_JSON_REFUSAL
         answer, more_labels = copilot_faithfulness.strip_internal_labels(answer)
         label_issues += more_labels
+        if copilot_rebalance_decision.results(collected_data):
+            answer = copilot_rebalance_decision.reader_text(answer)
         answer, _copied = copilot_response.strip_example_copies(answer, plan, example_grounding)
         answer = copilot_response.enforce_brief(answer, plan)
         # the retried text is checked from scratch: every layer, every rule
@@ -4931,6 +4935,8 @@ async def _finalize_assistant_turn(
         answer = copilot_rebalance_decision.strip_sentences(answer, permission_wrong)
         if lead:
             answer = f"{lead}\n\n{answer}"
+    if copilot_rebalance_decision.results(collected_data):
+        answer = copilot_rebalance_decision.reader_text(answer)
     faith_status = "retried_passed" if retried else ("repaired" if label_issues or repairs else "passed")
     blocked = False
     withdrawn: list = []

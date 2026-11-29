@@ -84,7 +84,8 @@ def build(plan, collected: dict, verification: dict | None = None) -> dict | Non
     if best_opt:
         conclusion = (f"{best_opt.get('label')}: đáp ứng {_pct(best_opt.get('shortage_covered_pct'))} thiếu hụt "
                       f"({_n(best_opt.get('covered_qty'))}/{_n(best_opt.get('total_shortage_qty'))} bản), chi phí mua "
-                      f"mới {_vnd(best_opt.get('purchase_cost_vnd'))}, rủi ro {best_opt.get('risk_level')}.")
+                      f"mới {_vnd(best_opt.get('purchase_cost_vnd'))}, rủi ro "
+                      f"{_RISK.get(best_opt.get('risk_level'), best_opt.get('risk_level') or 'không rõ')}.")
         if executable and executable != best:
             ex = options.get(executable) or {}
             conclusion += f" Phần bạn tự thực hiện được: {ex.get('label')}, đáp ứng {_pct(ex.get('shortage_covered_pct'))}."
@@ -280,14 +281,60 @@ def permission_instruction(sentences: list[str], collected: dict) -> str | None:
 
 def strip_sentences(answer: str, sentences: list[str]) -> str:
     for s in sentences:
-        answer = answer.replace(s, "")
+        answer = _drop_heading_bullets(answer, s).replace(s, "")
     return re.sub(r"\n{3,}", "\n\n", answer).strip()
+
+
+_BULLET = re.compile(r"\s*(?:[*\-•]|\d+\.)\s")
+
+
+def _drop_heading_bullets(answer: str, sentence: str) -> str:
+    """A removed line that heads a list takes its bullets with it (live 2026-11-29: "Phương án bạn tự thực
+    hiện được: Chỉ điều chuyển" went and left "- Đáp ứng 83,3%…" under no option)."""
+    lines = answer.split("\n")
+    for i, line in enumerate(lines):
+        if sentence.strip() and line.strip() == sentence.strip() and not _BULLET.match(line):
+            j = i + 1
+            while j < len(lines) and _BULLET.match(lines[j]):
+                j += 1
+            return "\n".join(lines[:i + 1] + lines[j:])
+    return answer
+
+
+_CODE_LABEL = {"HYBRID_EXECUTABLE": "phần bạn tự thực hiện được", "TRANSFER_ONLY": "Chỉ điều chuyển",
+               "PROCUREMENT_ONLY": "Chỉ mua mới", "HYBRID": "Kết hợp điều chuyển + mua mới"}
+
+
+# Wording stronger than a rule-based ranking supports, said the way the data does (demo 2026-11-29: these
+# phrases alone put "Một số nhận định chưa có dữ liệu hỗ trợ" under answers whose every figure was right).
+_OVERCLAIM = [
+    (re.compile(r"(?i)\b(?:tối ưu nhất|hiệu quả nhất|hợp lý nhất|đúng đắn nhất|khôn ngoan nhất|sáng suốt nhất|"
+                r"khả thi nhất)\b"), "được xếp hạng cao nhất"),
+    (re.compile(r"(?i)\b(phương án|lựa chọn|giải pháp) tối ưu\b(?! hóa| hoá| hơn)"), r"\1 được xếp hạng cao nhất"),
+    (re.compile(r"(?i)\blà tối ưu\b(?! hóa| hoá| hơn)"), "được xếp hạng cao nhất"),
+    (re.compile(r"(?i)\btối ưu\b(?= (?:nguồn lực|chi phí|ngân sách))"), "tận dụng"),
+    (re.compile(r"(?i)\b(phương án|lựa chọn|giải pháp) duy nhất\b"), r"\1"),
+]
+
+
+def reader_text(answer: str) -> str:
+    """Internal option codes out of the reader's text: "Kết hợp … (HYBRID)" -> "Kết hợp …", a bare
+    "TRANSFER_ONLY" -> its Vietnamese name; "91.7%" -> "91,7%" as on the cards (demo review 2026-11-29)."""
+    answer = re.sub(r"(\d)\.(\d+)(\s*%)", r"\1,\2\3", answer)
+    # the best option of a rebalancing plan is the engine's ranked one: say so, as the cards do
+    answer = re.sub(r"(?i)\b(phương án|lựa chọn) tốt nhất(?! về nghiệp vụ)", r"\1 tốt nhất về nghiệp vụ", answer)
+    for pattern, plain in _OVERCLAIM:
+        answer = pattern.sub(plain, answer)
+    answer = re.sub(r"\s*\((?:HYBRID_EXECUTABLE|HYBRID|TRANSFER_ONLY|PROCUREMENT_ONLY)\)", "", answer)
+    return re.sub(r"\b(HYBRID_EXECUTABLE|HYBRID|TRANSFER_ONLY|PROCUREMENT_ONLY)\b",
+                  lambda m: _CODE_LABEL[m.group(1)], answer)
 
 
 # a recommendation, or naming the option as THE way to act alone / without waiting
 # (a plain description "bạn tự thực hiện được nhưng còn thiếu 10 bản" is fine)
 _RECOMMEND = re.compile(r"\b(nen|de xuat|khuyen nghi|kha thi|toi uu|hop ly nhat)\b|"
                         r"\bla (phuong an|giai phap|lua chon)\b.{0,50}\b(tu thuc hien|tu chu|doc lap|khong (can|cho|phu thuoc))\b")
+_SELF_DO = re.compile(r"\b(?:phuong an|phan) ban tu thuc hien duoc\b\W*(?:la )?(chi dieu chuyen|chi mua moi)\b")
 _OPTION_WORDS = {
     "PROCUREMENT_ONLY": re.compile(r"procurement_only|\bchi mua moi\b"),
     "TRANSFER_ONLY": re.compile(r"transfer_only|\bchi dieu chuyen\b"),
@@ -313,9 +360,16 @@ def option_issues(answer: str, collected: dict) -> list[str]:
     dominated = {code for code, pattern in _OPTION_WORDS.items()
                  if code not in allowed and code in options
                  and (options[code].get("shortage_covered_pct") or 0) < (ref.get("shortage_covered_pct") or 0)}
+    ex_code = rec.get("executable_option")
+    ex_label = normalize_query((options.get(ex_code) or {}).get("label") or "")
     out = []
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", answer):
         text = normalize_query(sentence)
+        # live 2026-11-29: "Phương án bạn tự thực hiện được: Chỉ điều chuyển" while it was the hybrid
+        m = _SELF_DO.search(text or "")
+        if m and ex_code and not ex_label.startswith(m.group(1)):
+            out.append(sentence)
+            continue
         if not text or not _RECOMMEND.search(text):
             continue
         if any(_OPTION_WORDS[code].search(text) for code in dominated):
@@ -683,7 +737,14 @@ def system_answer(plan, collected: dict) -> str | None:
     if not compare:
         out.append("**Tồn kho theo kho bạn được xem:**")
         for d in current.get("diagnosis") or []:
-            out.append(f"- **{d.get('warehouse')}** ({_ACCESS.get(d.get('access'), d.get('access') or '')}): thiếu "
+            access = _ACCESS.get(d.get('access'), d.get('access') or '')
+            if book:  # one title: "thiếu 1 đầu sách / 12 bản" says nothing more than "thiếu 12 bản"
+                state = "; ".join(x for x in (f"thiếu {_n(d.get('shortage_qty'))} bản" if d.get("shortage_qty") else "",
+                                              f"dư {_n(d.get('surplus_qty'))} bản" if d.get("surplus_qty") else "") if x)
+                out.append(f"- **{d.get('warehouse')}** ({access}): tồn {_n(d.get('available_qty'))} bản; "
+                           f"{state or 'không thiếu, không dư'}.")
+                continue
+            out.append(f"- **{d.get('warehouse')}** ({access}): thiếu "
                        f"{_n(d.get('shortage_variants'))} đầu sách / {_n(d.get('shortage_qty'))} bản; dư "
                        f"{_n(d.get('surplus_variants'))} đầu sách / {_n(d.get('surplus_qty'))} bản.")
         t = current.get("diagnosis_totals") or {}
@@ -691,13 +752,13 @@ def system_answer(plan, collected: dict) -> str | None:
             out.append(f"Kho đang thiếu: {', '.join(t.get('short_warehouses') or []) or 'không có'}. Kho đang dư: "
                        f"{', '.join(t.get('surplus_warehouses') or []) or 'không có'}"
                        + (f" (tổng dư {_n(t.get('surplus_qty_surplus_warehouses'))} bản)" if t.get("surplus_warehouses") else "")
-                       + ". Số dư của một kho không phải số chuyển được: chỉ đầu sách kho đích đang thiếu mới chuyển.")
+                       + (". " if book else ". Số dư của một kho không phải số chuyển được: chỉ đầu sách kho đích đang "
+                          "thiếu mới chuyển."))
         out += ["", *_transfer_lines(best, dest), ""]
         out.append(f"**Phương án tốt nhất về nghiệp vụ:** {best.get('label')} — đáp ứng "
                    f"{_pct(best.get('shortage_covered_pct'))} số thiếu ({_n(best.get('covered_qty'))}/"
                    f"{_n(best.get('total_shortage_qty'))} bản), điều chuyển {_n(best.get('transfer_qty'))} bản và mua mới "
-                   f"{_n(best.get('purchase_qty'))} bản, chi phí mua mới {_vnd(best.get('purchase_cost_vnd'))}. "
-                   "Hỏi \"so sánh ba phương án\" để xem chi tiết từng phương án.")
+                   f"{_n(best.get('purchase_qty'))} bản, chi phí mua mới {_vnd(best.get('purchase_cost_vnd'))}.")
     else:
         out.append(f"**Phương án tốt nhất về nghiệp vụ: {best.get('label')}.** So sánh theo dữ liệu của hệ thống:")
         for code in rec.get("ranking") or list(options):
