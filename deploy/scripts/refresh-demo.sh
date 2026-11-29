@@ -34,6 +34,7 @@ node_helper() {
     -e COMPOSE_PROJECT_NAME=smartbook \
     -e COMPOSE_FILE="$APP_DIR/compose.prod.yml" \
     -e COMPOSE_ENV_FILES="$APP_DIR/.env,$RELEASE_ENV" \
+    -e GATEWAY_URL="${GATEWAY_URL:-https://api.smartbook.io.vn}" \
     docker:27-cli sh -c 'apk add --no-cache --quiet nodejs >/dev/null && node "$@"' node "$@"
 }
 
