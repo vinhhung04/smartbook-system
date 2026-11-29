@@ -93,7 +93,13 @@ run("6a. seed rebalancing demo", "node", ["scripts/demo/rebalancing-demo.mjs", "
 run("6b. validate rebalancing demo", "node", ["scripts/demo/rebalancing-demo.mjs", "validate"]);
 // 7. warm the cover-photo gallery: embeds covers added to the catalog since the last run (a no-op
 // otherwise), so the first cover photo in front of the committee is not the one that pays for it.
-try {
+if (PROD) {
+  // in the container, no login: production admins may have email OTP on, so a scripted login gets no token
+  console.log("\n=== 7. cover gallery");
+  const r = spawnSync("docker", ["compose", "exec", "-T", "ai-service", "python", "-c",
+    "import asyncio, cover_gallery; print(asyncio.run(cover_gallery.rebuild()))"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
+  if (r.status !== 0) console.warn("cover gallery not warmed; the first cover photo will be slow");
+} else try {
   const gateway = process.env.GATEWAY_URL || "http://localhost:3000";
   const login = await (await fetch(`${gateway}/auth/login`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ username: process.env.DEMO_ADMIN_USER || "hung", password: process.env.DEMO_PASSWORD || "123456" }) })).json();
