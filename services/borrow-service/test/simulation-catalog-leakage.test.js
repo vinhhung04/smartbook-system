@@ -6,11 +6,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { buildManifest, SQL_PATH } = require('../prisma/simulation/build-catalog-manifest');
+const { buildManifest, withExpansion, SQL_PATH } = require('../prisma/simulation/build-catalog-manifest');
+const EXPANSION_PATH = path.resolve(__dirname, '../../../data/catalog-expansion-books.json');
 const manifest = require('../prisma/simulation/catalog-manifest.json');
 
-test('catalog-manifest.json is in sync with data/smartbook_catalog_enrichment_seed.sql', { skip: !fs.existsSync(SQL_PATH) && 'catalog SQL not present (container build)' }, () => {
-  assert.deepEqual(buildManifest(fs.readFileSync(SQL_PATH, 'utf8')), manifest);
+test('catalog-manifest.json is in sync with the enrichment SQL and data/catalog-expansion-books.json', { skip: !fs.existsSync(SQL_PATH) && 'catalog SQL not present (container build)' }, () => {
+  const base = buildManifest(fs.readFileSync(SQL_PATH, 'utf8'));
+  const expected = fs.existsSync(EXPANSION_PATH) ? withExpansion(base, JSON.parse(fs.readFileSync(EXPANSION_PATH, 'utf8'))) : base;
+  assert.deepEqual(expected, manifest);
 });
 
 test('catalog manifest has unique ids and every book has a borrowable variant', () => {

@@ -89,7 +89,7 @@ function buildCatalog(seed, source = manifest) {
  * keys: variant sku and book_code; a book without a book_code is accepted when
  * its manifest id already exists live. Returns what could not be resolved.
  */
-function remapCatalog(catalog, { variantIdBySku, bookIdByCode, liveBookIds, warehouseIds }) {
+function remapCatalog(catalog, { variantIdBySku, bookIdByCode, liveBookIds, warehouseIds, warehouseCodes }) {
   const unresolved = { books: [], variants: [] };
   for (const book of catalog.books) {
     const liveBookId = book.book_code ? bookIdByCode.get(book.book_code) : null;
@@ -104,6 +104,7 @@ function remapCatalog(catalog, { variantIdBySku, bookIdByCode, liveBookIds, ware
   catalog.variantToBook = new Map();
   for (const b of catalog.books) for (const v of b.variants) catalog.variantToBook.set(v.id, b);
   if (warehouseIds && warehouseIds.length) catalog.warehouseIds = [...warehouseIds];
+  if (warehouseCodes && warehouseCodes.length === catalog.warehouseIds.length) catalog.warehouseCodes = [...warehouseCodes];
   return unresolved;
 }
 

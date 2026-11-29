@@ -15,7 +15,7 @@
 // reservations) while the long tail always is.
 
 const {
-  DEFAULTS, ACTIVITY, TENURE, STOCK, SELECTION, FALLBACK_PLANS, OPENING_HOURS, ALERT,
+  DEFAULTS, ACTIVITY, TENURE, STOCK, SELECTION, FALLBACK_PLANS, OPENING_HOURS, ALERT, WAREHOUSE_WEIGHTS,
 } = require('./config');
 const { createRng } = require('./random');
 const { buildCatalog } = require('./catalog');
@@ -166,9 +166,12 @@ function runSimulation({ seed, customerCount, windowStart, end, plans, catalog, 
     counters: { loan: 0, reservation: 0, choices: 0, exploredChoices: 0, unavailableChoices: 0, blockedSessions: 0 },
   };
   ctx.schedule = (event) => { if (event.time.getTime() <= end.getTime()) ctx.heap.push(event); };
+  // weights by warehouse code when the live codes are known (see config WAREHOUSE_WEIGHTS)
+  ctx.warehouseWeights = catalog.warehouseCodes ? catalog.warehouseCodes.map((c) => WAREHOUSE_WEIGHTS[c] ?? 1) : null;
   ctx.warehouseFor = (customer) => {
     const ids = catalog.warehouseIds;
-    return ctx.rng.chance(0.85) ? ids[customer.homeWarehouse % ids.length] : ctx.rng.pick(ids);
+    if (ctx.rng.chance(0.85)) return ids[customer.homeWarehouse % ids.length];
+    return ctx.warehouseWeights ? ids[ctx.rng.weightedIndex(ctx.warehouseWeights)] : ctx.rng.pick(ids);
   };
   ctx.customers = buildPopulation(ctx, { count: customerCount, plans });
 
@@ -223,14 +226,16 @@ function calibrateCopies(pilot, catalog, windowStart, end, seed) {
 
 /**
  * Pure: no DB, no filesystem. Same options -> identical output (ids included).
- * @param {object} [options] { seed, customerCount, months, end, plans, catalog }
+ * @param {object} [options] { seed, customerCount, months, start, end, plans, catalog }
  */
 function generateDataset(options = {}) {
   const seed = options.seed ?? DEFAULTS.seed;
   const customerCount = options.customerCount ?? DEFAULTS.customerCount;
   const months = options.months ?? DEFAULTS.months;
   const end = options.end ?? DEFAULTS.end;
-  const windowStart = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - months, end.getUTCDate()));
+  // an explicit start (SIMULATION_START, e.g. the first day of the demo year) wins over end - months
+  const windowStart = options.start ?? DEFAULTS.start
+    ?? new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - months, end.getUTCDate()));
   const plans = (options.plans ?? FALLBACK_PLANS.map((p) => ({ id: `FALLBACK-${p.code}`, ...p })))
     .map((p) => ({ ...p, fine_per_day: Number(p.fine_per_day) }));
   const catalog = options.catalog ?? buildCatalog(seed);
