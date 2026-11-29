@@ -322,6 +322,7 @@ def reader_text(answer: str) -> str:
     "TRANSFER_ONLY" -> its Vietnamese name; "91.7%" -> "91,7%" as on the cards (demo review 2026-11-29)."""
     answer = re.sub(r"(\d)\.(\d+)(\s*%)", r"\1,\2\3", answer)
     # the best option of a rebalancing plan is the engine's ranked one: say so, as the cards do
+    answer = re.sub(r"(?i)tốt nhất về mặt nghiệp vụ", "tốt nhất về nghiệp vụ", answer)
     answer = re.sub(r"(?i)\b(phương án|lựa chọn) tốt nhất(?! về nghiệp vụ)", r"\1 tốt nhất về nghiệp vụ", answer)
     for pattern, plain in _OVERCLAIM:
         answer = pattern.sub(plain, answer)
@@ -885,6 +886,15 @@ def answer_instruction(sentences: list[str], collected: dict) -> str | None:
                      "mức đáp ứng. Viết lại: " + " | ".join(x.strip()[:160] for x in wrong_demand))
     return " ".join(p for p in parts if p) or None
 
+
+
+def names_best(answer: str, collected: dict) -> bool:
+    """The answer already says which option is best (live 2026-11-29: the plan's recommendation was
+    put on top of an answer opening with the same sentence)."""
+    rec = _current(collected).get("recommendation") or {}
+    label = ((_current(collected).get("options") or {}).get(rec.get("best_business_option")) or {}).get("label")
+    low = (answer or "").lower()
+    return bool(label) and "tốt nhất về nghiệp vụ" in low and label.lower() in low
 
 
 def recommendation_sentence(collected: dict) -> str | None:

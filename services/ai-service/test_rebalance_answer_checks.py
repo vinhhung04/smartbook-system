@@ -241,3 +241,13 @@ class DemoReadabilityTests(unittest.TestCase):
         import copilot_faithfulness as cf
         text = rd.reader_text("Chỉ điều chuyển trở thành lựa chọn tối ưu nhất về mặt nghiệp vụ.")
         self.assertEqual(cf._OPTIMAL.search(cf.without_engine_label(cf.normalize_text(text))), None)
+
+    def test_names_best(self):
+        c = {"analyze_inventory_rebalancing": {"options": {"HYBRID": {"label": "Kết hợp điều chuyển + mua mới"}},
+                                               "recommendation": {"best_business_option": "HYBRID"}}}
+        self.assertTrue(rd.names_best("Phương án tốt nhất về nghiệp vụ là Kết hợp điều chuyển + mua mới.", c))
+        self.assertFalse(rd.names_best("Chỉ điều chuyển đáp ứng 83,3%.", c))
+
+    def test_engine_label_is_not_doubled(self):
+        self.assertEqual(rd.reader_text("là phương án tốt nhất về mặt nghiệp vụ hiện tại"),
+                         "là phương án tốt nhất về nghiệp vụ hiện tại")

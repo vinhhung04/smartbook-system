@@ -780,6 +780,27 @@ async def _resolve_book(auth_header: str | None, title: str) -> tuple[dict | Non
     return {"id": exact[0]["id"], "title": exact[0].get("title")}, None
 
 
+async def _own_short_destinations(auth_header: str | None, params: dict, data: dict) -> tuple[dict, list[dict]]:
+    """One book's plan with no warehouse named: when the warehouses short of it include both ones
+    the user runs (WRITE) and ones they only read, the plan is for their own - the read-only
+    warehouse's manager plans for that one (demo review 2026-11-29: "Có 200k thôi thì sao" right
+    after a cover photo planned for TP.HCM and Hà Nội together, 11/14 copies). Said as an assumption."""
+    access = {w.get("warehouse_id"): w.get("access") for w in (data.get("scope") or {}).get("warehouses") or []}
+    short = [d for d in data.get("diagnosis") or [] if (d.get("shortage_qty") or 0) > 0]
+    own = [d for d in short if access.get(d.get("warehouse_id")) == "WRITE"]
+    if not own or len(own) == len(short):
+        return data, []
+    again = await _cached_get("/analytics/rebalancing-plan", auth_header,
+                              {**params, "destinationWarehouseIds": ",".join(d["warehouse_id"] for d in own)})
+    if _error(again):
+        return data, []
+    names = ", ".join(d.get("name") or d.get("code") for d in own)
+    note = f"Chưa nêu kho cần bổ sung: lập phương án cho kho bạn quản lý đang thiếu ({names})."
+    return ({**again, "assumptions": [note, *(again.get("assumptions") or [])],
+             "notice": " ".join(x for x in (note, again.get("notice")) if x)},
+            [{"id": d["warehouse_id"], "name": d.get("name"), "code": d.get("code")} for d in own])
+
+
 async def fetch_rebalancing_plan(auth_header: str | None = None, destination_warehouses: list[str] | None = None,
                                  budget_vnd: float | None = None, demand_change_pct: float | None = None,
                                  exclude_source_warehouses: list[str] | None = None,
@@ -836,6 +857,8 @@ async def fetch_rebalancing_plan(auth_header: str | None = None, destination_war
             return err, []
         params["bookIds"] = book["id"]
     data = await _cached_get("/analytics/rebalancing-plan", auth_header, params)
+    if book and not destinations and isinstance(data, dict) and not _error(data):
+        data, destinations = await _own_short_destinations(auth_header, params, data)
     if book and isinstance(data, dict) and not _error(data):
         data = {**data, "book": book}
     if _error(data):
@@ -944,7 +967,7 @@ def _schema(name: str, description: str, properties: dict | None = None, require
 COPILOT_TOOLS = [
     _schema("get_warehouse_low_stock_items",
             "Danh sách đầu sách hết hàng/dưới ngưỡng tồn tối thiểu tại MỘT kho cụ thể (theo tên hoặc mã kho).",
-            {"warehouse": {"type": "string", "description": "Tên hoặc mã kho, ví dụ 'Kho Ha Noi', 'WH-HN-01'"},
+            {"warehouse": {"type": "string", "description": "Tên hoặc mã kho, ví dụ 'Kho Hà Nội', 'WH-HN-01'"},
              "limit": {"type": "integer", "description": "Số dòng tối đa, 1-100, mặc định 30"}}, ["warehouse"]),
     _schema("compare_warehouses",
             "So sánh/xếp hạng rủi ro tồn kho giữa các kho theo tiêu chí cố định (hết hàng, dưới ngưỡng, tồn khả dụng). "

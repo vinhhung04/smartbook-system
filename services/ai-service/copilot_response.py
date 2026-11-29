@@ -846,8 +846,14 @@ def _render_search_books(r: dict) -> str:
                      f"tổng {b.get('quantity')} bản trong các kho bạn được xem.")
         wh = b.get("by_warehouse")
         if wh:
+            # live 2026-11-29: "sẵn sàng" became "sẵn sàng cho mượn tại Kho Đà Nẵng", an internal warehouse
             lines.append("  Theo kho (đầy đủ, ngoài các kho này thì không có bản nào trong phạm vi bạn được xem): "
-                         + "; ".join(f"{w.get('warehouse_name')}: {w.get('available_quantity')} bản sẵn sàng" for w in wh))
+                         + "; ".join(f"{w.get('warehouse_name')}: {w.get('available_quantity')} bản"
+                                     + (" (kho nội bộ)" if str(w.get("warehouse_name") or "").lower().startswith("kho")
+                                        else " (chi nhánh)") for w in wh))
+            if any(str(w.get("warehouse_name") or "").lower().startswith("kho") for w in wh):
+                lines.append("  Kho nội bộ không cho độc giả mượn trực tiếp: sách ở đó chỉ đến tay độc giả sau khi được "
+                             "chuyển ra chi nhánh. Không viết \"sẵn sàng cho mượn\" về sách ở kho nội bộ.")
         elif wh is not None:
             lines.append("  Không có bản nào sẵn sàng ở các kho bạn được xem.")
         if b.get("description"):

@@ -4926,7 +4926,8 @@ async def _finalize_assistant_turn(
         # own figures; any other sentence goes, the rest stays; a removed recommendation is
         # replaced by the plan's own
         lead = (copilot_rebalance_decision.recommendation_sentence(collected_data)
-                if copilot_rebalance_decision.option_issues(" ".join(permission_wrong), collected_data) else None)
+                if copilot_rebalance_decision.option_issues(" ".join(permission_wrong), collected_data)
+                and not copilot_rebalance_decision.names_best(answer, collected_data) else None)
         fixes = {**copilot_rebalance_decision.option_figure_replacements(answer, collected_data),
                  **copilot_rebalance_decision.reason_replacements(answer, collected_data)}
         for wrong_line, right_line in fixes.items():

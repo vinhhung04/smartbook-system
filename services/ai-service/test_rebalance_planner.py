@@ -229,3 +229,16 @@ class NaturalPhrasingTests(unittest.TestCase):
         plans, _ = converse([self.START, "Mình chỉ có khoảng 200 nghìn để mua thêm thì nên làm sao?"])
         self.assertIn("BUDGET_OPTIMIZATION", self._reb(plans[-1])["focus"])
         self.assertEqual(self._reb(plans[-1])["budget_vnd"], 200000)
+
+    def test_why_not_hanoi_before_any_rebalancing_talk_is_about_sources(self):
+        first = f'Đây là sách gì? Sách này còn bao nhiêu bản, ở kho nào? (sách "{self.T}")'
+        plans, state = converse([first])
+        plan = cp.build_plan(f'Hà Nội còn sách mà sao không dùng? (sách "{self.T}")', state, WAREHOUSES, NOW,
+                             hint=cp.SemanticHint(capabilities=[cp.AGING]))
+        self.assertEqual(plan.intent, "INVENTORY_REBALANCING_QUERY")
+        self.assertEqual(self._reb(plan)["destinations"], [])  # analytics picks the user's own short warehouses
+        self.assertEqual([w["name"] for w in self._reb(plan)["sources"]], ["Kho Ha Noi"])
+        self.assertEqual([t["name"] for t in plan.required_tools], [TOOL])
+        # "why is HCM short of this book" keeps HCM as the place to supply
+        plan = cp.build_plan(f'Tại sao kho HCM thiếu cuốn này? (sách "{self.T}")', state, WAREHOUSES, NOW)
+        self.assertNotIn("Kho HCM Chinh", [w["name"] for w in self._reb(plan).get("sources") or []])

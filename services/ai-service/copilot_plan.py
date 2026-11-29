@@ -996,7 +996,7 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         # "Tìm sách thiếu tại TP.HCM" during a rebalancing talk: no title, so not a catalog search
         caps = [c for c in caps if c != BOOK_SEARCH]
     other = set(caps) - {REBALANCE, REORDER, WAREHOUSE_RISK, LOW_STOCK_ITEMS}
-    if in_topic and rule_caps is not None:
+    if rule_caps is not None and (in_topic or REBALANCE in rule_caps):
         # live 2026-11-29: "Hà Nội còn sách mà sao không dùng?" got "sách tồn lâu" from the hint and
         # left the talk; what else a follow-up asks for is read from the user's words
         guessed = other - set(rule_caps)
@@ -1069,7 +1069,7 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     if whatif and "WHAT_IF" not in focus:
         focus = sorted([*focus, "WHAT_IF"], key=REB_FOCUS.index)
         primary = focus[0]
-    if in_topic and primary == "DECISION_EXPLANATION":
+    if primary == "DECISION_EXPLANATION" and (in_topic or (_book_title_in(text, message) and _WHY_NOT_USED.search(text))):
         # "Tại sao không chọn Hà Nội?": a warehouse named while asking about the
         # plan is a source being discussed, not a new place to supply.
         sources = [*sources, *[w for w in dests if w not in sources]]
@@ -1265,6 +1265,8 @@ _RISK_WORDS = re.compile(r"\b(rui ro|het hang|duoi nguong|thieu sach)\b")
 _BOOK_REB_FOCUS = {"CREATE_DRAFT", "BUDGET_OPTIMIZATION", "DECISION_COMPARISON", "HYBRID_DECISION",
                    "TRANSFER_OPPORTUNITY", "TRANSFER_QUANTITY"}
 # "Tạo đề xuất nhập sách X": a purchase request for the book, not its rebalancing plan
+# "Hà Nội còn sách mà sao không dùng?", "sao không lấy ở Hà Nội": why a warehouse is not a source
+_WHY_NOT_USED = _R(r"\b(sao|tai sao|vi sao)\b.{0,25}\b(khong|chua)\b.{0,15}\b(dung|lay|chuyen|dieu chuyen)\b")
 _PURCHASE_DRAFT = _R(r"\b(de xuat|phieu|yeu cau|don) (de xuat )?(nhap|mua)\b|\bduoc de xuat\b")
 
 
@@ -1335,10 +1337,12 @@ def build_plan(message: str, state: dict | None, warehouses: list[dict] | None, 
         caps = [c for c in caps if c != WAREHOUSE_RISK] + ([] if BOOK_SEARCH in caps else [BOOK_SEARCH])
     untitled = text.replace(normalize_query(book_title), " ") if book_title else text  # "Lập Trình…" is no verb
     if book_title and REBALANCE not in caps and not _REB_ALL_BOOKS.search(text) and not _PURCHASE_DRAFT.search(untitled) \
-            and (budgets or budget_pct is not None or rebalance_focus(untitled)[0] in _BOOK_REB_FOCUS):
+            and (budgets or budget_pct is not None or rebalance_focus(untitled)[0] in _BOOK_REB_FOCUS
+                 or (named_warehouses and _WHY_NOT_USED.search(untitled))):
         # A cover photo (or a named book), then "Có 200k thôi thì sao" / "Tạo bản nháp giúp mình": that
         # book's plan, not the library-wide reorder budget (live 2026-11-29: other titles, "đã tạo bản nháp").
         caps = [*caps, REBALANCE]
+        rule_caps = [*rule_caps, REBALANCE]  # the user's words make it a rebalancing turn
     rebalance = _plan_rebalance(message, text, caps, budgets, budget_pct, budget_delta, named_warehouses, wh, state,
                                 warehouses, assumptions, sensitive, rule_caps)
     if rebalance is not None:

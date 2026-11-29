@@ -267,3 +267,48 @@ class WholePlanAnswerChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DemoFollowUpTests(unittest.TestCase):
+    """Demo review 2026-11-29."""
+    SCOPE = {"warehouses": [{"warehouse_id": "hcm", "access": "WRITE"}, {"warehouse_id": "hn", "access": "READ"},
+                            {"warehouse_id": "dn", "access": "WRITE"}]}
+
+    def _run(self, diagnosis):
+        import asyncio
+        import copilot_tools as ct
+        calls = []
+
+        async def fake(path, auth, params=None):
+            calls.append(params)
+            return {"scope": self.SCOPE, "diagnosis": diagnosis, "assumptions": ["a"]}
+        orig, ct._cached_get = ct._cached_get, fake
+        try:
+            data, dest = asyncio.run(ct._own_short_destinations(None, {"bookIds": "b"},
+                                                                {"scope": self.SCOPE, "diagnosis": diagnosis}))
+        finally:
+            ct._cached_get = orig
+        return calls, data, dest
+
+    def test_no_warehouse_named_plans_for_the_users_own_short_warehouses(self):
+        calls, data, dest = self._run([
+            {"warehouse_id": "hcm", "name": "Kho HCM Chính", "shortage_qty": 12},
+            {"warehouse_id": "hn", "name": "Kho Hà Nội", "shortage_qty": 2},
+            {"warehouse_id": "dn", "name": "Kho Đà Nẵng", "shortage_qty": 0, "surplus_qty": 10}])
+        self.assertEqual(calls, [{"bookIds": "b", "destinationWarehouseIds": "hcm"}])
+        self.assertEqual([d["name"] for d in dest], ["Kho HCM Chính"])
+        self.assertIn("Kho HCM Chính", data["assumptions"][0])
+        self.assertIn("Kho HCM Chính", data["notice"])
+
+    def test_only_own_or_only_read_only_shortages_keep_every_short_warehouse(self):
+        for diag in ([{"warehouse_id": "hcm", "shortage_qty": 12}, {"warehouse_id": "dn", "shortage_qty": 1}],
+                     [{"warehouse_id": "hn", "shortage_qty": 2}]):
+            calls, _data, dest = self._run(diag)
+            self.assertEqual((calls, dest), ([], []))
+
+    def test_book_stock_names_internal_warehouses(self):
+        import copilot_response
+        text = copilot_response.render("search_books", {"query": "X", "retrievalStatus": "CONFIDENT", "results": [
+            {"title": "X", "quantity": 12, "by_warehouse": [{"warehouse_name": "Kho Đà Nẵng", "available_quantity": 12}]}]})
+        self.assertIn("Kho Đà Nẵng: 12 bản (kho nội bộ)", text)
+        self.assertIn("Không viết \"sẵn sàng cho mượn\"", text)
