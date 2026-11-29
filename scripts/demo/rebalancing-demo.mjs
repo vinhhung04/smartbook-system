@@ -36,7 +36,7 @@ if (["production", "prod"].includes(String(readEnvVar("NODE_ENV", process.env.NO
   process.exit(2);
 }
 
-const dbUser = readEnvVar("DB_USER", "user");
+const dbUser = readEnvVar("DB_USER", readEnvVar("POSTGRES_USER", "user"));
 const DB = {
   auth: readEnvVar("AUTH_DB_NAME", "auth_db"),
   inventory: readEnvVar("INVENTORY_DB_NAME", "inventory_db"),
@@ -64,9 +64,12 @@ function warehouses() {
   return { HCM: map["WH-HCM-01"], HN: map["WH-HN-01"], DN: map["WH-DN-01"] };
 }
 
-// Six priced titles with no stock at the three warehouses except the fixture's own
-// locations, and no loan still open there (analytics refuses to plan a line whose
-// open loans and inventory disagree) - so the same titles are picked on every run.
+// The six fixed titles (rebalancing-demo-titles.json; T3 is the cover-photo book), which
+// must have no stock at the three warehouses except the fixture's own locations and no
+// loan still open there (analytics refuses to plan a line whose open loans and inventory
+// disagree). The simulations skip them, so they stay clean on every refresh.
+const DEMO_SKUS = JSON.parse(readFileSync(resolve(import.meta.dirname, "rebalancing-demo-titles.json"), "utf8")).skus;
+
 function titles(wh) {
   const open = psql(DB.borrow, `
     SELECT DISTINCT li.variant_id FROM loan_items li JOIN loan_transactions lt ON lt.id = li.loan_id
@@ -74,13 +77,15 @@ function titles(wh) {
       AND lt.warehouse_id IN (${lit(wh.HCM)}, ${lit(wh.HN)}, ${lit(wh.DN)})`).map(([id]) => lit(id));
   const rows = psql(DB.inventory, `
     SELECT bv.id, b.title, bv.unit_cost FROM book_variants bv JOIN books b ON b.id = bv.book_id
-    WHERE bv.is_active AND b.is_active AND bv.unit_cost > 0
+    WHERE bv.is_active AND b.is_active AND bv.unit_cost > 0 AND bv.sku IN (${DEMO_SKUS.map(lit).join(",")})
       AND NOT EXISTS (SELECT 1 FROM stock_balances sb JOIN locations l ON l.id = sb.location_id
                       WHERE sb.variant_id = bv.id AND sb.warehouse_id IN (${lit(wh.HCM)}, ${lit(wh.HN)}, ${lit(wh.DN)})
                         AND l.location_code NOT LIKE '${MARK}-%')
       ${open.length ? `AND bv.id NOT IN (${open.join(",")})` : ""}
     ORDER BY bv.unit_cost DESC, bv.id LIMIT 6`);
-  if (rows.length < 6) throw new Error("not enough priced titles without stock at the demo warehouses");
+  if (rows.length < 6) {
+    throw new Error(`only ${rows.length}/6 demo titles (rebalancing-demo-titles.json) are free of stock and open loans at the demo warehouses`);
+  }
   return rows.map(([id, title, cost]) => ({ id, title, cost: Number(cost) }));
 }
 
@@ -154,10 +159,12 @@ function seed() {
     WITH src(loan_number, variant_id, days_ago) AS (VALUES ${values.join(",\n")}),
     ins AS (
       INSERT INTO loan_transactions (loan_number, customer_id, warehouse_id, handled_by_user_id, borrow_date, due_date, closed_at,
-                                     status, total_items, notes, updated_at)
+                                     status, total_items, notes, updated_at, created_at)
       SELECT loan_number, ${lit(customer)}, ${lit(wh.HCM)}, ${lit(user)}, now() - days_ago * interval '1 day',
              now() - (days_ago - 14) * interval '1 day', now() - (days_ago - 2) * interval '1 day', 'RETURNED', 1,
-             'AI rebalancing demo fixture', now()
+             'AI rebalancing demo fixture', now() - (days_ago - 2) * interval '1 day',
+             -- dated like a real loan: reports count loans by created_at (all 292 once landed on the seed day)
+             now() - days_ago * interval '1 day'
       FROM src RETURNING id, loan_number, borrow_date
     )
     INSERT INTO loan_items (loan_id, variant_id, due_date, return_date, returned_to_warehouse_id, status, item_condition_on_return)

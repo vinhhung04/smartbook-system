@@ -33,8 +33,19 @@ const DRY_RUN = process.argv.includes('--dry-run');
 const END = process.env.HISTORY_END ? new Date(process.env.HISTORY_END) : new Date();
 const MONTHS = Number(process.env.HISTORY_MONTHS || 4);
 const SEED = Number(process.env.HISTORY_SEED || 20261119);
-const START = new Date(END);
-START.setUTCMonth(START.getUTCMonth() - MONTHS);
+// HISTORY_START (ISO) fixes the window start, e.g. the first day of the demo year; else END - MONTHS
+const START = process.env.HISTORY_START ? new Date(process.env.HISTORY_START) : new Date(END);
+if (!process.env.HISTORY_START) START.setUTCMonth(START.getUTCMonth() - MONTHS);
+// The AI rebalancing demo's titles (scripts/demo/rebalancing-demo-titles.json, passed by
+// scripts/demo/refresh-demo-data.mjs): never bought, moved or written off here, so the
+// demo finds them with no stock at its three warehouses on every refresh.
+// HISTORY_STARVE=WH-HCM-01@2026-09-01: from that date the warehouse gets no purchase order and
+// no transfer (its restock budget was frozen) while readers keep borrowing there - the shortage
+// the AI rebalancing demo plans for. Several "CODE@DATE" pairs may be comma-separated.
+const STARVE = new Map((process.env.HISTORY_STARVE || '').split(',').map((s) => s.trim().split('@'))
+  .filter(([code, date]) => code && date).map(([code, date]) => [code, new Date(`${date}T00:00:00+07:00`)]));
+const starved = (w, at) => STARVE.has(w.code) && at >= STARVE.get(w.code);
+const DEMO_SKUS = new Set((process.env.REBALANCE_DEMO_SKUS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const TZ_HOURS = 7;
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -98,8 +109,9 @@ async function loadContext(db) {
   const locations = await db.$queryRawUnsafe(
     `SELECT id::text, warehouse_id::text, location_type, is_pickable FROM locations WHERE is_active ORDER BY location_code, id`);
   const variants = await db.$queryRawUnsafe(
-    `SELECT id::text, unit_cost::float AS unit_cost, list_price::float AS list_price
-       FROM book_variants WHERE is_active ORDER BY sku, id`);
+    `SELECT id::text, sku, unit_cost::float AS unit_cost, list_price::float AS list_price
+       FROM book_variants WHERE is_active ORDER BY sku, id`)
+    .then((rows) => rows.filter((v) => !DEMO_SKUS.has(v.sku)));
   const suppliers = await db.$queryRawUnsafe(`SELECT id::text FROM suppliers WHERE status = 'ACTIVE' ORDER BY code`);
   const supplierVariants = await db.$queryRawUnsafe(
     `SELECT supplier_id::text, variant_id::text, lead_time_days, default_cost::float AS default_cost FROM supplier_variants ORDER BY supplier_id, variant_id`);
@@ -226,6 +238,7 @@ function generate(ctx, staff, loans) {
     for (let t = addDays(START, int(0, every[1])); t < END; t = addDays(t, int(every[0], every[1]))) {
       const orderAt = workTimeOn(localDay(t));
       if (orderAt >= END) break;
+      if (starved(w, orderAt)) continue;
       const supplierId = pick(ctx.suppliers).id;
       const lines = sampleDistinct(activeVariants, w.isHub ? int(2, 6) : int(2, 4), demandWeight)
         .map((v) => ({ variant: v, qty: w.isHub ? int(4, 15) : int(2, 6), cost: costOf(v.id, supplierId) }));
@@ -292,7 +305,7 @@ function generate(ctx, staff, loans) {
     const requestedAt = workTimeOn(localDay(t));
     if (requestedAt >= END || !hubs.length) break;
     const from = pick(hubs);
-    const targets = receivers.filter((w) => w.id !== from.id);
+    const targets = receivers.filter((w) => w.id !== from.id && !starved(w, requestedAt));
     if (!targets.length) break;
     const to = pick(targets);
     events.push({ at: requestedAt, run: () => {

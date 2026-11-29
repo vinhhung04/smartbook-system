@@ -31,7 +31,7 @@ async function main() {
       // Fixed id: auth-service's seed scopes users to this warehouse by id.
       id: '00000000-0000-0000-0000-000000000002',
       code: 'WH-HCM-01',
-      name: 'Kho HCM Chinh',
+      name: 'Kho HCM Chính',
       warehouse_type: 'WAREHOUSE',
       address_line1: '123 Nguyen Hue',
       ward: 'Ben Nghe',
@@ -48,7 +48,7 @@ async function main() {
       // Fixed id: auth-service's seed scopes users to this warehouse by id.
       id: '00000000-0000-0000-0000-000000000003',
       code: 'WH-HN-01',
-      name: 'Kho Ha Noi',
+      name: 'Kho Hà Nội',
       warehouse_type: 'WAREHOUSE',
       address_line1: '45 Hang Bai',
       ward: 'Trang Tien',
@@ -65,7 +65,7 @@ async function main() {
       // Fixed id: auth-service's seed scopes users to this warehouse by id.
       id: '00000000-0000-0000-0000-000000000004',
       code: 'BR-HCM-01',
-      name: 'Chi Nhanh District 1',
+      name: 'Chi nhánh Quận 1',
       warehouse_type: 'BRANCH',
       address_line1: '78 Le Duan',
       ward: 'Ben Nghe',
@@ -82,7 +82,7 @@ async function main() {
       // Fixed id: auth-service's seed scopes users to this warehouse by id.
       id: '00000000-0000-0000-0000-000000000005',
       code: 'BR-HCM-02',
-      name: 'Chi Nhanh District 3',
+      name: 'Chi nhánh Quận 3',
       warehouse_type: 'BRANCH',
       address_line1: '156 Vo Van Tan',
       ward: 'Vo Thi Sau',

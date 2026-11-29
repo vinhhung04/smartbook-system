@@ -1460,7 +1460,7 @@ def _check_decision_language(sent: str, norm: str, sheet: Sheet, out: list, line
         break
     # optimality beyond the 3.1 vocabulary
     m = re.search(r"\b(khon ngoan nhat|dung dan nhat|hop ly nhat|sang suot nhat|loi nhat|phuong an duy nhat|chac chan dung|"
-                  r"tot nhat|toi uu|hieu qua nhat)\b", norm)
+                  r"tot nhat|toi uu|hieu qua nhat)\b", cf.without_engine_label(norm))
     if m and not cf._negated(norm, m.start()) and not re.search(r"\bkhong co (phuong an|kich ban|lua chon) nao\b", norm) \
             and "toi uu hoa" not in norm and not re.search(r"\b(neu|khi) (can|muon)\b[^.]{0,40}\btoi uu hon\b", norm):
         _claim(out, sent, "OPTIMALITY", UNSUPPORTED,

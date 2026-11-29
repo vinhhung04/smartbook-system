@@ -737,20 +737,76 @@ def _rebalance_option(option: dict, names: dict) -> dict:
         return names.get(wid, wid)
     keep = {k: v for k, v in option.items() if k not in ("transfers", "purchases", "unpriced_lines")}
     keep["label"] = _REBALANCE_OPTION_VI.get(option.get("code"), option.get("code"))
+    rows = option.get("transfers") or []
+    shown = rows[:_REBALANCE_LINES]
+    collab = [t for t in rows if t.get("permission") != "EXECUTABLE"]
+    if collab and not any(t.get("permission") != "EXECUTABLE" for t in shown):
+        # keep room for lines another manager must approve: with a large surplus elsewhere they sorted
+        # past the cut and the "Cần Manager kho nguồn" case vanished from the card (2026-11-30)
+        room = min(3, len(collab))
+        shown = rows[:_REBALANCE_LINES - room] + collab[:room]
     keep["transfers"] = [{
         "variant_id": t.get("variant_id"), "title": t.get("title"), "quantity": t.get("quantity"),
         "from_warehouse_id": t.get("from_warehouse_id"), "from_warehouse": wh(t.get("from_warehouse_id")),
         "to_warehouse_id": t.get("to_warehouse_id"), "to_warehouse": wh(t.get("to_warehouse_id")),
         "source_available_after": t.get("source_available_after"), "source_protected_qty": t.get("source_protected_qty"),
         "permission": t.get("permission"), "permission_reason": t.get("permission_reason"),
-    } for t in (option.get("transfers") or [])[:_REBALANCE_LINES]]
+    } for t in shown]
     keep["purchases"] = [{
         "variant_id": p.get("variant_id"), "title": p.get("title"), "quantity": p.get("quantity"),
         "warehouse_id": p.get("warehouse_id"), "warehouse": wh(p.get("warehouse_id")), "cost_vnd": p.get("cost"),
         "lead_time_days": p.get("lead_time_days"), "permission": p.get("permission"),
     } for p in (option.get("purchases") or [])[:_REBALANCE_LINES]]
     keep["unpriced_lines"] = len(option.get("unpriced_lines") or [])
+    # totals per source over EVERY transfer line, not just the rows sent back (live 2026-11-26: the
+    # model added up the listed rows itself and wrote "71 bản (38 từ Đà Nẵng + 33 từ Hà Nội)")
+    by_source: dict = {}
+    for t in option.get("transfers") or []:
+        row = by_source.setdefault(t.get("from_warehouse_id"), {
+            "warehouse": wh(t.get("from_warehouse_id")), "quantity": 0, "lines": 0, "permission": t.get("permission")})
+        row["quantity"] += t.get("quantity") or 0
+        row["lines"] += 1
+    keep["transfers_by_source"] = sorted(by_source.values(), key=lambda r: -r["quantity"])
+    keep["transfer_lines_total"] = len(option.get("transfers") or [])
+    keep["transfer_titles"] = len({t.get("variant_id") for t in option.get("transfers") or []})
+    keep["purchase_lines_total"] = len(option.get("purchases") or [])
     return keep
+
+
+async def _resolve_book(auth_header: str | None, title: str) -> tuple[dict | None, dict | None]:
+    """The one catalog book whose title is exactly `title` (accents and case aside), read
+    through the caller's own /api/books. Two books with that title, or none, is an error:
+    a plan for the wrong book is worse than asking."""
+    books = await _cached_get("/api/books", auth_header)
+    if _error(books):
+        return None, books
+    books = books.get("data") if isinstance(books, dict) else books
+    want = normalize_text(title)
+    exact = [b for b in books or [] if isinstance(b, dict) and normalize_text(b.get("title") or "") == want]
+    if len(exact) != 1:
+        return None, {"error": f"không xác định được một cuốn sách duy nhất tên \"{title}\" trong danh mục ({len(exact)} kết quả)"}
+    return {"id": exact[0]["id"], "title": exact[0].get("title")}, None
+
+
+async def _own_short_destinations(auth_header: str | None, params: dict, data: dict) -> tuple[dict, list[dict]]:
+    """One book's plan with no warehouse named: when the warehouses short of it include both ones
+    the user runs (WRITE) and ones they only read, the plan is for their own - the read-only
+    warehouse's manager plans for that one (demo review 2026-11-29: "Có 200k thôi thì sao" right
+    after a cover photo planned for TP.HCM and Hà Nội together, 11/14 copies). Said as an assumption."""
+    access = {w.get("warehouse_id"): w.get("access") for w in (data.get("scope") or {}).get("warehouses") or []}
+    short = [d for d in data.get("diagnosis") or [] if (d.get("shortage_qty") or 0) > 0]
+    own = [d for d in short if access.get(d.get("warehouse_id")) == "WRITE"]
+    if not own or len(own) == len(short):
+        return data, []
+    again = await _cached_get("/analytics/rebalancing-plan", auth_header,
+                              {**params, "destinationWarehouseIds": ",".join(d["warehouse_id"] for d in own)})
+    if _error(again):
+        return data, []
+    names = ", ".join(d.get("name") or d.get("code") for d in own)
+    note = f"Chưa nêu kho cần bổ sung: lập phương án cho kho bạn quản lý đang thiếu ({names})."
+    return ({**again, "assumptions": [note, *(again.get("assumptions") or [])],
+             "notice": " ".join(x for x in (note, again.get("notice")) if x)},
+            [{"id": d["warehouse_id"], "name": d.get("name"), "code": d.get("code")} for d in own])
 
 
 async def fetch_rebalancing_plan(auth_header: str | None = None, destination_warehouses: list[str] | None = None,
@@ -759,7 +815,8 @@ async def fetch_rebalancing_plan(auth_header: str | None = None, destination_war
                                  only_source_warehouses: list[str] | None = None,
                                  closed_warehouses: list[str] | None = None,
                                  safety_stock_multiplier: float | None = None, priority: str | None = None,
-                                 lead_time_delay_days: int | None = None) -> tuple[dict, list[dict]]:
+                                 lead_time_delay_days: int | None = None,
+                                 book_title: str | None = None) -> tuple[dict, list[dict]]:
     """The full analytics /rebalancing-plan for these arguments (or an error
     dict), plus the resolved destinations. Shared by the read tool (which
     compacts it for the model) and the draft builder (which needs every line).
@@ -801,7 +858,17 @@ async def fetch_rebalancing_plan(auth_header: str | None = None, destination_war
         params["priority"] = priority
     if lead_time_delay_days:
         params["leadTimeDelayDays"] = int(lead_time_delay_days)
+    book = None
+    if book_title:
+        book, err = await _resolve_book(auth_header, book_title)
+        if err:
+            return err, []
+        params["bookIds"] = book["id"]
     data = await _cached_get("/analytics/rebalancing-plan", auth_header, params)
+    if book and not destinations and isinstance(data, dict) and not _error(data):
+        data, destinations = await _own_short_destinations(auth_header, params, data)
+    if book and isinstance(data, dict) and not _error(data):
+        data = {**data, "book": book}
     if _error(data):
         message = str(data.get("error"))
         if "403" in message:
@@ -819,13 +886,14 @@ async def analyze_inventory_rebalancing(auth_header: str | None = None, destinat
                                         only_source_warehouses: list[str] | None = None,
                                         closed_warehouses: list[str] | None = None,
                                         safety_stock_multiplier: float | None = None, priority: str | None = None,
-                                        lead_time_delay_days: int | None = None) -> dict:
+                                        lead_time_delay_days: int | None = None, book_title: str | None = None) -> dict:
     """Shortage / surplus per warehouse, safe transfers, and the transfer-only /
     procurement-only / hybrid options (fetch_rebalancing_plan), compacted for
     the model, optionally under what-if conditions."""
     data, destinations = await fetch_rebalancing_plan(
         auth_header, destination_warehouses, budget_vnd, demand_change_pct, exclude_source_warehouses,
-        only_source_warehouses, closed_warehouses, safety_stock_multiplier, priority, lead_time_delay_days)
+        only_source_warehouses, closed_warehouses, safety_stock_multiplier, priority, lead_time_delay_days,
+        book_title)
     if _error(data):
         return data
     scope = (data.get("scope") or {}).get("warehouses") or []
@@ -851,6 +919,7 @@ async def analyze_inventory_rebalancing(auth_header: str | None = None, destinat
             "safety_stock_multiplier": safety_stock_multiplier, "priority": priority,
             "lead_time_delay_days": lead_time_delay_days}.items() if v},
         "notice": data.get("notice"),
+        "book": data.get("book"),  # the plan covers this one book only; None = every book
         "diagnosis": diagnosis,
         # sums the answer may quote (live 2026-11-26: the model added every warehouse's surplus, 323 / 449,
         # and called it the surplus of the two surplus warehouses, 246)
@@ -906,7 +975,7 @@ def _schema(name: str, description: str, properties: dict | None = None, require
 COPILOT_TOOLS = [
     _schema("get_warehouse_low_stock_items",
             "Danh sách đầu sách hết hàng/dưới ngưỡng tồn tối thiểu tại MỘT kho cụ thể (theo tên hoặc mã kho).",
-            {"warehouse": {"type": "string", "description": "Tên hoặc mã kho, ví dụ 'Kho Ha Noi', 'WH-HN-01'"},
+            {"warehouse": {"type": "string", "description": "Tên hoặc mã kho, ví dụ 'Kho Hà Nội', 'WH-HN-01'"},
              "limit": {"type": "integer", "description": "Số dòng tối đa, 1-100, mặc định 30"}}, ["warehouse"]),
     _schema("compare_warehouses",
             "So sánh/xếp hạng rủi ro tồn kho giữa các kho theo tiêu chí cố định (hết hàng, dưới ngưỡng, tồn khả dụng). "
@@ -961,6 +1030,9 @@ COPILOT_TOOLS = [
              "priority": {"type": "string", "enum": ["HIGH", "MEDIUM", "LOW"],
                           "description": "Chỉ phục vụ dòng thiếu có mức ưu tiên này"},
              "lead_time_delay_days": {"type": "integer", "description": "Nhà cung cấp giao chậm thêm N ngày"}}),
+    # book_title is not offered to the model: only the planner scopes a plan to one book (a cover
+    # photo / quoted title). Offered, the model re-ran the plan once per short title on a
+    # whole-warehouse turn and the cards showed the last book's plan (live run 2026-11-26).
     _schema("rank_priority_tasks",
             "Xếp hạng các việc cần ưu tiên xử lý hôm nay từ số liệu thật (hết hàng có nhu cầu, quá hạn, phạt chưa thu, "
             "đề xuất nhập, kho dưới ngưỡng) theo quy tắc cố định."),

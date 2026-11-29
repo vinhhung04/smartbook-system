@@ -21,6 +21,8 @@ const DEFAULTS = {
   months: envNumber('SIMULATION_MONTHS', 24),
   // Anchored to a constant date, not wall-clock "now", so reruns reproduce.
   end: new Date(process.env.SIMULATION_END || '2026-09-28T00:00:00Z'),
+  // optional fixed window start (ISO date); when set it replaces end - months
+  start: process.env.SIMULATION_START ? new Date(process.env.SIMULATION_START) : null,
 };
 
 // Natural-key prefixes. SIM- rows are owned by this generator; HIST- rows were
@@ -181,8 +183,20 @@ const NO_SHOW_COEFFICIENTS = { c0: -2.55, c1: 2.6, c2: 0.4, c3: -0.3, c4: 0.5, c
 const TIER_EFFECT = { VIP: 1, GOLD: 0.5, SILVER: 0, BASIC: -0.3 };
 const BASE_RATE_TARGETS = { late_return: 0.2, no_show: 0.18 };
 
+// Where readers borrow, by warehouse code: TP.HCM is the largest market, then Hà Nội,
+// Đà Nẵng, Cần Thơ. The internal warehouses keep a share because the rebalancing engine
+// forecasts each warehouse's demand from the loans written at that warehouse. A code not
+// listed weighs 1. (Before 2026-11-30 the first four codes got fixed weights 0.4/0.3/0.2/0.1,
+// which put almost every loan at Đà Nẵng and none in Hà Nội once the catalog grew.)
+const WAREHOUSE_WEIGHTS = {
+  'BR-HCM-01': 20, 'BR-HCM-02': 15, 'BR-HCM-03': 12, 'WH-HCM-01': 9,
+  'BR-HN-01': 13, 'BR-HN-02': 10, 'WH-HN-01': 4,
+  'BR-DN-01': 9, 'WH-DN-01': 3, 'WH-CT-01': 2,
+};
+
 module.exports = {
   GENERATOR_VERSION,
+  WAREHOUSE_WEIGHTS,
   DEFAULTS,
   SIM_PREFIX,
   PREFIX,

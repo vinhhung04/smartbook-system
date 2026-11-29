@@ -1,0 +1,161 @@
+# Sơ đồ lớp thiết kế (Hình 4.6). Cú pháp: scripts/diagrams/diagram-design/uml_grid.py
+# Mã nguồn viết theo mô-đun hàm: mỗi lớp là một mô-đun, thao tác là hàm được khai báo trong mô-đun đó
+# (chọn lọc); «entity» là model Prisma hoặc bảng. Mũi tên nét đứt: mô-đun nguồn require / import mô-đun đích.
+# Nguồn đối chiếu (28/11/2026): services/{auth,borrow,inventory,analytics,monitoring,ai}-service
+
+== class-06a-auth | Sơ đồ lớp: xác thực và phân quyền
+c authc 0 0 | AuthController |  | register(); login(); verifyLoginOtp(); verifyEmailOtp(); refresh(); logout(); changePassword() | «controller»
+c otp 1 0 | EmailOtpService |  | issue(); resend(); verify() | «service»
+c store 2 0 | OtpStore |  | createPrismaOtpStore() | «repository»
+c mail 0 1 | EmailSender |  | deliverEmail(); isEmailConfigured() | «service»
+c refresh 1 1 | RefreshTokenService |  | createRefreshTokenService(); hashToken() | «service»
+c revoke 2 1 | TokenRevocation |  | blacklistToken() | «service»
+c iam 0 2 | IamController |  | listUsers(); createUser(); updateUser(); createRole(); updateRolePermissions() | «controller»
+c assign 1 2 | WarehouseAssignment |  | planScopeUpdate(); assertCanManageTarget(); visibleRowsFor() | «service»
+c scope 2 2 | UserWarehouseScope | access_level |  | «entity»
+c wac 0 4 | WarehouseAssignment Controller |  | createWarehouseAssignmentController() | «controller»
+c user 0 3 | User | username; email; password_hash; status |  | «entity»
+c role 1 3 | Role | code; name |  | «entity»
+c challenge 2 3 | EmailOtpChallenge | code_hash; attempts; expires_at |  | «entity»
+r authc otp |  |  |  | dep
+r authc mail |  |  |  | dep
+r authc refresh |  |  |  | dep
+r authc store |  |  |  | dep
+r authc revoke |  |  |  | dep
+r iam revoke |  |  |  | dep
+r iam assign |  |  |  | dep
+r store challenge |  |  |  | dep
+r wac assign |  |  |  | dep
+r wac scope |  |  |  | dep
+r iam user |  |  |  | dep
+r iam role |  |  |  | dep
+legend dep | Phụ thuộc (sử dụng)
+
+== class-06b-borrow | Sơ đồ lớp: lưu thông
+c resc 0 0 | ReservationController |  | createReservation(); confirmReservation(); cancelReservation(); runExpiredReservationSweep() | «controller»
+c op 1 0 | BorrowOperationService |  | prepareBorrowOperation(); completeBorrowOperation(); recoverBorrowOperation() | «service»
+c resv 2 0 | loan_reservations | status; expires_at; pickup_code |  | «entity»
+c loanc 0 1 | LoanController |  | createDirectLoan(); convertReservationToLoan(); returnLoan(); reviewLoanRenewal() | «controller»
+c invint 1 1 | InventoryIntegration |  | reserveStock(); releaseReservation(); consumeReservation(); returnBorrowedStock() | «service»
+c loan 2 1 | loan_transactions | borrow_date; due_date; status |  | «entity»
+c finec 0 2 | FineController |  | listFines(); recordFinePayment(); waiveFine() | «controller»
+c dep 1 2 | DepositService |  | holdLoanItemDeposits(); settleLoanItemDeposits(); previewReturnSettlement() | «service»
+c fine 2 2 | fines | fine_type; amount; status |  | «entity»
+c vnpw 0 3 | VnpayWebhookController |  | handleVnpayReturn(); handleVnpayIpn() | «controller»
+c vnps 1 3 | VnpayPaymentService |  | finalizeVnpayPayment() | «service»
+c acc 2 3 | AccountService |  | debitBorrowFee(); creditAccount(); reconcileCustomerAccount() | «service»
+c vnpc 0 4 | VnpayPaymentController |  | createVnpayFinePayment(); getVnpayFinePaymentStatus() | «controller»
+c intent 1 4 | FinePaymentIntentService |  | createFinePaymentIntent() | «service»
+r resc op |  |  |  | dep
+r resc invint |  |  |  | dep
+r loanc invint |  |  |  | dep
+r loanc op |  |  |  | dep
+r loanc dep |  |  |  | dep
+r dep acc |  |  |  | dep
+r resc resv |  |  |  | dep
+r loanc loan |  |  |  | dep
+r finec fine |  |  |  | dep
+r vnpw vnps |  |  |  | dep
+r vnpc intent |  |  |  | dep
+r vnps fine |  |  |  | dep
+legend dep | Phụ thuộc (sử dụng)
+
+== class-06c-procurement | Sơ đồ lớp: mua hàng và nhận hàng
+c prc 0 0 | PurchaseRequestController |  | createPurchaseRequest(); approvePurchaseRequest(); convertPurchaseRequestToPO() | «controller»
+c lines 1 0 | PurchaseOrderLineService |  | snapshotFromVariant(); isInvoiceFirst() | «service»
+c pr 2 0 | purchase_requests | quantity_requested; status |  | «entity»
+c poc 0 1 | PurchaseOrderController |  | createPurchaseOrder(); submitPurchaseOrder(); approvePurchaseOrder(); sendToSupplier() | «controller»
+c disp 1 1 | PurchaseOrderDispatchService |  | claimApprovedOrderForDispatch() | «service»
+c po 2 1 | purchase_orders | po_number; status |  | «entity»
+c grc 0 2 | GoodsReceiptController |  | createGoodsReceipt(); assignGoodsReceipt(); updateGoodsReceipt() | «controller»
+c doc 1 2 | ProcurementDocumentService |  | createDocument(); issueDocument(); reviewInvoice(); registerDeliveryNote() | «service»
+c docs 2 2 | procurement_documents | document_type; approval_status |  | «entity»
+c putc 0 3 | ReceivingPutawayController |  | getCompartmentCandidates(); transferReceivingToShelf() | «controller»
+c post 1 3 | GoodsReceiptPostingService |  | claimDraftReceiptForPosting() | «service»
+c gr 2 3 | goods_receipts | receipt_number; status |  | «entity»
+c sug 1 4 | StorageSuggestionService |  | getCandidateLocations(); invalidateCache() | «service»
+r prc lines |  |  |  | dep
+r poc lines |  |  |  | dep
+r poc disp |  |  |  | dep
+r poc doc |  |  |  | dep
+r grc post |  |  |  | dep
+r putc sug |  |  |  | dep
+r prc pr |  |  |  | dep
+r disp po |  |  |  | dep
+r doc docs |  |  |  | dep
+r post gr |  |  |  | dep
+legend dep | Phụ thuộc (sử dụng)
+
+== class-06d-warehouse | Sơ đồ lớp: xuất kho, chuyển kho và kiểm kê
+c reqc 0 0 | OrderRequestController |  | createOutboundRequest(); createTransferRequest(); approveRequest(); rejectRequest() | «controller»
+c picks 1 0 | PickingTaskService |  | createPickingTask(); createRepickTask() | «service»
+c outo 2 0 | outbound_orders | outbound_number; status |  | «entity»
+c pickc 0 1 | PickingController |  | claimPickingTask(); confirmPickingLine(); declareOutboundShortage() | «controller»
+c packc 0 2 | PackingController |  | scanPackingItem(); uploadPackingVideoEvidence(); completePackingTask() | «controller»
+c packai 1 2 | PackingEvidenceAiService |  | verifyPackingPhoto() | «service»
+c pack 2 2 | packing_tasks | task_number; status |  | «entity»
+c recc 0 3 | TransferReceivingController |  | confirmTransferReceiving(); claimSelfTransferReceiving() | «controller»
+c recv 1 3 | TransferReceivingService |  | receiveTransfer(); computeTransferLineOutcome() | «service»
+c disc 2 3 | TransferDiscrepancyService |  | recordTransferDiscrepancy(); resolveTransferDiscrepancy() | «service»
+c audc 0 4 | StockAuditController |  | createStockAudit(); submitStockAudit(); approveStockAudit(); recountStockAudit() | «controller»
+c count 1 4 | StockAuditCountService |  | startAuditCount(); confirmCountLocations(); countAdjustment() | «service»
+c audit 2 4 | stock_audits | audit_number; status |  | «entity»
+r reqc picks |  |  |  | dep
+r pickc picks |  |  |  | dep
+r picks outo |  |  |  | dep
+r packc packai |  |  |  | dep
+r packc pack |  |  |  | dep
+r recc recv |  |  |  | dep
+r recv disc |  |  |  | dep
+r audc count |  |  |  | dep
+r audc audit |  |  |  | dep
+legend dep | Phụ thuộc (sử dụng)
+
+== class-06e-ai | Sơ đồ lớp: trợ lý AI và trích xuất thông tin sách
+c api 0 0 | AssistantApi |  | assistant(); assistant_stream() | «controller»
+c plan 1 0 | CopilotPlan |  | build_plan() | «module»
+c conv 2 0 | ConversationStore |  | get_or_create_conversation(); append_message() | «repository»
+c expl 0 1 | CopilotExplain |  | build_explanation() | «module»
+c ver 1 1 | CopilotVerification |  | build_sheet(); verify(); repair(); fallback_answer() | «module»
+c act 2 1 | AgentStore |  | create_pending_action(); mark_action_confirmed(); mark_action_executed() | «repository»
+c viz 0 2 | CopilotVisualization |  | build_visualizations() | «module»
+c tools 1 2 | ToolRunner |  | run_read_tool() | «module»
+c actapi 2 2 | ActionApi |  | list_actions(); get_action_detail() | «controller»
+c ocrapi 0 3 | BookOcrService |  | scan_book_images() | «service»
+c recon 1 3 | OcrReconcile |  | build_proposals(); autofill_policy() | «module»
+c isbn 2 3 | IsbnRounds |  | run_round1(); run_round2(); build_verification() | «module»
+r api plan |  |  |  | dep
+r api expl |  |  |  | dep
+r api viz |  |  |  | dep
+r api ver |  |  |  | dep
+r api conv |  |  |  | dep
+r api act |  |  |  | dep
+r api tools |  |  |  | dep
+r api isbn |  |  |  | dep
+r actapi act |  |  |  | dep
+r ocrapi recon |  |  |  | dep
+legend dep | Phụ thuộc (sử dụng)
+
+== class-06f-analytics-monitoring | Sơ đồ lớp: phân tích và giám sát
+c anac 0 0 | AnalyticsController |  | getInventoryKpis(); getBorrowKpis() | «controller»
+c fore 1 0 | Forecast |  | croston(); tsb(); projectedDemand(); rollingBacktest() | «module»
+c budget 2 0 | BudgetAllocation |  | allocateBudget(); allocateMarginal() | «module»
+c reb 0 1 | RebalancingController |  | getIncomingPurchases(); getOpenTransfers() | «controller»
+c rebm 1 1 | Rebalancing |  | buildRebalancingPlan(); planTransfers(); planPurchases() | «module»
+c db 2 1 | AnalyticsDb |  | query(); queryOne() | «repository»
+c monr 0 2 | MonitoringRoutes |  |  | «controller»
+c inc 1 2 | IncidentService |  | ingestSignal(); acknowledge(); resolveManually(); addNote() | «service»
+c incid 2 2 | system_incidents | severity; status; fingerprint |  | «entity»
+c over 0 3 | OverviewService |  | prometheusOverview() | «service»
+c deliv 1 3 | DeliveryService |  | claimDue(); deliver(); runOnce() | «service»
+c adel 2 3 | alert_deliveries | channel; status; attempt_count |  | «entity»
+r anac fore |  |  |  | dep
+r anac db |  |  |  | dep
+r anac budget |  |  |  | dep
+r reb rebm |  |  |  | dep
+r reb db |  |  |  | dep
+r monr inc |  |  |  | dep
+r monr over |  |  |  | dep
+r inc incid |  |  |  | dep
+r deliv adel |  |  |  | dep
+legend dep | Phụ thuộc (sử dụng)

@@ -876,10 +876,15 @@ REB_FOCUS = ("CONFIRM_ACTION", "CREATE_DRAFT", "WHAT_IF", "BUDGET_OPTIMIZATION",
              "TRANSFER_OPPORTUNITY", "SURPLUS_DETECTION", "SHORTAGE_DETECTION", "DEMAND_ANALYSIS", "INVENTORY_DIAGNOSIS")
 _REB_FOCUS_RULES = [
     ("CONFIRM_ACTION", _R(r"\b(toi |minh )?xac nhan\b|\b(hay |cu )?thuc hien\b.{0,40}\b(yeu cau|phuong an|ban nhap|hop le)\b")),
-    ("CREATE_DRAFT", _R(r"\b(tao|lap|soan)\b.{0,30}\b(ban nhap|phieu|yeu cau|de xuat|don)\b|\bban nhap\b")),
+    # live 2026-11-29: "lên nháp giúp mình", "chốt phương án 200k đi", "làm theo phương án đó" were read as a diagnosis
+    ("CREATE_DRAFT", _R(r"\b(tao|lap|soan)\b.{0,30}\b(ban nhap|phieu|yeu cau|de xuat|don)\b|\bban nhap\b|"
+                        r"\b(len|lam) (ban )?(nhap|don|phieu)\b(?! (hang|sach|kho|them|moi|ve|tu))|"
+                        r"\b(chot|lam theo|trien khai)\b.{0,20}\b(phuong an|kich ban)\b")),
     ("WHAT_IF", _R(r"\b(neu|gia su|gia dinh|what if)\b|\b(giam|tang|cat|bot) (tiep|them)\b")),
     ("BUDGET_OPTIMIZATION", _R(r"\bngan sach\b|\btoi uu chi phi\b|\bphan bo\b|\b\d+(?:[.,]\d+)? ?(trieu|tr|ty)\b")),
-    ("DECISION_EXPLANATION", _R(r"\b(tai sao|vi sao|ly do|giai thich|can cu|phoi hop|manager khac|quan ly kho khac)\b")),
+    # "Hà Nội còn sách mà sao không dùng?" asks why (live 2026-11-29: Hà Nội became the destination)
+    ("DECISION_EXPLANATION", _R(r"\b(tai sao|vi sao|ly do|giai thich|can cu|phoi hop|manager khac|quan ly kho khac)\b|"
+                                r"\bsao (khong|lai|chua)\b")),
     ("DECISION_COMPARISON", _R(r"\b(so sanh|phuong an nao|cach nao|tot hon|hieu qua (nhat|hon)|nen chon|lua chon)\b")),
     ("HYBRID_DECISION", _R(r"\bket hop\b|\b(mua|nhap)\b.{0,25}\bhay\b.{0,12}\b(chuyen|dieu chuyen)\b|\b(chuyen|dieu chuyen)( hang| sach)? hay (nhap|mua)\b|\b(nhap|mua)( them| moi)? hay "
                            r"(chuyen|dieu chuyen)\b|\bphan con thieu\b|\b(khong|chua) du\b.{0,30}\b(mua|nhap)\b")),
@@ -939,6 +944,9 @@ def _wh_near(w: dict, text: str, after: str | None = None, before: str | None = 
     return False
 # "giảm tiếp 20%", "tăng thêm 10% nữa": a change of the CURRENT scenario's budget
 _REB_PCT_AGAIN = _R(r"\b(giam|cat|bot|tang)\s*(tiep|them|nua)\s*(\d{1,3})\s*%")
+# "tất cả / những sách nào / các đầu sách": the talk widens from one book back to every book
+_REB_ALL_BOOKS = _R(r"\b(tat ca|toan bo|cac dau sach|nhung dau sach|nhung sach|sach nao|dau sach nao|moi dau sach)\b"
+                    r"|\b(cac|moi) kho\b")
 _REB_ORIGINAL = _R(r"\b(ban dau|luc dau|dau tien|goc|ngay tu dau)\b")
 _REB_PREVIOUS = _R(r"\b(phuong an|kich ban|ngan sach|lan)\b.{0,12}\b(truoc|truoc do|luc nay|vua roi|cu)\b|\bquay lai\b")
 _REB_CROSS = _R(r"\bso (sanh )?voi\b.{0,20}\b(phuong an|kich ban|ngan sach|lan)\b")
@@ -972,8 +980,9 @@ def _named_after_from(w: dict, text: str) -> bool:
 
 def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[float], budget_pct: float | None,
                     budget_delta: float | None, named: list[dict], wh: dict, state: dict, warehouses: list[dict],
-                    assumptions: list[str], sensitive: bool) -> QueryPlan | None:
-    """The plan of a rebalancing turn, or None when the turn is not one."""
+                    assumptions: list[str], sensitive: bool, rule_caps: list[str] | None = None) -> QueryPlan | None:
+    """The plan of a rebalancing turn, or None when the turn is not one. `rule_caps`: the
+    capabilities the user's own words name (before the semantic hint)."""
     if sensitive:
         return None
     prev = state.get("rebalance") or {}
@@ -987,6 +996,12 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         # "Tìm sách thiếu tại TP.HCM" during a rebalancing talk: no title, so not a catalog search
         caps = [c for c in caps if c != BOOK_SEARCH]
     other = set(caps) - {REBALANCE, REORDER, WAREHOUSE_RISK, LOW_STOCK_ITEMS}
+    if rule_caps is not None and (in_topic or REBALANCE in rule_caps):
+        # live 2026-11-29: "Hà Nội còn sách mà sao không dùng?" got "sách tồn lâu" from the hint and
+        # left the talk; what else a follow-up asks for is read from the user's words
+        guessed = other - set(rule_caps)
+        other -= guessed
+        caps = [c for c in caps if c not in guessed]  # nor an extra tool for it (an aging-stock table)
     # A follow-up stays in the rebalancing talk only when it asks for nothing
     # else ("tiền phạt chưa thu?" mid-talk is a fines question).
     followup = in_topic and not other and bool(
@@ -997,6 +1012,9 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     focus = rebalance_focus(text, message)
     if (budget_pct is not None or (budget_delta is not None and in_topic)) and "WHAT_IF" not in focus:
         focus = sorted([*focus, "WHAT_IF"], key=REB_FOCUS.index)
+    if budgets and "BUDGET_OPTIMIZATION" not in focus:
+        # "Mình chỉ có khoảng 200 nghìn để mua thêm…" names a budget without the word (live 2026-11-29)
+        focus = sorted([f for f in [*focus, "BUDGET_OPTIMIZATION"] if f != "INVENTORY_DIAGNOSIS"], key=REB_FOCUS.index)
     primary = focus[0]
     carried: list[str] = []
     assumptions = list(assumptions)
@@ -1051,7 +1069,7 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     if whatif and "WHAT_IF" not in focus:
         focus = sorted([*focus, "WHAT_IF"], key=REB_FOCUS.index)
         primary = focus[0]
-    if in_topic and primary == "DECISION_EXPLANATION":
+    if primary == "DECISION_EXPLANATION" and (in_topic or (_book_title_in(text, message) and _WHY_NOT_USED.search(text))):
         # "Tại sao không chọn Hà Nội?": a warehouse named while asking about the
         # plan is a source being discussed, not a new place to supply.
         sources = [*sources, *[w for w in dests if w not in sources]]
@@ -1152,6 +1170,17 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         plan.assumptions = assumptions
         return plan
 
+    # One book's plan (a cover photo or a quoted title): kept for the follow-ups (budget,
+    # what-if, draft, confirm) until the question widens to every book again.
+    book = _book_title_in(text, message)
+    if book:
+        assumptions.append(f"Chỉ lập phương án cho cuốn \"{book}\"")
+    elif selected and selected.get("book"):
+        book = selected["book"]
+    elif in_topic and prev.get("book") and not _REB_ALL_BOOKS.search(text):
+        book = prev["book"]
+        carried.append("book")
+
     def call(dest_list: list[dict], amount, conditions: dict) -> dict:
         args: dict = {}
         if dest_list:
@@ -1159,6 +1188,8 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         if amount is not None:
             args["budget_vnd"] = amount
         args.update(conditions)
+        if book:
+            args["book_title"] = book
         return {"name": "analyze_inventory_rebalancing", "args": args}
 
     style = detect_style(text)
@@ -1205,7 +1236,7 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         "budget_change_pct": budget_pct,
         "rebalance": {
             "focus": focus, "primary": primary,
-            "destinations": dests, "sources": sources, "budget_vnd": budget, "whatif": merged,
+            "destinations": dests, "sources": sources, "budget_vnd": budget, "whatif": merged, "book": book,
             "scenario_ref": selected.get("id") if selected else None,
             "compare_scenario": compare_with.get("id") if compare_with else None,
         },
@@ -1231,6 +1262,12 @@ class SemanticHint:
 
 
 _RISK_WORDS = re.compile(r"\b(rui ro|het hang|duoi nguong|thieu sach)\b")
+_BOOK_REB_FOCUS = {"CREATE_DRAFT", "BUDGET_OPTIMIZATION", "DECISION_COMPARISON", "HYBRID_DECISION",
+                   "TRANSFER_OPPORTUNITY", "TRANSFER_QUANTITY"}
+# "Tạo đề xuất nhập sách X": a purchase request for the book, not its rebalancing plan
+# "Hà Nội còn sách mà sao không dùng?", "sao không lấy ở Hà Nội": why a warehouse is not a source
+_WHY_NOT_USED = _R(r"\b(sao|tai sao|vi sao)\b.{0,25}\b(khong|chua)\b.{0,15}\b(dung|lay|chuyen|dieu chuyen)\b")
+_PURCHASE_DRAFT = _R(r"\b(de xuat|phieu|yeu cau|don) (de xuat )?(nhap|mua)\b|\bduoc de xuat\b")
 
 
 def build_plan(message: str, state: dict | None, warehouses: list[dict] | None, now: datetime | None = None,
@@ -1249,6 +1286,7 @@ def build_plan(message: str, state: dict | None, warehouses: list[dict] | None, 
     words = text.replace("?", " ").split()
 
     caps = detect_capabilities(text)
+    rule_caps = list(caps)
     analysis = detect_analysis(text)
     periods = parse_periods(text, today)
     budgets = parse_budgets(text)
@@ -1297,8 +1335,16 @@ def build_plan(message: str, state: dict | None, warehouses: list[dict] | None, 
         # stock risk (live demo 2026-11-26: whole-warehouse totals were given as the book's stock).
         # After the semantic hint, which once added the risk capability back.
         caps = [c for c in caps if c != WAREHOUSE_RISK] + ([] if BOOK_SEARCH in caps else [BOOK_SEARCH])
+    untitled = text.replace(normalize_query(book_title), " ") if book_title else text  # "Lập Trình…" is no verb
+    if book_title and REBALANCE not in caps and not _REB_ALL_BOOKS.search(text) and not _PURCHASE_DRAFT.search(untitled) \
+            and (budgets or budget_pct is not None or rebalance_focus(untitled)[0] in _BOOK_REB_FOCUS
+                 or (named_warehouses and _WHY_NOT_USED.search(untitled))):
+        # A cover photo (or a named book), then "Có 200k thôi thì sao" / "Tạo bản nháp giúp mình": that
+        # book's plan, not the library-wide reorder budget (live 2026-11-29: other titles, "đã tạo bản nháp").
+        caps = [*caps, REBALANCE]
+        rule_caps = [*rule_caps, REBALANCE]  # the user's words make it a rebalancing turn
     rebalance = _plan_rebalance(message, text, caps, budgets, budget_pct, budget_delta, named_warehouses, wh, state,
-                                warehouses, assumptions, sensitive)
+                                warehouses, assumptions, sensitive, rule_caps)
     if rebalance is not None:
         return rebalance
     # "Giải thích kỹ hơn", "nói ngắn gọn", "vì sao không chọn phương án khác":
@@ -1913,15 +1959,16 @@ def _rebalance_state(plan: QueryPlan, collected_data: dict, previous: dict) -> d
     ids = sorted(d["id"] for d in dests)
     budget = reb.get("budget_vnd")
     whatif = reb.get("whatif") or {}
+    book = reb.get("book")
     same = next((s for s in scenarios if s.get("budget_vnd") == budget and sorted(s.get("destination_ids") or []) == ids
-                 and (s.get("whatif") or {}) == whatif), None)
+                 and (s.get("whatif") or {}) == whatif and s.get("book") == book), None)
     rec = result.get("recommendation") or {}
     if same is None:
         same = {"id": (scenarios[-1]["id"] + 1) if scenarios else 1, "budget_vnd": budget, "destinations": dests,
-                "destination_ids": ids, "whatif": whatif, "best_option": rec.get("best_business_option"),
+                "destination_ids": ids, "whatif": whatif, "book": book, "best_option": rec.get("best_business_option"),
                 "executable_option": rec.get("executable_option")}
         scenarios = (scenarios + [same])[-MAX_SCENARIOS:]
-    return {"destinations": dests, "budget_vnd": budget, "whatif": whatif, "scenarios": scenarios,
+    return {"destinations": dests, "budget_vnd": budget, "whatif": whatif, "book": book, "scenarios": scenarios,
             "selected_scenario_id": same["id"],
             "focus": reb.get("focus")}
 

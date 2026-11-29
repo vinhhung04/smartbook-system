@@ -1,0 +1,95 @@
+<svg viewBox="-76 0 760 668" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="domain-05b-circulation-title domain-05b-circulation-desc">
+<title id="domain-05b-circulation-title">Mô hình miền: đặt giữ và mượn trả</title>
+<desc id="domain-05b-circulation-desc">Mô hình miền: đặt giữ và mượn trả, 8 lớp, 9 quan hệ.</desc>
+<defs>
+<marker id="domain-05b-circulation-open" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><polyline points="0 0, 9 4, 0 8" fill="none" stroke="#000000" stroke-width="1.1"/></marker>
+<marker id="domain-05b-circulation-diamond" markerWidth="14" markerHeight="8" refX="1" refY="4" orient="auto" markerUnits="userSpaceOnUse"><polygon points="1 4, 7 1, 13 4, 7 7" fill="#000000"/></marker>
+</defs>
+<rect x="-76" width="100%" height="100%" fill="#ffffff"/>
+<path d="M 144 88 L 248 88" fill="none" stroke="#000000" stroke-width="1.1"/>
+<path d="M 464 80 L 360 80" fill="none" stroke="#000000" stroke-width="1.1"/>
+<path d="M 520 128 L 520 208" fill="none" stroke="#000000" stroke-width="1.1"/>
+<path d="M 464 112 L 448 112 L 448 384 L 464 384" fill="none" stroke="#000000" stroke-width="1.1"/>
+<path d="M 520 304 L 520 368" fill="none" stroke="#000000" stroke-width="1.1"/>
+<path d="M 464 416 L 360 416" fill="none" stroke="#000000" stroke-width="1.1"/>
+<path d="M 304 464 L 304 528" fill="none" stroke="#000000" stroke-width="1.1"/>
+<path d="M 144 232 L 464 232" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+<path d="M 144 256 L 264 256 L 264 368" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+<rect x="32" y="32" width="112" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="32" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="88.0" y="52.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Gói hội viên</text>
+<text x="40" y="81" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">số cuốn tối đa</text>
+<text x="40" y="98" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">số ngày mượn</text>
+<text x="40" y="115" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">phí phạt/ngày</text>
+<text x="40" y="132" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">giờ giữ chỗ</text>
+<rect x="248" y="32" width="112" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="248" y="32" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="304.0" y="52.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Hội viên</text>
+<text x="256" y="81" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">số thẻ</text>
+<text x="256" y="98" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">thời hạn</text>
+<text x="256" y="115" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">trạng thái</text>
+<rect x="464" y="32" width="112" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="464" y="32" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="520.0" y="52.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Khách hàng</text>
+<text x="472" y="81" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">mã khách hàng</text>
+<text x="472" y="98" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">trạng thái</text>
+<text x="472" y="115" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">dư nợ phạt</text>
+<rect x="32" y="208" width="112" height="64" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="208" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="88.0" y="228.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Ấn bản</text>
+<text x="40" y="257" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">ISBN, SKU</text>
+<rect x="464" y="208" width="112" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="464" y="208" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="520.0" y="228.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Phiếu đặt giữ</text>
+<text x="472" y="257" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">trạng thái</text>
+<text x="472" y="274" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">hạn giữ</text>
+<text x="472" y="291" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">mã nhận sách</text>
+<rect x="248" y="368" width="112" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="248" y="368" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="304.0" y="388.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Cuốn mượn</text>
+<text x="256" y="417" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">hạn trả</text>
+<text x="256" y="434" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">ngày trả</text>
+<text x="256" y="451" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">tình trạng</text>
+<rect x="464" y="368" width="112" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="464" y="368" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="520.0" y="388.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Phiếu mượn</text>
+<text x="472" y="417" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">ngày mượn</text>
+<text x="472" y="434" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">hạn trả</text>
+<text x="472" y="451" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">trạng thái</text>
+<rect x="248" y="528" width="112" height="80" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="248" y="528" width="112" height="32" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="304.0" y="548.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Gia hạn</text>
+<text x="256" y="577" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">hạn cũ, hạn mới</text>
+<text x="256" y="594" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">lý do</text>
+<text x="152.4" y="83" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="239.8" y="83" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">*</text>
+<text x="455.6" y="75" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="368.2" y="75" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">*</text>
+<text x="510.6" y="142" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="510.8" y="202" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">*</text>
+<text x="455.6" y="107" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="455.8" y="379" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">*</text>
+<text x="503.9" y="318" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">0..1</text>
+<text x="503.9" y="362" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">0..1</text>
+<text x="455.6" y="411" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="375.0" y="411" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1..*</text>
+<text x="294.6" y="478" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="294.8" y="522" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">*</text>
+<text x="152.4" y="227" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="455.8" y="227" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">*</text>
+<text x="152.4" y="251" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">1</text>
+<text x="254.8" y="362" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">*</text>
+<text x="196.0" y="83.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">áp dụng</text>
+<text x="412.0" y="75.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">đăng ký</text>
+<text x="536.7" y="172.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">đặt</text>
+<text x="426.1" y="252.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">mượn</text>
+<text x="564.3" y="340.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">chuyển thành</text>
+<text x="412.0" y="411.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">gồm</text>
+<text x="330.6" y="500.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">gia hạn</text>
+<text x="304.0" y="227.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">được giữ</text>
+<text x="204.0" y="251.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-style="italic">được mượn</text>
+<path d="M 32 646 H 68" fill="none" stroke="#000000" stroke-width="1.1"/>
+<text x="76" y="650" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">Liên kết trong cùng service</text>
+<path d="M 270.15999999999997 646 H 306.15999999999997" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4"/>
+<text x="314.15999999999997" y="650" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">Tham chiếu logic giữa hai service</text>
+</svg>

@@ -59,7 +59,8 @@ test('rebalancing demo through the chatbox, at a budget named on stage', async (
   let a = await ask(page, QUESTIONS[0]);
   await expect(a.getByTestId('rebalance-diagnosis')).toBeVisible();
   await expect(a.getByTestId('rebalance-diagnosis').getByText('Chỉ xem')).toBeVisible();
-  await expect(a.getByTestId('rebalance-timeline').locator('[data-status="done"]').first()).toBeVisible();
+  await expect(a.getByTestId('rebalance-timeline-summary')).toContainText('Đã xử lý');
+  await expect(a.getByTestId('rebalance-timeline').locator('[data-status="done"]').first()).toBeAttached();
   const transfers = a.getByTestId('rebalance-transfers');
   await expect(transfers).toBeVisible();
   await expect(transfers.getByText('Cần Manager kho nguồn').first()).toBeVisible();

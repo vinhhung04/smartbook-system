@@ -26,6 +26,8 @@
     "demo:upgrade": "docker compose --profile demo run --rm --build demo-seed-inventory && node scripts/seed-catalog-enrichment.mjs && node scripts/reconcile-warehouse-scopes.mjs && node scripts/close-removed-title-loans.mjs",
     "demo:seed:history": "docker compose --profile demo run --rm demo-seed-borrow-history && node scripts/close-removed-title-loans.mjs",
     "demo:close-removed-loans": "node scripts/close-removed-title-loans.mjs",
+    "demo:refresh": "node scripts/demo/refresh-demo-data.mjs",
+    "demo:org": "node scripts/demo/seed-org-structure.mjs",
     "demo:rebalancing:seed": "node scripts/demo/rebalancing-demo.mjs seed",
     "demo:rebalancing:reset": "node scripts/demo/rebalancing-demo.mjs reset",
     "demo:rebalancing:validate": "node scripts/demo/rebalancing-demo.mjs validate",

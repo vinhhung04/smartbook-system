@@ -1,0 +1,11 @@
+{
+  "note": "The six titles of the AI rebalancing demo (scripts/demo/rebalancing-demo.mjs), T1..T6 by unit cost. The simulations (refresh-demo-data.mjs) never stock, move or lend them, so the demo finds them clean on every refresh. T3 is the cover-photo demo book.",
+  "skus": [
+    "MANUAL-8935280401105-4UXVI1",
+    "MANUAL-8934974189145-QET5OY",
+    "MANUAL-8935280400733-Z6IN38",
+    "MANUAL-8935325029677-B82JGL",
+    "MANUAL-8935235248533-I90TCG",
+    "MANUAL-8935210307910-NPVMM6"
+  ]
+}

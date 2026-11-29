@@ -1,0 +1,1146 @@
+# Sơ đồ tuần tự của báo cáo (Hình 2.2, 2.4, 3.11-3.57), ký hiệu Actor / Boundary / Control / Entity.
+# Chép từ ảnh trong NHD82_..._demo28.docx (giữ số bước và luồng), thông điệp viết lại bằng động từ nghiệp vụ.
+# Cú pháp: xem scripts/diagrams/diagram-design/seq_report.py
+
+# ---- Hình 2.2
+== 4 SVC DSVC RELAY MQ CON
+SVC>DSVC Bắt đầu giao dịch
+SVC>DSVC Cập nhật dữ liệu nghiệp vụ
+SVC>DSVC Ghi sự kiện chờ phát
+SVC>DSVC Xác nhận giao dịch
+note DSVC Dữ liệu và sự kiện cùng thành công hoặc cùng thất bại
+loop Lặp định kỳ
+RELAY>DSVC Đọc sự kiện chưa phát
+RELAY>MQ Phát sự kiện
+alt Phát thành công
+RELAY>DSVC Đánh dấu đã phát
+else Phát thất bại
+RELAY>DSVC Tăng số lần thử
+end
+end
+MQ>CON Giao sự kiện
+@CON Kiểm tra và bỏ qua sự kiện trùng
+
+# ---- Hình 2.4
+== 6 ND UI AGENT LLM TOOL
+ND>UI Đặt câu hỏi
+UI>AGENT Gửi câu hỏi
+AGENT>LLM Gửi câu hỏi kèm mô tả công cụ
+loop Tối đa N vòng
+LLM:AGENT Yêu cầu gọi công cụ
+AGENT>TOOL Thực thi công cụ theo quyền người dùng
+TOOL:AGENT Trả kết quả
+AGENT>LLM Đưa kết quả vào ngữ cảnh
+end
+LLM:AGENT Trả câu trả lời
+@AGENT Kiểm tra căn cứ của các con số
+alt Có số không có căn cứ
+AGENT>LLM Yêu cầu sinh lại câu trả lời
+LLM:AGENT Trả câu trả lời mới
+end
+AGENT:UI Trả câu trả lời kèm bằng chứng và công cụ đã gọi
+UI:ND Hiển thị câu trả lời
+
+# ---- Hình 3.11 đăng nhập
+== 19 ND UI GW AUTH DAUTH
+ND>UI Nhập tên đăng nhập hoặc thư điện tử và mật khẩu
+UI>GW Yêu cầu đăng nhập
+GW>AUTH Chuyển tiếp yêu cầu đăng nhập
+note AUTH Kiểm tra giới hạn tần suất: 10 lần trong 15 phút cho mỗi địa chỉ IP
+AUTH>DAUTH Tìm tài khoản chưa bị xóa theo tên đăng nhập hoặc thư điện tử
+DAUTH:AUTH Trả thông tin tài khoản
+break Không tìm thấy tài khoản hoặc sai mật khẩu
+AUTH>DAUTH Tăng số lần đăng nhập sai (khi tài khoản tồn tại)
+AUTH:GW Từ chối đăng nhập, khóa tài khoản khi vượt ngưỡng
+GW:UI Trả kết quả từ chối
+UI:ND Hiển thị thông báo lỗi
+end
+note AUTH Mật khẩu đúng: tài khoản chờ xác minh thì yêu cầu xác thực thư điện tử, tài khoản không hoạt động thì bị từ chối (không vẽ chi tiết)
+AUTH>DAUTH Lấy vai trò và quyền của tài khoản
+DAUTH:AUTH Trả vai trò và quyền
+note GW,AUTH Cần OTP: xem phần (b). Không cần OTP: xem phần (c), bước 27
+
+== 20 start=next ND UI GW AUTH SMTP DAUTH
+opt Tài khoản cần xác thực OTP
+note UI,AUTH Tài khoản bật đăng nhập hai lớp, hoặc cấu hình bắt buộc với nhân viên nội bộ (mặc định tắt)
+AUTH>DAUTH Tạo thử thách OTP, chỉ lưu bản băm của mã
+AUTH>SMTP Gửi thư chứa mã OTP 6 chữ số
+AUTH:GW Yêu cầu xác thực OTP
+GW:UI Trả yêu cầu xác thực OTP
+UI:ND Hiển thị màn hình nhập mã
+ND>UI Nhập mã OTP
+UI>GW Yêu cầu xác thực mã OTP
+GW>AUTH Chuyển tiếp yêu cầu xác thực
+AUTH>DAUTH Trừ một lượt thử, đối chiếu mã và đánh dấu đã dùng
+break Mã sai, hết hạn hoặc vượt số lần thử
+AUTH:GW Trả lỗi xác thực
+GW:UI Trả lỗi kèm số lần thử còn lại
+UI:ND Báo lỗi, cho nhập lại hoặc gửi lại mã
+end
+note AUTH,SMTP Tiếp tục ở phần (c), bước 24-26
+end
+
+== 21 start=next ND UI GW AUTH CACHE DAUTH
+opt Tài khoản cần xác thực OTP (tiếp)
+AUTH>DAUTH Đọc lại tài khoản, yêu cầu còn hoạt động
+AUTH>CACHE Đọc mốc thu hồi mã truy cập
+AUTH>DAUTH Lấy lại vai trò và quyền
+end
+note AUTH Ký mã truy cập
+AUTH:GW Xác nhận đăng nhập, cấp mã truy cập
+GW:UI Trả mã truy cập và thông tin người dùng
+note UI Lưu mã truy cập trên trình duyệt
+UI:ND Mở trang làm việc
+
+# ---- Hình 3.12 đăng ký
+== 22 KH UI GW AUTH SMTP DAUTH
+KH>UI Nhập họ tên, thư điện tử, tên đăng nhập và mật khẩu
+UI>GW Yêu cầu đăng ký tài khoản
+GW>AUTH Chuyển tiếp yêu cầu đăng ký
+note AUTH Kiểm tra giới hạn tần suất, dữ liệu và trùng tên đăng nhập hoặc thư điện tử
+AUTH>DAUTH Tạo tài khoản chờ xác minh, gán vai trò khách hàng
+AUTH>DAUTH Tạo thử thách OTP, chỉ lưu bản băm, hết hạn sau 5 phút
+AUTH>SMTP Gửi thư chứa mã 6 chữ số
+alt Gửi thư thất bại
+AUTH:GW Báo cần xác minh, gửi thư thất bại
+GW:UI Trả thử thách xác minh
+UI:KH Cho phép gửi lại mã ngay
+else Gửi thư thành công
+AUTH:GW Báo cần xác minh thư điện tử
+GW:UI Trả thông tin thử thách
+note UI,AUTH Thử thách gồm thư điện tử đã che, độ dài mã và thời hạn
+UI:KH Hiển thị màn hình nhập mã
+end
+
+== 23 start=next UI GW AUTH SMTP DAUTH
+opt Khách hàng yêu cầu gửi lại mã
+UI>GW Yêu cầu gửi lại mã
+GW>AUTH Chuyển tiếp yêu cầu
+note AUTH Chờ 60 giây giữa hai lần gửi, tối đa 10 lần gửi mỗi giờ
+AUTH>DAUTH Thay mã mới, đặt lại số lần thử
+AUTH>SMTP Gửi thư chứa mã mới
+AUTH:UI Trả thử thách mới (qua cổng giao tiếp)
+end
+
+== 24 start=next KH UI GW AUTH DAUTH
+KH>UI Nhập mã OTP
+UI>GW Yêu cầu xác minh mã
+GW>AUTH Chuyển tiếp yêu cầu xác minh
+AUTH>DAUTH Trừ một lượt thử nếu mã còn hiệu lực
+break Mã sai, hết hạn hoặc vượt 5 lần thử
+AUTH:GW Trả lỗi xác minh
+GW:UI Trả lỗi kèm số lần thử còn lại
+UI:KH Báo lỗi, cho nhập lại hoặc gửi lại mã
+end
+AUTH>DAUTH Trong một giao dịch: đánh dấu mã đã dùng, kích hoạt tài khoản, ghi thời điểm xác thực thư
+AUTH:GW Xác nhận đã xác minh
+GW:UI Trả kết quả xác minh
+UI:KH Chuyển sang đăng nhập (không tự cấp phiên)
+
+# ---- Hình 3.13 đặt giữ
+== 25 KH UI GW BOR DBOR
+KH>UI Chọn sách, kho nhận và đặt giữ
+UI>GW Yêu cầu đặt giữ kèm khóa chống gửi trùng
+GW>BOR Chuyển tiếp yêu cầu đặt giữ
+BOR>DBOR Kiểm tra hội viên còn hiệu lực và giới hạn số lượt mượn, đặt giữ
+alt Khóa chống gửi trùng đã được dùng
+BOR:UI Trả lại phiếu đặt giữ cũ
+end
+note GW,BOR Khóa mới: xem phần (b), bước 6-13
+
+== 26 start=next UI GW BOR INV DINV DBOR
+BOR>INV Yêu cầu giữ tồn
+INV>DINV Trong một giao dịch: chuyển số lượng khả dụng sang đã giữ, ghi biến động và sự kiện chờ phát
+INV:BOR Xác nhận đã giữ tồn
+BOR>DBOR Trong một giao dịch: tạo phiếu đặt giữ chờ xử lý kèm hạn, ghi nhật ký và thông báo
+alt Ghi phiếu đặt giữ thất bại
+BOR>INV Giải phóng tồn đã giữ (thử lại, sau đó đối soát)
+BOR:UI Báo lỗi đặt giữ
+else Ghi thành công
+BOR>GW Đẩy thông báo cho khách hàng và thủ thư
+BOR:UI Trả phiếu đặt giữ
+end
+
+# ---- Hình 3.14 nhận sách
+== 27 TT UI GW BOR INV DBOR
+TT>UI Quét hoặc nhập mã nhận sách
+UI>GW Yêu cầu chuyển phiếu đặt giữ thành phiếu mượn
+GW>BOR Chuyển tiếp yêu cầu
+BOR>DBOR Tìm phiếu theo mã và khóa bản ghi
+@BOR Kiểm tra phiếu sẵn sàng nhận, mã chưa dùng và còn hạn
+alt Mã đã được dùng cho phiếu này
+BOR:UI Trả phiếu mượn đã tạo
+else Mã hợp lệ
+BOR>INV Yêu cầu xuất phần tồn đã giữ
+INV:BOR Chuyển tồn đã giữ thành đang mượn
+BOR>DBOR Tạo phiếu mượn, đặt hạn trả theo gói hội viên
+BOR>DBOR Đánh dấu phiếu đặt giữ đã chuyển thành phiếu mượn và mã đã dùng
+BOR>GW Đẩy thông báo cho khách hàng
+BOR:UI Trả phiếu mượn
+end
+
+# ---- Hình 3.15 trả sách
+== 28 TT UI GW BOR INV DBOR
+TT>UI Chọn cuốn trả và ghi tình trạng
+UI>GW Yêu cầu trả sách
+GW>BOR Chuyển tiếp yêu cầu
+BOR>DBOR Đọc các cuốn đang mượn và gói hội viên
+@BOR Tính số ngày trễ, phí quá hạn, mất sách, hư hỏng
+BOR>INV Yêu cầu nhập lại sách trả (trừ sách mất)
+INV:BOR Chuyển tồn đang mượn về khả dụng
+BOR>DBOR Cập nhật cuốn mượn và phiếu mượn thành đã trả
+BOR>DBOR Tạo hoặc cập nhật phí phạt và tổng dư nợ
+BOR>DBOR Ghi nhật ký và thông báo cho khách hàng
+BOR:UI Trả biên nhận trả sách kèm phí phạt (nếu có)
+
+# ---- Hình 3.16 VNPay
+== 29 KH UI GW BOR DBOR VNP
+KH>UI Chọn thanh toán một khoản phạt qua VNPay
+UI>GW Yêu cầu tạo liên kết thanh toán
+GW>BOR Chuyển tiếp yêu cầu kèm danh tính khách hàng
+BOR>DBOR Đọc khoản phạt, các lần đã trả và giao dịch đang chờ
+break Yêu cầu không hợp lệ
+note UI,BOR Khoản phạt sai, không thuộc khách hàng, đã trả hoặc được miễn, đang có giao dịch chờ, hoặc VNPay chưa cấu hình
+BOR:GW Từ chối kèm lý do
+GW:UI Hiển thị thông báo lỗi
+end
+note BOR Số còn nợ = tiền phạt - tiền miễn - đã trả. Ký số các tham số thanh toán, hết hạn sau 15 phút
+BOR>DBOR Tạo yêu cầu thanh toán chờ xác nhận kèm mã giao dịch và thời hạn
+BOR:GW Trả liên kết thanh toán
+GW:UI Trả liên kết thanh toán
+UI>VNP Chuyển trình duyệt tới trang thanh toán
+KH>VNP Thanh toán trên cổng VNPay
+
+== 30 start=next KH UI GW BOR DBOR VNP
+par Đường trình duyệt quay về
+VNP:UI Chuyển trình duyệt về địa chỉ trả kết quả
+UI>GW Gửi kết quả thanh toán
+GW>BOR Chuyển tiếp kết quả
+note BOR Kiểm tra chữ ký, chữ ký sai thì từ chối
+BOR>DBOR Hoàn tất thanh toán trong một giao dịch
+BOR:GW Trả trang kết quả kèm liên kết về trang phí phạt
+GW:UI Hiển thị trang kết quả
+else Đường máy chủ VNPay thông báo
+VNP>GW Thông báo kết quả thanh toán
+GW>BOR Chuyển tiếp thông báo
+note BOR Chữ ký sai thì trả mã lỗi chữ ký
+BOR>DBOR Hoàn tất thanh toán trong một giao dịch
+BOR:GW Trả mã phản hồi xử lý
+GW:VNP Chuyển mã phản hồi cho VNPay
+end
+note UI,DBOR Hoàn tất thanh toán: khóa yêu cầu đang chờ nên hai đường không ghi trùng, kiểm tra số tiền và kết quả thành công, ghi nhận thanh toán, cập nhật khoản phạt và dư nợ, tạo thông báo và nhật ký
+UI:KH Hiển thị kết quả thanh toán
+
+# ---- Hình 3.17 đơn đặt hàng
+== 31 QL UI GW INV DINV
+QL>UI Lập đơn đặt hàng: tên sách, mã sách, tác giả, năm, số lượng
+UI>GW Yêu cầu tạo đơn đặt hàng
+GW>INV Chuyển tiếp yêu cầu
+@INV Kiểm tra dữ liệu và phạm vi kho
+INV>DINV Lưu đơn nháp và các dòng đơn (chưa có đơn giá)
+QL>UI Gửi đơn đi duyệt
+UI>GW Yêu cầu gửi duyệt
+GW>INV Chuyển tiếp yêu cầu
+alt Người gửi có quyền duyệt đơn
+INV>DINV Chuyển đơn sang đã duyệt, người duyệt là người gửi, ghi nhật ký tự duyệt
+else Người gửi không có quyền duyệt
+INV>DINV Chuyển đơn sang chờ duyệt, người có quyền sẽ duyệt hoặc từ chối
+end
+QL>UI Chọn gửi nhà cung cấp
+UI>GW Yêu cầu gửi đơn cho nhà cung cấp
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Trong một giao dịch: chuyển đơn sang đã gửi nhà cung cấp, lưu lần gửi và sự kiện chờ phát
+
+== 32 start=next NCC QL UI GW INV DINV
+NCC>UI Nhập đề xuất số lượng và đơn giá từng dòng
+UI>GW Gửi đề xuất của nhà cung cấp
+GW>INV Chuyển tiếp đề xuất
+@INV Kiểm tra đơn giá lớn hơn 0, số lượng không vượt số đặt
+INV>DINV Lưu đề xuất chờ xét duyệt
+QL>UI Duyệt hoặc từ chối đề xuất
+UI>GW Gửi quyết định xét duyệt
+GW>INV Chuyển tiếp quyết định
+alt Chấp thuận đề xuất
+INV>DINV Cập nhật số lượng, đơn giá theo đề xuất, chuyển đơn sang nhà cung cấp đã xác nhận
+else Từ chối đề xuất
+INV>DINV Đánh dấu đề xuất bị từ chối để nhà cung cấp đề xuất lại
+end
+
+# ---- Hình 3.18 hóa đơn, giao hàng, nhập kho
+== 33 NCC QL UI INV DINV
+NCC>UI Lập hóa đơn: số, ký hiệu, ngày, số lượng
+UI>INV Yêu cầu tạo hóa đơn
+INV>DINV Lưu chứng từ theo đơn giá đã duyệt, không vượt số đã chấp nhận
+NCC>UI Phát hành hóa đơn
+UI>INV Yêu cầu phát hành hóa đơn
+INV>DINV Chuyển hóa đơn sang đã phát hành, chờ duyệt
+QL>UI Duyệt hóa đơn
+UI>INV Yêu cầu duyệt hóa đơn
+INV>DINV Ghi trạng thái đã duyệt
+loop Mỗi đợt giao hàng
+NCC>UI Lập phiếu giao hàng theo hóa đơn
+UI>INV Yêu cầu tạo phiếu giao hàng
+@INV Kiểm tra số lượng không vượt phần chưa giao của hóa đơn
+INV>DINV Lưu phiếu giao hàng và các dòng giao
+end
+opt Dòng sách chưa liên kết danh mục
+QL>UI Liên kết dòng sách hoặc tạo sách mới trong danh mục
+UI>INV Yêu cầu liên kết dòng sách
+INV>DINV Gắn ấn bản vào dòng đơn (sách mới: chưa hoàn chỉnh)
+end
+
+== 34 start=next QL NVK UI INV DINV
+QL>UI Chọn tạo phiếu nhập từ phiếu giao
+UI>INV Yêu cầu tạo phiếu nhập
+INV>DINV Lưu phiếu nhập nháp và các dòng nhập
+QL>UI Giao nhân viên kiểm đếm
+UI>INV Yêu cầu giao việc kiểm đếm
+NVK>UI Nhập số giao, hư hỏng, từ chối
+UI>INV Cập nhật kết quả kiểm đếm
+QL>UI Chọn ghi sổ phiếu nhập
+UI>INV Yêu cầu ghi sổ phiếu nhập
+INV>DINV Trong một giao dịch: tăng tồn, ghi biến động nhập, cập nhật số đã nhận và trạng thái đơn
+opt Có chênh lệch
+INV>DINV Lập biên bản chênh lệch: thiếu, hư hỏng, từ chối, thừa
+end
+INV>DINV Ghi sự kiện phiếu nhập đã ghi sổ
+INV:UI Trả phiếu nhập đã ghi sổ
+UI:QL Hiển thị phiếu đã ghi sổ, hàng chờ xếp kệ
+
+# ---- Hình 3.19 xếp kệ
+== 35 NVK UI INV CACHE AI DINV
+NVK>UI Mở công việc xếp kệ của phiếu nhập
+UI>INV Yêu cầu gợi ý vị trí
+INV>CACHE Đọc gợi ý trong bộ nhớ đệm
+alt Chưa có trong bộ nhớ đệm
+INV>DINV Lấy vị trí trống, sức chứa, sách cùng ấn bản, đầu sách, thể loại và lịch sử di chuyển
+@INV Chấm điểm theo luật, xếp hạng và tính mức tin cậy
+INV>AI Yêu cầu giải thích gợi ý
+AI:INV Trả lời giải thích bằng ngôn ngữ tự nhiên
+INV>CACHE Lưu kết quả gợi ý
+end
+INV:UI Trả danh sách vị trí gợi ý kèm giải thích
+NVK>UI Quét mã vị trí và mã sách
+UI>INV Xác nhận xếp kệ
+INV>DINV Cập nhật tồn theo vị trí, ghi biến động và tiến độ công việc
+INV:UI Xác nhận đã xếp kệ
+
+# ---- Hình 3.20 đóng gói
+== 36 NVK UI INV DINV
+NVK>UI Quét số phiếu xuất
+UI>INV Yêu cầu mở công việc đóng gói
+@INV Kiểm tra phiếu đã sẵn sàng xuất
+INV>DINV Lần quét đầu: tạo công việc đóng gói và các dòng cần đóng
+loop Từng cuốn sách
+NVK>UI Quét mã sách
+UI>INV Ghi nhận lượt quét
+INV>DINV Lưu lượt quét, đánh dấu đã đối chiếu khi đủ số
+end
+NVK>UI Quay video quá trình đóng gói (bắt buộc)
+UI>INV Tải lên video bằng chứng
+INV>DINV Lưu bằng chứng video
+
+== 37 start=next NVK UI INV AI DINV
+opt Chụp ảnh kiện hàng (tùy chọn)
+NVK>UI Chụp ảnh kiện hàng
+UI>INV Tải lên ảnh bằng chứng
+INV>DINV Lưu bằng chứng ảnh
+INV>AI Yêu cầu đối chiếu ảnh (chạy nền)
+@AI Đếm sách và đọc nhan đề bằng mô hình thị giác
+AI:INV Trả số sách đếm được và nhan đề
+INV>DINV Lưu kết quả đối chiếu: đến 3 cuốn phải đếm đúng, trên 3 cuốn được lệch 1, nhan đề phải thuộc phiếu (khớp, không khớp hoặc không kiểm tra được)
+INV:UI Báo kết quả theo thời gian thực (cảnh báo, không chặn)
+end
+
+== 38 start=next NVKQL UI INV DINV
+NVKQL>UI Chọn hoàn tất đóng gói
+UI>INV Yêu cầu hoàn tất công việc
+alt Còn sách chưa quét đủ
+INV:UI Yêu cầu quét đủ trước khi hoàn tất
+else Chưa có video, người thực hiện là nhân viên kho
+INV:UI Yêu cầu bổ sung video bằng chứng
+else Chưa có video, quản lý nhập lý do bỏ qua
+INV>DINV Ghi nhật ký bỏ qua video kèm lý do và hoàn tất
+else Đủ sách và có video (không xét kết quả AI)
+INV>DINV Hoàn tất công việc đóng gói và ghi nhật ký
+end
+
+# ---- Hình 3.21 biên mục
+== 39 QL UI AI NGUON INV
+QL>UI Nhập hoặc quét mã ISBN
+UI>AI Yêu cầu thu thập thông tin sách (qua cổng giao tiếp)
+@AI Chuẩn hóa và kiểm tra số kiểm tra của ISBN
+AI>NGUON Truy vấn các nguồn có cấu trúc
+note NGUON Nguồn dữ liệu sách: Google Books, Open Library, nhà sách, trang web
+@AI Đo độ đầy đủ của từng trường
+opt Còn trường thiếu, độ tin cậy thấp hoặc xung đột
+AI>NGUON Truy vấn thêm nguồn phù hợp trong ngân sách thời gian
+end
+@AI Hợp nhất bằng chứng theo từng trường
+AI>INV Yêu cầu chuẩn hóa tên theo danh mục chuẩn
+INV:AI Trả kết quả: tự khớp, cần duyệt hoặc thực thể mới
+AI:UI Trả giá trị, độ tin cậy, ứng viên, nguồn gốc và xung đột
+
+== 40 start=next QL UI INV
+UI>INV Tạo bản nháp đối soát
+QL>UI Chấp nhận, từ chối hoặc sửa từng trường
+UI>INV Cập nhật quyết định cho từng trường
+UI>INV Yêu cầu kiểm tra trùng lặp
+QL>UI Chọn cách xử lý trùng lặp và áp dụng
+UI>INV Yêu cầu áp dụng bản nháp
+@INV Ghi các trường được chấp nhận trong một giao dịch
+
+# ---- Hình 3.22 OCR nhiều ảnh
+== 41 QL UI GW AI INV LLM
+QL>UI Chọn 1-3 ảnh: bìa trước, bìa sau, trang thông tin xuất bản
+note QL,GW Trình duyệt thu nhỏ ảnh tối đa 2048 px, băm nội dung ảnh, đọc mã vạch ở bìa sau
+UI>GW Gửi ảnh yêu cầu đọc thông tin sách
+GW>AI Chuyển tiếp kèm danh tính người dùng
+AI>INV Kiểm tra quyền tạo bản nháp danh mục
+break Không có quyền ghi danh mục
+INV:AI Từ chối quyền
+AI:UI Từ chối yêu cầu (chưa tốn chi phí suy luận)
+end
+note GW,INV Dịch vụ AI kiểm tra định dạng tệp, chặn ảnh bom, xoay đúng chiều, thu nhỏ tối đa 1600 px, xóa dữ liệu định vị trong ảnh
+AI>LLM Gửi một lần cả 3 ảnh có nhãn để đọc
+LLM:AI Trả các trường đọc được và đoạn chữ chép lại
+note AI,LLM Kiểm tra: chuẩn hóa, kiểm tra số kiểm tra ISBN, giá trị phải có trong đoạn chữ đã chép, đúng vai trò (dịch giả khác tác giả, nhà xuất bản khác nhà phát hành)
+
+== 42 start=next QL UI GW INV AI NGUON
+opt Có đúng một ISBN hợp lệ
+AI>NGUON Tra cứu theo ISBN
+note INV,NGUON Google Books, Open Library, nhà sách
+NGUON:AI Trả thông tin sách
+end
+note GW,NGUON Đối chiếu kết quả đọc ảnh với kết quả tra cứu (giữ dấu), gán trạng thái từng trường: đọc được, được xác nhận, chỉ từ tra cứu, cần duyệt, xung đột hoặc không hợp lệ, rồi quyết định trường được tự điền
+AI:UI Trả đề xuất theo từng ô của biểu mẫu kèm bằng chứng
+UI:QL Hiển thị kết quả đọc ảnh: giá trị, trạng thái, bằng chứng
+QL>UI Áp dụng từng trường hoặc các trường an toàn
+UI>GW Yêu cầu tạo bản nháp đối soát và kiểm tra trùng
+GW>INV Chuyển tiếp, kiểm tra trùng lặp
+INV:UI Trả bản nháp và ứng viên trùng (trùng hoàn toàn, cùng ấn bản)
+QL>UI Xử lý trùng lặp, chuẩn hóa tên và lưu
+UI>GW Yêu cầu áp dụng bản nháp đã duyệt
+GW>INV Ghi các trường được chấp nhận trong một giao dịch
+INV:UI Xác nhận đã lưu sách
+
+# ---- Hình 3.23 tìm bằng ảnh bìa
+== 43 KH UI AI DAI LLM GW
+KH>UI Chụp hoặc tải ảnh bìa
+UI>AI Yêu cầu tìm sách theo ảnh bìa
+par Ba việc chạy song song
+AI>LLM Đọc nhan đề, tác giả trên bìa
+AI>GW Lấy danh mục sách theo quyền người dùng
+@AI Biểu diễn ảnh bìa thành vector
+AI>DAI So khớp với ảnh bìa đã lập chỉ mục
+end
+@AI So khớp chữ trên bìa với danh mục, gộp 0,6 hình ảnh và 0,4 văn bản, lọc độ tin cậy từ 0,5
+AI>GW Hỏi thông tin công khai của từng ứng viên (song song)
+GW:AI Trả số bản có thể mượn, chi nhánh nhận sách, ấn bản để đặt giữ
+AI:UI Trả ứng viên, độ tin cậy, bằng chứng và tình trạng có sách
+
+# ---- Hình 3.24 đề xuất nhập hàng
+== 44 QL UI GW ANA AUTH
+QL>UI Chọn kỳ nhu cầu (7, 30, 90 ngày), nhập ngân sách (tùy chọn)
+UI>GW Yêu cầu đề xuất nhập hàng
+GW>ANA Chuyển tiếp kèm danh tính người dùng
+ANA>AUTH Đọc phạm vi kho của người dùng (nội bộ, có bộ nhớ đệm)
+break Không đọc được phạm vi kho
+ANA:UI Từ chối, không trả dữ liệu của mọi kho
+end
+note GW,ANA Đọc được phạm vi kho: xem phần (b), bước 6-14
+
+== 45 start=next QL UI ANA DINV DBOR
+ANA>DBOR Đọc lượt mượn theo ngày, đặt giữ, yêu thích, đăng ký báo có sách
+ANA>DINV Đọc tồn khả dụng theo kho được phép, đơn giá, lịch sử giao hàng
+@ANA Dự báo nhu cầu theo xu hướng và mùa vụ, tính thời gian chờ, tồn an toàn và mức ưu tiên
+opt Có nhập ngân sách
+ANA>DINV Đọc số bản đang về của đơn đã duyệt đến đơn nhận một phần
+ANA>DBOR Đọc phiếu mượn đang mở và lượt trả trong 365 ngày
+@ANA Tính vị thế tồn (khả dụng, đang về, dự kiến được trả), cấp vốn từng bản theo xác suất thiếu trên đơn giá, không áp mức tối thiểu
+end
+ANA:UI Trả đề xuất, lý do, kế hoạch ngân sách và giả định
+UI:QL Hiển thị bảng: cấp đủ, cấp một phần, chưa cấp
+QL>UI Chọn dòng, tạo đơn nháp (hệ thống không tự tạo, duyệt đơn)
+
+# ---- Hình 3.25 trợ lý AI
+== 46 QL UI GW AI DAI LLM
+QL>UI Đặt câu hỏi tiếng Việt
+UI>GW Gửi câu hỏi cho trợ lý
+GW>AI Chuyển tiếp kèm danh tính người dùng
+break Vai trò không phải quản trị viên hoặc quản lý
+AI:UI Từ chối truy cập
+end
+AI>DAI Đọc lịch sử và trạng thái hội thoại
+note GW,DAI Lập kế hoạch theo luật: chuẩn hóa câu hỏi, nhận diện năng lực, kỳ, kho, ngân sách, chọn công cụ trong 20 công cụ chỉ đọc
+opt Kế hoạch theo luật chưa đủ
+note AI Đọc nghĩa câu hỏi bằng mô hình (mặc định bật)
+AI>LLM Yêu cầu đọc nghĩa câu hỏi
+LLM:AI Gợi ý năng lực, kỳ, kho (hệ thống kiểm tra và hợp nhất)
+end
+
+== 47 start=next GW AI ANAINV LLM
+par Gọi các công cụ trong kế hoạch
+AI>GW Gọi công cụ theo quyền người dùng
+GW>ANAINV Chuyển tiếp, kiểm tra quyền và phạm vi kho
+ANAINV:AI Trả dữ liệu có cấu trúc
+end
+note GW,ANAINV Dựng bảng bằng chứng, phân loại sự kiện, suy luận, giả định, chưa biết, dựng biểu đồ từ dữ liệu công cụ
+AI>LLM Yêu cầu sinh câu trả lời từ bằng chứng (không được tự vẽ biểu đồ)
+LLM:AI Trả bản nháp câu trả lời
+note AI,LLM Kiểm chứng bằng mã: đối chiếu số liệu, kỳ, xếp hạng, ngân sách, thiếu dữ liệu, diễn đạt quá mức (kiểm chứng bằng mô hình: mặc định tắt)
+alt Lỗi nghiêm trọng có căn cứ chính xác
+AI>LLM Yêu cầu sinh lại tối đa 1 lần
+LLM:AI Trả bản nháp mới
+note AI Vẫn lỗi: chặn, trả câu dựng từ dữ liệu, không đề xuất hành động
+else Lỗi chỉ ở nhận định suy luận
+note AI Lược bỏ câu sai, gắn cảnh báo, không cho đề xuất hành động
+else Không phát hiện lỗi
+note AI Đạt (hoặc đã sửa nếu sửa số an toàn)
+end
+
+== 48 start=next QL UI AI DAI
+opt Được hành động và có việc cần làm
+AI>DAI Lưu hành động chờ xác nhận, hết hạn sau 10 phút
+end
+AI>DAI Lưu tin nhắn, bằng chứng và mô tả biểu đồ
+AI:UI Truyền dần bản nháp, trạng thái kiểm chứng rồi kết quả cuối
+UI:QL Hiển thị câu trả lời, biểu đồ, bằng chứng và trạng thái kiểm chứng
+
+# ---- Hình 3.26 xác nhận hành động
+== 49 QL UI AI DAI GW SVC
+QL>UI Xác nhận trên thẻ hành động
+UI>AI Gửi yêu cầu xác nhận
+AI>DAI Đọc hành động chờ xác nhận
+@AI Kiểm tra còn hạn 10 phút và danh sách cấm
+AI>GW Lấy vai trò, quyền hiện tại
+alt Không đủ quyền hoặc hết hạn
+AI:UI Từ chối thực hiện
+else Hợp lệ
+AI>DAI Ghi đã xác nhận và nhật ký
+AI>GW Gọi nghiệp vụ theo quyền người dùng (ví dụ tạo yêu cầu mua)
+GW>SVC Chuyển tiếp yêu cầu
+SVC:AI Trả kết quả
+AI>DAI Ghi đã thực hiện hoặc thất bại và nhật ký
+AI>GW Đẩy thông báo kết quả hành động
+AI:UI Trả kết quả thực hiện
+end
+
+# ---- Hình 3.27 bản tin hằng đêm
+== 50 QL UI AI GW ANA LLM DAI
+note AI Bộ lập lịch trong dịch vụ AI chạy hằng đêm
+AI>GW Gọi 6 báo cáo phân tích (khóa nội bộ)
+GW>ANA Lấy quá hạn, phí phạt, rủi ro tồn kho, đề xuất nhập, phễu đặt giữ, gợi ý thanh lý
+ANA:AI Trả số liệu
+AI>LLM Yêu cầu tóm tắt thành bản tin tiếng Việt
+LLM:AI Trả bản tin
+AI>DAI Lưu bản tin thành hành động báo cáo rủi ro thấp
+AI>GW Đẩy thông báo có bản tin
+--- Sáng hôm sau
+QL>UI Mở bản tin trong trung tâm hành động AI
+UI>AI Lấy bản tin
+QL>UI Xác nhận hoặc hủy (theo luồng xác nhận hành động)
+UI>AI Gửi quyết định
+
+# ---- Hình 3.28 nhắc hạn trả
+== 51 TASK ANA DBOR KENH
+TASK>ANA Lấy rủi ro trả trễ của sách đến hạn trong 3 ngày (khóa nội bộ)
+@ANA Dùng mô hình trong bộ nhớ đệm hoặc huấn luyện lại (chia theo thời gian)
+ANA>DBOR Đọc các cuốn sắp đến hạn và đặc trưng
+ANA:TASK Trả danh sách xếp theo điểm rủi ro
+alt Dịch vụ phân tích lỗi
+TASK>DBOR Lấy danh sách theo hạn trả (không có điểm rủi ro)
+end
+loop Theo thứ tự rủi ro giảm dần
+TASK>DBOR Tạo thông báo nhắc hạn (bỏ qua cuốn đã nhắc)
+TASK>KENH Gửi theo tùy chọn của khách hàng
+end
+
+# ---- Hình 3.29 khôi phục mật khẩu
+== 52 ND UI GW AUTH DAUTH SMTP
+ND>UI Nhập thư điện tử hoặc tên đăng nhập
+UI>GW Yêu cầu đặt lại mật khẩu
+GW>AUTH Chuyển tiếp (giới hạn tần suất)
+AUTH>DAUTH Tìm tài khoản đang hoạt động
+opt Tài khoản tồn tại
+AUTH>DAUTH Tạo thử thách đặt lại mật khẩu, mã 6 chữ số, hạn 5 phút
+AUTH>SMTP Gửi mã OTP (chạy nền)
+end
+AUTH:UI Trả phản hồi chung (không cho biết tài khoản có tồn tại hay không)
+
+== 53 start=next ND UI GW AUTH DAUTH
+ND>UI Nhập mã OTP, mật khẩu mới (từ 6 ký tự) và nhập lại
+UI>GW Xác nhận đặt lại mật khẩu
+GW>AUTH Chuyển tiếp (giới hạn lượt xác minh OTP)
+AUTH>DAUTH Tìm tài khoản và thử thách còn mở
+alt Mã đúng, còn hạn, còn lượt thử
+AUTH>DAUTH Trong một giao dịch: đánh dấu mã đã dùng, đổi mật khẩu, ghi đã xác thực thư điện tử
+@AUTH Thu hồi mọi mã truy cập cấp trước thời điểm này
+AUTH:UI Báo đặt lại thành công
+else Mã sai, hết hạn hoặc không có thử thách
+AUTH:UI Báo mã không đúng hoặc hết hạn (kèm số lần thử còn lại khi sai mã)
+end
+
+# ---- Hình 3.30 hồ sơ và đổi mật khẩu
+== 54 ND UI GW AUTH DAUTH
+ND>UI Sửa họ tên, thư điện tử, số điện thoại
+UI>GW Yêu cầu cập nhật hồ sơ
+GW>AUTH Chuyển tiếp kèm danh tính
+@AUTH Kiểm tra định dạng, từ chối đổi thư điện tử ở tài khoản đăng nhập hai lớp
+AUTH>DAUTH Cập nhật hồ sơ, thư điện tử mới phải xác thực lại
+AUTH:UI Trả hồ sơ mới (từ chối nếu thư điện tử trùng)
+ND>UI Nhập mật khẩu hiện tại và mật khẩu mới
+UI>GW Yêu cầu đổi mật khẩu
+GW>AUTH Chuyển tiếp yêu cầu
+alt Mật khẩu hiện tại đúng
+AUTH>DAUTH Lưu mật khẩu mới đã băm
+@AUTH Thu hồi mọi mã truy cập cấp trước thời điểm này
+else Mật khẩu hiện tại sai
+AUTH:UI Báo mật khẩu hiện tại không đúng
+end
+
+# ---- Hình 3.31 người dùng, vai trò, quyền
+== 55 QTV UI GW AUTH DAUTH CACHE
+QTV>UI Tạo hoặc sửa người dùng (vai trò, trạng thái, OTP)
+UI>GW Yêu cầu lưu người dùng
+GW>AUTH Chuyển tiếp sau khi kiểm tra quyền quản lý người dùng
+@AUTH Kiểm tra dữ liệu: chỉ siêu quản trị tạo được siêu quản trị, bật OTP cần thư điện tử đã xác thực
+AUTH>DAUTH Trong một giao dịch: lưu tài khoản (mật khẩu băm), vai trò và nhật ký kiểm toán
+opt Đổi vai trò hoặc khóa tài khoản
+AUTH>CACHE Thu hồi mã truy cập cũ
+end
+QTV>UI Chỉnh quyền của vai trò
+UI>GW Yêu cầu cập nhật quyền
+GW>AUTH Chuyển tiếp sau khi kiểm tra quyền quản lý vai trò
+AUTH>DAUTH Trong một giao dịch: thay quyền của vai trò và lấy danh sách người giữ vai trò
+AUTH>CACHE Thu hồi mã truy cập của mọi người giữ vai trò
+AUTH:UI Trả vai trò đã cập nhật
+
+# ---- Hình 3.32 phân công theo kho
+== 56 QTVQL UI GW AUTH DAUTH INV
+QTVQL>UI Mở người dùng và sửa phân công kho làm việc
+UI:QTVQL Hiển thị hộp xác nhận: kho thêm, kho thu hồi, mức quyền, kho chính
+QTVQL>UI Xác nhận thay đổi
+UI>GW Yêu cầu cập nhật phạm vi kho
+GW>AUTH Chuyển tiếp yêu cầu
+AUTH>INV Kiểm tra kho tồn tại và đang hoạt động
+AUTH>DAUTH Khóa tài khoản đích, đọc phạm vi hiện tại và phạm vi của người thao tác
+alt Được phép
+AUTH>DAUTH Cập nhật phạm vi kho, kho chính và ghi nhật ký
+AUTH>INV Xóa bộ nhớ đệm phạm vi kho
+AUTH:UI Trả phạm vi kho mới
+else Vượt quyền, tự phân công hoặc kho không hợp lệ
+AUTH:UI Từ chối kèm lý do
+end
+
+# ---- Hình 3.33 nhật ký kiểm toán
+== 57 QTV UI GW BOR DBOR
+QTV>UI Mở nhật ký hệ thống, lọc theo đối tượng và hành động
+UI>GW Yêu cầu danh sách nhật ký theo trang
+GW>BOR Chuyển tiếp sau khi kiểm tra quyền đọc quản trị lưu thông
+BOR>DBOR Đọc nhật ký lưu thông (tối đa 100 dòng mỗi trang) và tổng số
+BOR:UI Trả dữ liệu và thông tin phân trang
+@UI Nhóm nhật ký theo ngày
+
+# ---- Hình 3.34 giám sát và sự cố
+== 58 CANHBAO MON DMON KENH
+CANHBAO>MON Gửi cảnh báo kèm mã xác thực nhận cảnh báo
+alt Đang có sự cố cùng dấu vân tay
+MON>DMON Cập nhật thời điểm thấy gần nhất
+else Sự cố đã đóng trong 30 phút
+MON>DMON Mở lại sự cố
+else Sự cố mới
+MON>DMON Tạo sự cố đang mở kèm sự kiện
+end
+MON>DMON Trong cùng giao dịch: tạo lượt gửi thông báo theo chính sách và thời gian chờ
+MON>DMON Tác vụ nền nhận lượt gửi đến hạn
+MON>KENH Gửi qua thư điện tử, webhook hoặc trong ứng dụng
+MON>DMON Ghi đã gửi hoặc thất bại (sẽ thử lại)
+
+== 59 start=next QTV UI GW MON DMON
+QTV>UI Mở trang giám sát hệ thống
+UI>GW Yêu cầu tình trạng hệ thống và danh sách sự cố
+GW>MON Chuyển tiếp sau khi kiểm tra quyền giám sát
+MON:UI Trả tình trạng dịch vụ, sự cố đang mở và tài nguyên
+QTV>UI Tiếp nhận, ghi chú hoặc đóng một sự cố
+UI>GW Gửi thao tác xử lý sự cố
+GW>MON Chuyển tiếp sau khi kiểm tra quyền xử lý
+MON>DMON Cập nhật trạng thái sự cố, ghi sự kiện và thông báo
+
+# ---- Hình 3.35 tra cứu danh mục
+== 60 KHACH UI GW INV BOR AI
+KHACH>UI Nhập từ khóa, chọn thể loại và cách sắp xếp
+UI>GW Yêu cầu tìm sách (không cần đăng nhập)
+GW>INV Chuyển tiếp (chỉ đọc, bộ nhớ đệm 30 giây)
+INV:UI Trả danh sách sách kèm số còn ở chi nhánh, thư viện
+opt Tìm sách bằng mô tả
+UI>GW Gửi mô tả cần tìm
+GW>AI Chuyển tiếp (giới hạn theo địa chỉ IP)
+AI:UI Trả sách khớp theo ngữ nghĩa
+end
+KHACH>UI Chọn một cuốn sách
+UI>GW Yêu cầu chi tiết sách
+GW>INV Chuyển tiếp yêu cầu
+INV:UI Trả chi tiết, ấn bản, số còn theo từng chi nhánh
+UI>GW Yêu cầu đánh giá của sách
+GW>BOR Chuyển tiếp yêu cầu
+BOR:UI Trả đánh giá và điểm trung bình
+
+# ---- Hình 3.36 gia hạn
+== 61 KH UI GW BOR DBOR
+KH>UI Chọn gia hạn ở phiếu đang mượn
+UI>GW Gửi yêu cầu gia hạn
+GW>BOR Chuyển tiếp yêu cầu
+@BOR Kiểm tra phiếu đang mượn hoặc quá hạn, thẻ hội viên còn hiệu lực
+BOR>DBOR Khóa phiếu, kiểm tra chưa có yêu cầu chờ và chưa vượt số lần gia hạn của gói
+BOR>DBOR Lưu yêu cầu gia hạn chờ duyệt
+BOR:UI Báo chờ duyệt (từ chối nếu đã có yêu cầu chờ hoặc vượt số lần)
+
+== 62 start=next TT UI GW BOR DBOR
+TT>UI Mở danh sách yêu cầu gia hạn
+UI>GW Lấy danh sách yêu cầu
+TT>UI Chọn duyệt hoặc từ chối
+UI>GW Gửi quyết định
+GW>BOR Chuyển tiếp quyết định
+alt Duyệt
+BOR>DBOR Trong một giao dịch: cộng ngày vào hạn trả từng cuốn (mặc định nửa số ngày mượn), lưu lần gia hạn, cập nhật hạn phiếu
+else Từ chối
+BOR>DBOR Chỉ đóng yêu cầu
+end
+BOR>DBOR Đánh dấu yêu cầu đã xử lý và tạo thông báo kết quả
+BOR:UI Trả kết quả duyệt
+
+# ---- Hình 3.37 yêu thích, báo có sách
+== 63 KH UI GW BOR INV
+KH>UI Chọn yêu thích
+UI>GW Yêu cầu thêm vào danh sách yêu thích
+GW>BOR Chuyển tiếp, lưu hoặc cập nhật mục yêu thích
+KH>UI Chọn báo khi có sách
+UI>GW Yêu cầu đăng ký báo có sách
+GW>BOR Chuyển tiếp yêu cầu
+BOR>INV Hỏi tình trạng sách công khai
+alt Chưa có sách trên kệ chi nhánh
+@BOR Lưu đăng ký đang chờ và kiểm tra lại tồn sau khi lưu
+BOR:UI Báo đã đăng ký
+else Đang có sách hoặc không kiểm tra được
+BOR:UI Từ chối kèm số cuốn còn hoặc báo tạm lỗi
+end
+
+== 64 start=next INV MQ BOR DBOR UI KH
+INV>MQ Phát sự kiện tăng tồn hoặc giải phóng phần giữ
+MQ>BOR Giao sự kiện tồn kho
+BOR>INV Lấy tồn công khai theo chi nhánh
+opt Có chi nhánh còn sách
+BOR>DBOR Nhận các đăng ký đang chờ và tạo thông báo có sách
+BOR:UI Gửi thông báo có sách
+UI:KH Hiển thị chi nhánh và số cuốn còn
+end
+
+# ---- Hình 3.38 đánh giá
+== 65 KH UI GW BOR DBOR
+KH>UI Chọn số sao (1-5) và viết nhận xét
+UI>GW Gửi đánh giá
+GW>BOR Chuyển tiếp đánh giá
+@BOR Kiểm tra số sao và độ dài nhận xét
+BOR>DBOR Kiểm tra khách hàng đã mượn và trả cuốn sách
+alt Đủ điều kiện
+BOR>DBOR Lưu hoặc cập nhật đánh giá (mỗi khách hàng một đánh giá)
+BOR:UI Báo đã lưu đánh giá
+else Chưa mượn hoặc không kiểm tra được
+BOR:UI Từ chối hoặc báo tạm lỗi
+end
+UI>GW Lấy lại danh sách và thống kê đánh giá
+
+# ---- Hình 3.39 gợi ý sách
+== 66 KH UI GW AI BOR LLM
+KH>UI Mở mục gợi ý cho bạn
+UI>GW Yêu cầu 6 gợi ý
+GW>AI Chuyển tiếp kèm danh tính
+AI>GW Lấy song song lịch sử mượn, yêu thích, đánh giá, đặt giữ và danh mục sách
+AI>BOR Lấy dữ liệu tương tác đã ẩn danh
+@AI Sinh ứng viên và xếp hạng bằng mã
+AI>LLM Yêu cầu viết lý do gợi ý
+opt Mô hình ngôn ngữ lỗi
+@AI Dùng lý do theo luật
+end
+AI:UI Trả danh sách sách kèm lý do
+KH>UI Thêm yêu thích (UC10) hoặc đặt trước (UC07)
+
+# ---- Hình 3.40 thông báo, thống kê đọc
+== 67 KH UI GW BOR AI
+BOR>GW Báo có thông báo mới
+GW:UI Đẩy thông báo theo thời gian thực
+KH>UI Mở trang thông báo
+UI>GW Lấy danh sách thông báo theo trang và trạng thái
+GW>BOR Đọc thông báo của khách hàng
+KH>UI Đánh dấu đã đọc
+UI>GW Cập nhật một hoặc tất cả thông báo đã đọc
+KH>UI Mở thống kê đọc sách
+UI>GW Lấy lịch sử mượn, đánh giá và danh mục công khai
+UI>AI Yêu cầu tính thống kê đọc (qua cổng giao tiếp)
+@AI Tính số cuốn, thời gian đọc, thể loại bằng mã
+AI:UI Trả số liệu cho biểu đồ
+
+# ---- Hình 3.41 hồ sơ bạn đọc, gói hội viên
+== 68 TT UI GW BOR DBOR
+TT>UI Nhập hồ sơ khách hàng (họ tên, thư điện tử, điện thoại)
+UI>GW Yêu cầu tạo hồ sơ
+GW>BOR Chuyển tiếp sau khi kiểm tra quyền ghi lưu thông
+BOR>DBOR Trong một giao dịch: tạo hồ sơ và tùy chọn của khách hàng
+BOR:UI Trả hồ sơ đã tạo (từ chối nếu trùng thư điện tử, điện thoại)
+TT>UI Cấp hoặc gia hạn thẻ: chọn gói và số ngày
+UI>GW Yêu cầu gia hạn thẻ
+GW>BOR Chuyển tiếp yêu cầu
+@BOR Bắt buộc chọn gói khi chưa từng có thẻ, gói phải đang hoạt động
+BOR>DBOR Lưu thẻ hội viên đang hiệu lực
+
+== 69 start=next TT UI GW BOR DBOR
+TT>UI Tạo hoặc sửa gói hội viên (mã, tên, giới hạn, phí phạt)
+UI>GW Yêu cầu lưu gói
+GW>BOR Chuyển tiếp yêu cầu
+@BOR Kiểm tra giới hạn, không bỏ gói mặc định khi chưa chọn gói khác
+BOR>DBOR Trong một giao dịch có khóa: lưu gói, giữ đúng một gói mặc định
+BOR:UI Trả gói đã lưu (từ chối nếu trùng mã)
+
+# ---- Hình 3.42 xác nhận đặt giữ
+== 70 TT UI GW BOR INV DBOR
+TT>UI Mở phiếu đặt giữ chờ xác nhận
+UI>GW Xác nhận phiếu đặt giữ
+GW>BOR Chuyển tiếp kèm khóa chống gửi trùng
+BOR>DBOR Khóa phiếu còn hạn và chuyển sang đã xác nhận
+TT>UI Lấy sách, nhập vị trí kệ đã lấy và chọn sẵn sàng
+UI>GW Yêu cầu chuyển sang sẵn sàng nhận
+GW>BOR Chuyển tiếp yêu cầu
+BOR>INV Chuyển phần giữ tồn về các kệ đã lấy
+alt Dịch vụ kho chấp nhận
+BOR>DBOR Đánh dấu sẵn sàng, cấp mã nhận sách, ghi nhật ký và thông báo khách hàng
+else Kệ không hợp lệ
+BOR:UI Từ chối kèm lý do
+end
+BOR:UI Trả phiếu sẵn sàng kèm mã nhận
+
+# ---- Hình 3.43 mượn tại quầy
+== 71 TT UI GW BOR INV DBOR
+TT>UI Chọn khách hàng, sách, kho và kệ lấy sách
+UI>GW Yêu cầu lập phiếu mượn kèm khóa chống gửi trùng
+GW>BOR Chuyển tiếp yêu cầu
+BOR>DBOR Kiểm tra khách hàng hợp lệ, không nợ phạt, thẻ còn hạn, chưa vượt số sách, đủ số dư ví hoặc tiền cọc
+BOR>INV Giữ tồn
+BOR>INV Chuyển phần giữ về các kệ đã nhập
+alt Kệ hợp lệ
+BOR>INV Chuyển tồn đã giữ thành đang mượn
+BOR>DBOR Trong một giao dịch khóa hạn mức: chuyển phiếu giữ thành phiếu mượn và lưu các cuốn mượn
+BOR:UI Trả phiếu mượn
+else Kệ bị từ chối
+BOR>INV Giải phóng phần giữ tồn
+BOR:UI Từ chối lập phiếu
+end
+
+# ---- Hình 3.44 thu và miễn giảm phạt
+== 72 TT UI GW BOR DBOR
+TT>UI Chọn khoản phạt, nhập số tiền và phương thức
+UI>GW Yêu cầu thu phạt kèm khóa chống gửi trùng
+GW>BOR Chuyển tiếp yêu cầu
+BOR>DBOR Kiểm tra khóa chống gửi trùng: gửi lại cùng nội dung trả kết quả cũ, khác nội dung bị từ chối
+BOR>DBOR Khóa khoản phạt, số tiền không vượt phần còn lại
+BOR>DBOR Ghi thanh toán, cập nhật đã trả hoặc trả một phần, tạo thông báo
+TT>UI Chọn miễn giảm, nhập số tiền và lý do
+UI>GW Yêu cầu miễn giảm
+GW>BOR Chuyển tiếp yêu cầu
+opt Miễn cả thời gian quá hạn tiếp theo
+@BOR Yêu cầu có lý do và quyền quản lý tiền phạt
+end
+BOR>DBOR Ghi số tiền miễn, đánh dấu đã miễn nếu hết nợ, tạo thông báo
+
+# ---- Hình 3.45 tác vụ tự động
+== 73 BLL BOR DBOR INV
+loop Mỗi 5 phút: quét quá hạn
+BLL>BOR Kích hoạt quét quá hạn
+BOR>DBOR Đọc theo trang các cuốn mượn đã quá hạn
+BOR>DBOR Khóa từng cuốn, đánh dấu quá hạn, tính phí bằng số ngày nhân mức phạt
+BOR>DBOR Tạo thông báo quá hạn
+end
+loop Mỗi 5 phút: quét hết hạn giữ chỗ
+BLL>BOR Kích hoạt quét đặt giữ hết hạn
+BOR>DBOR Đọc phiếu đặt giữ đã quá hạn nhận
+BOR>DBOR Trong một giao dịch: đánh dấu hết hạn, ghi nhật ký và thông báo
+BOR>INV Giải phóng phần giữ tồn (lỗi thì đối soát lại sau)
+end
+
+# ---- Hình 3.46 công việc kho, sự cố
+== 74 NVK UI GW INV DINV QL
+NVK>UI Mở công việc kho của tôi
+UI>GW Lấy việc có thể nhận và việc của tôi
+GW>INV Chuyển tiếp, chỉ lọc kho được phân công
+NVK>UI Chọn nhận một việc chưa có người làm
+UI>GW Yêu cầu nhận việc
+GW>INV Chuyển tiếp yêu cầu
+alt Việc chưa có người nhận
+INV>DINV Gán người làm, chuyển sang đang thực hiện
+else Vừa bị người khác nhận
+INV:UI Từ chối và làm mới danh sách
+end
+QL>UI Giao việc: loại, đối tượng, hạn, ưu tiên
+UI>GW Yêu cầu giao việc
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Lưu công việc (người nhận có quyền ghi ở kho)
+
+== 75 start=next NVK UI GW INV DINV QL
+NVK>UI Báo cáo sự cố: loại, đối tượng, mô tả, ảnh
+UI>GW Gửi báo cáo sự cố
+GW>INV Chuyển tiếp báo cáo
+INV>DINV Lưu báo cáo mới
+INV:UI Phát thông báo có sự cố mới
+UI:QL Hiển thị thông báo sự cố
+QL>UI Phân công người xử lý
+UI>GW Yêu cầu phân công
+GW>INV Lưu người xử lý
+QL>UI Ghi kết quả xử lý
+UI>GW Yêu cầu đóng sự cố
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Đóng báo cáo, ghi kết quả
+INV:UI Phát thông báo kết quả xử lý
+UI:NVK Hiển thị kết quả xử lý
+
+# ---- Hình 3.47 yêu cầu mua hàng
+== 76 NVK UI GW INV DINV QL
+NVK>UI Lập yêu cầu mua: sách, số lượng, kho, lý do
+UI>GW Gửi yêu cầu mua
+GW>INV Chuyển tiếp yêu cầu
+@INV Kiểm tra số lượng lớn hơn 0, sách được chọn phải tồn tại
+INV>DINV Lưu yêu cầu chờ duyệt
+INV:UI Phát thông báo yêu cầu mới
+UI:QL Hiển thị yêu cầu mới
+alt Quản lý duyệt hoặc từ chối
+QL>UI Duyệt hoặc từ chối yêu cầu
+UI>GW Gửi quyết định
+GW>INV Cập nhật trạng thái, báo người đề xuất
+else Nhân viên rút yêu cầu khi còn chờ duyệt
+NVK>UI Rút yêu cầu
+UI>GW Gửi lệnh rút yêu cầu
+end
+QL>UI Chuyển thành đơn đặt hàng: chọn nhà cung cấp, ấn bản
+UI>GW Yêu cầu tạo đơn đặt hàng
+GW>INV Chuyển tiếp yêu cầu
+@INV Kiểm tra nhà cung cấp đang hoạt động, yêu cầu chưa được chuyển
+INV>DINV Tạo đơn đã duyệt (chưa có đơn giá), đánh dấu yêu cầu đã chuyển
+
+# ---- Hình 3.48 xuất kho
+== 77 QL NVK UI GW INV DINV
+QL>UI Lập yêu cầu xuất kho: sách, số lượng, mã tham chiếu
+UI>GW Gửi yêu cầu xuất kho
+GW>INV Chuyển tiếp sau khi kiểm tra quyền vận hành kho
+INV>DINV Kiểm tra tồn khả dụng sau khi trừ phần đã giữ, thiếu thì từ chối, đủ thì lưu phiếu chờ duyệt
+QL>UI Duyệt phiếu xuất
+UI>GW Yêu cầu duyệt
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Khóa theo kho, kiểm tra lại tồn, duyệt phiếu và tạo công việc lấy hàng
+NVK>UI Nhận việc và quét vị trí đang đứng
+UI>GW Gửi yêu cầu nhận việc và vị trí
+loop Mỗi dòng cần lấy
+NVK>UI Quét mã vị trí, mã sách và nhập số lượng
+UI>GW Xác nhận dòng đã lấy
+GW>INV Chuyển tiếp xác nhận
+INV>DINV Chuyển sách sang vị trí xuất, ghi biến động và số đã lấy
+end
+@INV Lấy đủ thì chuyển phiếu sang sẵn sàng giao (đóng gói UC27)
+
+== 78 start=next NVK UI GW INV DINV
+opt Vị trí thiếu hàng, đã lấy ít nhất 1 cuốn
+NVK>UI Khai báo thiếu hàng
+UI>GW Gửi khai báo thiếu
+GW>INV Chuyển tiếp khai báo
+INV>DINV Tạo phiếu lấy bù đã duyệt, nối với phiếu gốc
+end
+NVK>UI Quét mã phiếu để xác nhận xuất kho
+UI>GW Yêu cầu xác nhận xuất kho
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Khóa phiếu, kiểm tra không còn lấy dở, đã đóng gói xong và đủ số
+INV>DINV Trong một giao dịch: trừ tồn vị trí xuất, ghi biến động, sự kiện chờ phát, hoàn tất phiếu và nhật ký
+INV:UI Báo xuất kho hoàn tất hoặc lý do chưa đủ điều kiện
+
+# ---- Hình 3.49 chuyển kho
+== 79 QL NVKN UI GW INV DINV
+QL>UI Lập yêu cầu chuyển kho: kho nguồn, kho đích, sách, số lượng
+UI>GW Gửi yêu cầu chuyển kho
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Kiểm tra số có sẵn tại kho nguồn (thiếu thì báo số có sẵn)
+INV>DINV Lưu phiếu chuyển đã yêu cầu, các dòng và nhật ký
+QL>UI Duyệt phiếu chuyển
+UI>GW Yêu cầu duyệt
+GW>INV Duyệt phiếu và tạo danh sách lấy hàng
+NVKN>UI Lấy hàng như khi xuất kho (UC26)
+UI>GW Ghi nhận lấy đủ, phiếu sẵn sàng giao
+NVKN>UI Xác nhận gửi hàng
+UI>GW Yêu cầu xác nhận gửi
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Trừ tồn vị trí xuất, chuyển sang đang vận chuyển, tạo phiếu nhập nháp tại kho đích
+
+== 80 start=next NVKD QL UI GW INV DINV
+NVKD>UI Mở danh sách hàng chờ nhận và nhận việc
+UI>GW Yêu cầu nhận việc
+GW>INV Chuyển tiếp sau khi kiểm tra quyền ghi ở kho đích
+NVKD>UI Nhập số giao, hư hỏng, bị từ chối từng dòng
+UI>GW Xác nhận nhận hàng
+GW>INV Chuyển tiếp xác nhận
+INV>DINV Ghi sổ phiếu nhập, đưa số đạt vào vị trí nhận, ghi biến động, đánh dấu phiếu đã nhận
+opt Có chênh lệch
+INV>DINV Lập hồ sơ chênh lệch, chuyển hàng hỏng hoặc từ chối vào khu cách ly
+QL>UI Xử lý chênh lệch
+UI>GW Gửi quyết định xử lý
+GW>INV Xử lý từng dòng kèm lý do
+end
+
+# ---- Hình 3.50 kiểm kê
+== 81 QL NVK UI GW INV DINV
+QL>UI Lập phiếu kiểm kê: kho và các vị trí
+UI>GW Yêu cầu tạo phiếu kiểm kê
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Chốt số trên hệ thống (tồn thực trừ đang mượn)
+alt Vị trí chưa có phiếu kiểm kê dở
+INV>DINV Trong một giao dịch: lưu phiếu, các dòng và phiên khóa vị trí
+else Vị trí đang được kiểm kê
+INV:UI Từ chối vì vị trí đang bận
+end
+QL>UI Phân công người đếm
+UI>GW Yêu cầu phân công
+GW>INV Lưu người đếm và báo nhân viên
+loop Mỗi dòng hoặc vị trí
+NVK>UI Nhập số đếm và xác nhận vị trí
+UI>GW Gửi số đếm
+GW>INV Lưu số đếm, chênh lệch, ẩn số hệ thống (kiểm kê mù)
+end
+NVK>UI Nộp phiếu kiểm đếm
+UI>GW Yêu cầu nộp phiếu
+GW>INV Chuyển phiếu sang chờ duyệt
+
+== 82 start=next QL UI GW INV DINV
+QL>UI Mở bảng chênh lệch
+UI>GW Yêu cầu bảng chênh lệch
+alt Chênh lệch hợp lý
+QL>UI Duyệt phiếu kiểm kê
+UI>GW Yêu cầu duyệt
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Kiểm tra mọi dòng đã đếm, khóa tồn, điều chỉnh tồn, ghi biến động kiểm kê và sự kiện
+INV>DINV Mở khóa vị trí, ghi nhật ký, hoàn tất phiếu
+else Chênh lệch bất thường
+QL>UI Yêu cầu đếm lại hoặc hủy phiếu
+UI>GW Gửi quyết định
+end
+
+# ---- Hình 3.51 đối soát đơn hàng
+== 83 QL NCC UI GW INV DINV
+QL>UI Mở đối soát đơn và báo cáo thiếu hàng
+UI>GW Yêu cầu dữ liệu đối soát
+GW>INV Lấy số đặt, trên hóa đơn, thực nhận, chênh lệch từng dòng
+QL>UI Gửi báo cáo thiếu hàng
+UI>GW Yêu cầu gửi báo cáo
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Đánh dấu báo cáo đã gửi (hiện trên cổng nhà cung cấp)
+NCC>UI Xác nhận đã nhận báo cáo
+UI>GW Gửi xác nhận
+alt Giao bù được
+NCC>UI Lập phiếu giao bù
+UI>GW Gửi phiếu giao bù
+GW>INV Tạo phiếu giao mới và phiếu nhập (nhận hàng như UC35)
+QL>UI Đóng báo cáo thiếu hàng
+UI>GW Yêu cầu đóng báo cáo
+GW>INV Đóng báo cáo, cập nhật trạng thái đơn
+else Không thể giao bù
+NCC>UI Báo không thể giao bù
+UI>GW Gửi thông báo
+QL>UI Đóng báo cáo, điều chỉnh kế hoạch mua
+UI>GW Yêu cầu đóng báo cáo
+end
+
+# ---- Hình 3.52 nhà cung cấp, kho, vị trí
+== 84 QL UI GW INV DINV
+QL>UI Thêm, sửa hoặc xóa nhà cung cấp
+UI>GW Gửi thao tác nhà cung cấp
+GW>INV Chuyển tiếp sau khi kiểm tra quyền quản lý nhà cung cấp
+INV>DINV Lưu nhà cung cấp (từ chối nếu trùng tên, mã hoặc không tìm thấy)
+QL>UI Tạo kho mới
+UI>GW Yêu cầu tạo kho
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Trong một giao dịch: tạo kho kèm vị trí nhận hàng, khu, kệ và ô mặc định
+QL>UI Thêm hoặc sửa vị trí
+UI>GW Gửi thông tin vị trí
+GW>INV Kiểm tra kho tồn tại, vị trí cha và mã không trùng
+alt Xóa kho hoặc vị trí chưa được dùng
+UI>GW Yêu cầu xóa
+GW>INV Đếm tham chiếu: vị trí con, tồn, lịch sử kho, kiểm kê, phiếu
+INV>DINV Xóa kho hoặc vị trí
+else Đã có dữ liệu tham chiếu
+INV:UI Từ chối xóa
+end
+
+# ---- Hình 3.53 danh mục sách
+== 85 QL UI GW INV DINV
+QL>UI Tìm sách theo tên, ISBN, mã vạch
+UI>GW Gửi yêu cầu tìm sách
+GW>INV Chuyển tiếp yêu cầu
+QL>UI Sửa thông tin sách và ấn bản
+UI>GW Yêu cầu cập nhật sách
+GW>INV Chuyển tiếp yêu cầu
+@INV Kiểm tra quyền: thủ thư chỉ được bổ sung sách đang thiếu thông tin
+INV>DINV Trong một giao dịch: cập nhật sách, tìm hoặc tạo nhà xuất bản, tác giả, thể loại, cập nhật ấn bản, bỏ cờ thiếu
+INV:UI Trả sách đã cập nhật
+QL>UI Xóa sách
+UI>GW Yêu cầu xóa sách
+GW>INV Chuyển tiếp yêu cầu
+INV>DINV Trong một giao dịch: xóa ấn bản và sách
+
+# ---- Hình 3.54 bảng điều khiển, báo cáo
+== 86 QL UI GW ANA AUTH DKHOLT
+QL>UI Mở tổng quan hoặc báo cáo, chọn kỳ và kho
+UI>GW Yêu cầu số liệu
+GW>ANA Chuyển tiếp kèm danh tính
+ANA>AUTH Lấy phạm vi kho của người dùng (nội bộ)
+alt Kho đã chọn thuộc phạm vi hoặc không chọn kho
+ANA>DKHOLT Truy vấn chỉ đọc theo kho đã chọn hoặc mọi kho được xem
+@ANA Tổng hợp chỉ số và chuỗi thời gian
+ANA:UI Trả số liệu kèm phạm vi và thời điểm
+else Kho ngoài phạm vi hoặc mã kho sai
+ANA:UI Từ chối kèm lý do
+end
+UI:QL Hiển thị thẻ chỉ số, biểu đồ, việc cần xử lý
+
+# ---- Hình 3.55 gợi ý thanh lý
+== 87 QL UI GW ANA DINV DBOR
+QL>UI Mở gợi ý thanh lý, chọn số ngày (mặc định 180)
+UI>GW Yêu cầu gợi ý thanh lý
+GW>ANA Chuyển tiếp kèm phạm vi kho
+ANA>DINV Đọc tồn kho, lần biến động cuối, ảnh chụp tồn
+ANA>DBOR Đọc lần mượn cuối, số lượt mượn trong khoảng
+@ANA Lọc sách không có hoạt động, xếp theo vốn tồn
+ANA:UI Trả danh sách đề xuất thanh lý kèm lý do
+
+# ---- Hình 3.56 dự báo rủi ro
+== 88 QL UI GW ANA DBOR DINV
+QL>UI Mở dự báo rủi ro
+UI>GW Yêu cầu rủi ro trả trễ và không đến nhận
+GW>ANA Chuyển tiếp sau khi kiểm tra quyền đọc phân tích lưu thông
+ANA>DBOR Đọc lịch sử mượn trả và đặt giữ
+@ANA Huấn luyện hồi quy logistic (có bộ đệm mô hình)
+ANA>DBOR Đọc phiếu sắp đến hạn và phiếu đặt giữ đang chờ
+@ANA Chấm điểm, xếp hạng, gán mức rủi ro
+ANA>DINV Lấy nhan đề theo ấn bản
+ANA:UI Trả danh sách rủi ro kèm trọng số và cỡ mẫu
+
+# ---- Hình 3.57 chatbot
+== 89 ND UI GW AI LLM
+ND>UI Nhập câu hỏi nghiệp vụ
+UI>GW Gửi câu hỏi kèm lịch sử
+GW>AI Chuyển tiếp kèm danh tính
+AI>GW Lấy thông tin người dùng và dữ liệu cá nhân đúng vai trò
+@AI Giới hạn tần suất, phân loại ý định, truy xuất tài liệu và danh mục
+alt Không có bằng chứng
+AI:UI Từ chối trả lời, gợi ý hỏi lại (không gọi mô hình)
+else Có trong bộ đệm
+AI:UI Trả câu trả lời đã lưu
+else Trường hợp còn lại
+AI>LLM Gửi yêu cầu kèm ngữ cảnh truy xuất
+LLM:AI Trả câu trả lời nháp
+@AI Thêm nguồn, kiểm tra số liệu khớp ngữ cảnh, lưu bộ đệm
+AI:UI Trả câu trả lời kèm nguồn
+end

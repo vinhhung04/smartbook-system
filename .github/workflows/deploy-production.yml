@@ -184,7 +184,7 @@ jobs:
       - name: Upload compose file, Caddyfile and scripts
         run: |
           tar -czf - compose.prod.yml .env.production.example deploy db-init data observability \
-              scripts/seed-catalog-enrichment.mjs scripts/close-removed-title-loans.mjs scripts/lib \
+              scripts/seed-catalog-enrichment.mjs scripts/close-removed-title-loans.mjs scripts/lib scripts/demo \
             | ssh vps 'tar -xzf - -C /opt/smartbook'
 
       - name: Pull images and roll out ${{ github.sha }}

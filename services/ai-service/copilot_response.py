@@ -704,13 +704,19 @@ def _render_rebalancing(r: dict) -> str:
     def n(v):
         return "không có dữ liệu" if v is None else (f"{int(v):,}".replace(",", ".") if float(v).is_integer() else f"{v}")
     lines = [f"Nguồn: {r.get('source')} lúc {r.get('retrieved_at')}. Chỉ dùng các số dưới đây; không tự tính thêm."]
+    if r.get("book"):
+        lines.append(f"PHẠM VI: chỉ cuốn \"{r['book'].get('title')}\" — mọi số dưới đây (thiếu, dư, điều chuyển, mua, chi phí) "
+                     "là của riêng cuốn này, không phải của cả kho.")
+    else:
+        lines.append("PHẠM VI: mọi đầu sách ở các kho — các số là tổng của nhiều đầu sách, không gán cho một cuốn riêng.")
     rec0 = r.get("recommendation") or {}
     best0 = (r.get("options") or {}).get(rec0.get("best_business_option")) or {}
     if best0:
         # live demo 2026-11-26: asked to "tối ưu với ngân sách 15 triệu", the model twice gave the
         # procurement-only figures (the option that spends the most) as the best plan's
         lines.append(f"KẾT LUẬN ĐÃ TÍNH SẴN — phương án tốt nhất về nghiệp vụ là {best0.get('label')} "
-                     f"({rec0.get('best_business_option')}): đáp ứng {best0.get('shortage_covered_pct')}%, còn thiếu "
+                     f"({rec0.get('best_business_option')}): đáp ứng {best0.get('shortage_covered_pct')}% số thiếu "
+                     f"({best0.get('covered_qty')}/{best0.get('total_shortage_qty')} bản), còn thiếu "
                      f"{best0.get('remaining_shortage_qty')} bản, điều chuyển {best0.get('transfer_qty')} bản, mua "
                      f"{best0.get('purchase_qty')} bản ({n(best0.get('purchase_cost_vnd'))} ₫), ngân sách còn "
                      f"{n(best0.get('remaining_budget_vnd'))} ₫. Khi nói về phương án tốt nhất, dùng đúng phương án này "
@@ -727,13 +733,29 @@ def _render_rebalancing(r: dict) -> str:
                      + (f" Chỉ {', '.join(other)} cần Manager kho đó phối hợp." if other else ""))
     if r.get("budget_vnd") is not None:
         lines.append(f"Ngân sách mua mới: {n(r['budget_vnd'])} ₫")
+        import copilot_rebalance_decision as _rd
+        left, cheapest = _rd.leftover_vs_cheapest({"analyze_inventory_rebalancing": r})
+        if left is not None and cheapest is not None and left < cheapest:
+            # demo 2026-11-30: "bạn có thể sử dụng 25.000 ₫ còn lại" to cover the shortage
+            lines.append(f"Ngân sách còn lại {n(left)} ₫ không đủ mua thêm 1 bản (bản rẻ nhất đang thiếu {n(cheapest)} ₫): "
+                         "không gợi ý dùng số tiền còn lại để bù phần thiếu.")
     if r.get("what_if"):
         lines.append(f"Điều kiện giả định: {json.dumps(r['what_if'], ensure_ascii=False)}")
     for d in r.get("diagnosis") or []:
-        lines.append(f"- Kho {d.get('warehouse')} ({_ACCESS_VI.get(d.get('access'), '')}): {d.get('variants_tracked')} đầu sách; "
+        # live 2026-11-29: "Kho Hà Nội còn 2 bản" for a warehouse holding 0 (its shortage was 2)
+        lines.append(f"- Kho {d.get('warehouse')} ({_ACCESS_VI.get(d.get('access'), '')}): tồn khả dụng "
+                     f"{n(d.get('available_qty'))} bản; {d.get('variants_tracked')} đầu sách; "
                      f"thiếu {d.get('shortage_variants')} đầu sách / {d.get('shortage_qty')} bản; dư {d.get('surplus_variants')} "
-                     f"đầu sách / {d.get('surplus_qty')} bản; nhu cầu dự kiến {d.get('forecast_demand_qty')} bản; "
-                     f"đang về {d.get('incoming_qty')}, đã hứa chuyển đi {d.get('outgoing_qty')}")
+                     f"đầu sách / {d.get('surplus_qty')} bản; nhu cầu dự kiến trong thời gian chờ hàng "
+                     f"{d.get('forecast_demand_qty')} bản; đang về {d.get('incoming_qty')}, đã hứa chuyển đi {d.get('outgoing_qty')}")
+    if r.get("diagnosis"):
+        lines.append("Một kho chỉ là kho nguồn khi có số DƯ (tồn khả dụng vượt mức cần giữ); kho đang thiếu thì không "
+                     "chuyển đi được. Kho chỉ xem thì người dùng không tự tạo yêu cầu chuyển đi được.")
+        # live 2026-11-26: "đáp ứng 100% nhu cầu dự kiến (6 bản)" for a plan covering a shortage of 11
+        lines.append("Định nghĩa: \"thiếu\" = số bản cần bổ sung để đạt mức tồn cần có (nhu cầu dự kiến trong thời gian chờ "
+                     "hàng + tồn an toàn), nên có thể lớn hơn nhu cầu dự kiến. \"Đáp ứng X%\" là phần trăm của SỐ THIẾU, "
+                     "không phải của nhu cầu dự kiến: viết \"đáp ứng X% số thiếu (a/b bản)\", không ghi số nhu cầu dự kiến "
+                     "cạnh mức đáp ứng.")
     t = r.get("diagnosis_totals") or {}
     if t:
         lines.append(f"Tổng đã tính sẵn (dùng nguyên các số này, không tự cộng): kho đang thiếu là "
@@ -746,7 +768,8 @@ def _render_rebalancing(r: dict) -> str:
         rows = r.get(key) or []
         if rows:
             lines.append(f"{label}: " + "; ".join(f"{x.get('title')} @ {x.get('warehouse')}: {x.get(qty)} bản "
-                                                  f"(tồn {x.get('available_qty')}, nhu cầu {x.get('lead_time_demand')})"
+                                                  f"(tồn {x.get('available_qty')}, nhu cầu trong thời gian chờ hàng "
+                                                  f"{x.get('lead_time_demand')})"
                                                   for x in rows[:5]))
     rec = r.get("recommendation") or {}
     for code, o in (r.get("options") or {}).items():
@@ -756,17 +779,51 @@ def _render_rebalancing(r: dict) -> str:
         lines.append(f"Phương án {code} – {o.get('label')}{f' [{role}]' if role else ''}: thiếu {o.get('total_shortage_qty')} bản; điều chuyển "
                      f"{o.get('transfer_qty')} bản; mua {o.get('purchase_qty')} bản ({n(o.get('purchase_cost_vnd'))} ₫); còn "
                      f"thiếu {o.get('remaining_shortage_qty')} (HIGH {o.get('remaining_high_priority_qty')}); đáp ứng "
-                     f"{o.get('shortage_covered_pct')}%; ngân sách còn {n(o.get('remaining_budget_vnd'))}; chi phí điều "
+                     f"{o.get('shortage_covered_pct')}% số thiếu ({o.get('covered_qty')}/{o.get('total_shortage_qty')} bản); "
+                     f"ngân sách còn {n(o.get('remaining_budget_vnd'))}; chi phí điều "
                      f"chuyển: không có dữ liệu; thời gian đáp ứng {n(o.get('response_days'))} ngày; rủi ro "
                      f"{o.get('risk_level')} {o.get('risks') or ''}; {o.get('collaborative_transfer_lines')} dòng cần phối hợp")
-        for t in (o.get("transfers") or [])[:5]:
+        if o.get("transfers_by_source"):
+            lines.append("  Điều chuyển theo kho nguồn (tổng đã tính sẵn, đủ mọi dòng): " + "; ".join(
+                f"{s.get('warehouse')} {s.get('quantity')} bản / {s.get('lines')} đầu sách "
+                f"({_PERM_VI.get(s.get('permission'), s.get('permission'))})" for s in o["transfers_by_source"]))
+        shown_t = (o.get("transfers") or [])[:5]
+        for t in shown_t:
             lines.append(f"  · chuyển {t.get('quantity')} '{t.get('title')}' {t.get('from_warehouse')} → {t.get('to_warehouse')} "
-                         f"(kho nguồn còn {t.get('source_available_after')}, mức cần giữ {t.get('source_protected_qty')}; "
-                         f"{_PERM_VI.get(t.get('permission'), t.get('permission'))})")
-        for p in (o.get("purchases") or [])[:5]:
+                         f"(sau khi chuyển kho nguồn còn {t.get('source_available_after')} bản, mức cần giữ "
+                         f"{t.get('source_protected_qty')} bản; {_PERM_VI.get(t.get('permission'), t.get('permission'))})")
+        if (o.get("transfer_lines_total") or 0) > len(shown_t):
+            lines.append(f"  · … và {o['transfer_lines_total'] - len(shown_t)} dòng điều chuyển khác không liệt kê ở đây")
+        shown_p = (o.get("purchases") or [])[:5]
+        for p in shown_p:
             lines.append(f"  · mua {p.get('quantity')} '{p.get('title')}' cho {p.get('warehouse')} ({n(p.get('cost_vnd'))} ₫; "
                          f"{_PERM_VI.get(p.get('permission'), p.get('permission'))})")
+        if (o.get("purchase_lines_total") or 0) > len(shown_p):
+            lines.append(f"  · … và {o['purchase_lines_total'] - len(shown_p)} dòng mua khác không liệt kê ở đây")
+    lines.append("Tổng điều chuyển của một phương án: dùng dòng \"Điều chuyển theo kho nguồn\" hoặc số \"điều chuyển … bản\" "
+                 "của phương án, không tự cộng các dòng liệt kê (danh sách có thể không đủ). \"Kho nguồn còn\" chỉ có ở "
+                 "từng dòng đã liệt kê.")
+    # live audit 2026-11-26: the shortage list given as transfers with invented sources, a supplying
+    # warehouse called unable to supply, and titles said to be left out by the budget with no basis
+    lines.append("Dòng điều chuyển chỉ là các dòng \"· chuyển …\" ở trên (đúng sách, kho nguồn, số bản). Danh sách "
+                 "\"Thiếu nhiều nhất\" là sách đang thiếu, KHÔNG phải dòng điều chuyển và không có kho nguồn. Kho nào có "
+                 "trong \"Điều chuyển theo kho nguồn\" thì kho đó CÓ điều chuyển. Số DƯ của một kho không phải số chuyển "
+                 "được: số chuyển được về kho đích chỉ là số ở \"Điều chuyển theo kho nguồn\". Không nói đầu sách nào bị bỏ lại hay "
+                 "không được mua vì ngân sách: dữ liệu không liệt kê điều đó.")
     lines.append("Mỗi con số ở trên thuộc đúng phương án của dòng đó; không gán số của phương án này cho phương án khác.")
+    tr_only = (r.get("options") or {}).get("TRANSFER_ONLY") or {}
+    dest_names = {d.get("warehouse_name") for d in r.get("destinations") or []}
+    dest_titles = sum(d.get("shortage_variants") or 0 for d in r.get("diagnosis") or [] if d.get("warehouse") in dest_names)
+    if tr_only and (tr_only.get("shortage_covered_pct") or 0) < 100:
+        # live audit 2026-11-26: "chỉ điều chuyển không khả thi vì dư 120 bản so với nhu cầu hệ thống 548 bản" -
+        # the surplus of other titles and every warehouse's shortage, neither of which is the reason
+        lines.append(f"VÌ SAO CHỈ ĐIỀU CHUYỂN KHÔNG ĐỦ (đã tính sẵn): chỉ chuyển được {tr_only.get('transfer_qty')} bản thuộc "
+                     f"{tr_only.get('transfer_titles')} đầu sách, vì chỉ đầu sách vừa thiếu ở kho đích vừa dư ở kho nguồn "
+                     "mới chuyển được, và kho nguồn phải giữ mức cần giữ; số dư còn lại ở kho nguồn là các đầu sách kho "
+                     "đích không thiếu."
+                     + (f" Kho đích thiếu {dest_titles} đầu sách." if dest_titles else "")
+                     + " Dùng đúng lý do này; \"tổng thiếu mọi kho\" gồm cả kho nguồn, không dùng khi nói về nhu cầu "
+                     "của kho đích.")
     ex = (r.get("options") or {}).get(rec.get("executable_option")) or {}
     if ex:
         lines.append(f"Nếu người dùng muốn tự làm, không chờ ai phối hợp: dùng phương án {ex.get('label')} "
@@ -795,8 +852,14 @@ def _render_search_books(r: dict) -> str:
                      f"tổng {b.get('quantity')} bản trong các kho bạn được xem.")
         wh = b.get("by_warehouse")
         if wh:
+            # live 2026-11-29: "sẵn sàng" became "sẵn sàng cho mượn tại Kho Đà Nẵng", an internal warehouse
             lines.append("  Theo kho (đầy đủ, ngoài các kho này thì không có bản nào trong phạm vi bạn được xem): "
-                         + "; ".join(f"{w.get('warehouse_name')}: {w.get('available_quantity')} bản sẵn sàng" for w in wh))
+                         + "; ".join(f"{w.get('warehouse_name')}: {w.get('available_quantity')} bản"
+                                     + (" (kho nội bộ)" if str(w.get("warehouse_name") or "").lower().startswith("kho")
+                                        else " (chi nhánh)") for w in wh))
+            if any(str(w.get("warehouse_name") or "").lower().startswith("kho") for w in wh):
+                lines.append("  Kho nội bộ không cho độc giả mượn trực tiếp: sách ở đó chỉ đến tay độc giả sau khi được "
+                             "chuyển ra chi nhánh. Không viết \"sẵn sàng cho mượn\" về sách ở kho nội bộ.")
         elif wh is not None:
             lines.append("  Không có bản nào sẵn sàng ở các kho bạn được xem.")
         if b.get("description"):
@@ -976,7 +1039,40 @@ def _can_read_borrow(user_ctx) -> bool:
     return bool(getattr(user_ctx, "is_superuser", False)) or "analytics.borrow.read" in (getattr(user_ctx, "permissions", None) or [])
 
 
+_PLAN_PERMISSIONS = {"analytics.reports.view", "analytics.dashboard.read", "analytics.forecast.view", "analytics.read",
+                     "reports.read"}  # analytics-service readAnalytics, which /rebalancing-plan requires
+
+
+def _can_plan(user_ctx) -> bool:
+    if user_ctx is None:
+        return False
+    return bool(getattr(user_ctx, "is_superuser", False)) or bool(
+        _PLAN_PERMISSIONS & set(getattr(user_ctx, "permissions", None) or []))
+
+
+def _rebalance_followups(plan: QueryPlan) -> list[str]:
+    """Next steps of the same rebalancing talk (live 2026-11-29: "Nếu ngân sách nhập chỉ 10 triệu thì nên
+    nhập gì?" under a one-book plan led away from that book)."""
+    reb = (plan.entities or {}).get("rebalance") or {}
+    focus = set(reb.get("focus") or [])
+    which = "cho cuốn này" if reb.get("book") else ""
+    out = []
+    if not focus & {"DECISION_COMPARISON", "HYBRID_DECISION"}:
+        out.append(f"So sánh ba phương án {which}".strip())
+    if reb.get("budget_vnd") is not None and "WHAT_IF" not in focus:
+        out.append("Nếu ngân sách giảm 20% thì sao?")
+    if not focus & {"CREATE_DRAFT", "CONFIRM_ACTION"}:
+        out.append("Tạo bản nháp cho phương án này")
+    return out
+
+
 def _followups(plan: QueryPlan, collected: dict, user_ctx, warehouses: list[dict]) -> list[str]:
+    if plan.intent == "INVENTORY_REBALANCING_QUERY":
+        return _rebalance_followups(plan)
+    if "book_search" in plan.capabilities and (plan.entities or {}).get("book_title") and _can_plan(user_ctx):
+        # a cover photo / a named book: the next step of the demo is that book's plan, not
+        # "Nên ưu tiên xử lý việc gì hôm nay?" (demo review 2026-11-30)
+        return ["Nên điều chuyển hay mua thêm cuốn này?", "So sánh ba phương án cho cuốn này"]
     caps = set(plan.capabilities)
     borrow_ok = _can_read_borrow(user_ctx)
     first_title = None

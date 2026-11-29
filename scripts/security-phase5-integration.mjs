@@ -223,7 +223,7 @@ await check('9c. analytics answers declare whether they are library-wide or ware
   assert.equal(sys.body?.meta?.data_scope, 'SYSTEM');
   const scoped = await call(t, '/analytics/warehouse-stock-risk');
   assert.equal(scoped.body?.meta?.data_scope, 'WAREHOUSE_SCOPED');
-  assert.deepEqual(rows(scoped.body).map((r) => r.warehouse_name), ['Kho HCM Chinh']);
+  assert.deepEqual(rows(scoped.body).map((r) => r.warehouse_name), ['Kho HCM Chính']);
 });
 
 // ── 9. Redis unavailable (opt-in) ───────────────────────────────────────────

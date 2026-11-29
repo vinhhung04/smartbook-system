@@ -117,7 +117,7 @@ if (WITH_AI) {
     assert.ok(!data.includes(HN), 'no Ha Noi warehouse id in the tool data');
     // A name the user (or the model) typed may come back as "unresolved"; what
     // must not come back is any Ha Noi row, figure or chart.
-    assert.ok(!JSON.stringify(res.body.visualizations).includes('Kho Ha Noi'), 'no Ha Noi in the charts');
+    assert.ok(!JSON.stringify(res.body.visualizations).includes('Kho Hà Nội'), 'no Ha Noi in the charts');
     const rows = Object.values(res.body.data).flatMap((r) => (Array.isArray(r) ? r : r?.ranking || r?.items || []));
     assert.ok(rows.every((r) => !r.warehouse_id || r.warehouse_id === HCM), 'every warehouse row is HCM');
     console.log(`       answer: ${String(res.body.answer).slice(0, 220).replace(/\n/g, ' ')}`);

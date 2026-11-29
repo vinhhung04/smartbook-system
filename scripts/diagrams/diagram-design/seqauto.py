@@ -30,6 +30,7 @@ if SKIN == "mono":       # Times New Roman sets about 10% narrower than the Aria
         return _tw_arial(text, size, mono, bold) * (1.0 if mono else 0.9)
 LH = 16          # line step
 PAD_TOP = 13     # first baseline inside a plate
+GAP = 0          # extra space above each message, used to fill a fixed picture box
 
 
 def parse_lines(text):
@@ -146,6 +147,9 @@ class SeqDiagram:
                 el = t(x0 + w / 2, top + PAD_TOP + LH * i, s, 12, m, color)
                 el = el.replace(">" + escape(s) + "<", '><tspan font-weight="700">' + escape(num.group(1)) + "</tspan>" + escape(num.group(2)) + "<")
                 out.append(el)
+            elif num:
+                el = t(x0 + 6, top + PAD_TOP + LH * i, s, 12, m, color, anchor="start")
+                out.append(el.replace(">" + escape(s) + "<", '><tspan font-weight="700">' + escape(num.group(1)) + "</tspan>" + escape(num.group(2)) + "<"))
             elif anchor == "middle":
                 out.append(t(x0 + w / 2, top + PAD_TOP + LH * i, s, 12, m, color))
             else:
@@ -174,7 +178,7 @@ class SeqDiagram:
                 avail = abs(xb - xa) - 24
                 lines = wrap(parse_lines(text), avail - 12)
                 h = 18 + LH * (len(lines) - 1)
-                ym = y + 8 + h + 8
+                ym = y + 8 + h + 8 + GAP
                 ym = int(math.ceil(ym / 4) * 4)
                 x1, x2 = xa + 4 * d, xb - 4 * d
                 color, marker, dash, sw = {
@@ -196,7 +200,7 @@ class SeqDiagram:
                 lines = wrap(parse_lines(text), 200)
                 h = 18 + LH * (len(lines) - 1)
                 w = r4(max(tw(s_, 12, m_) for s_, m_ in lines) + 12)
-                ys = int(math.ceil((y + 12) / 4) * 4)
+                ys = int(math.ceil((y + 12 + GAP) / 4) * 4)
                 dy = max(24, int(math.ceil(h / 4) * 4))
                 left = self.x[a] + 4 + 40 + w > self.W - 40
                 d = -1 if left else 1
@@ -222,7 +226,7 @@ class SeqDiagram:
                 cx = (min(xs) + max(xs)) / 2
                 x0 = max(40, min(cx - w / 2, self.W - 40 - w))
                 x0 = int(x0 // 4 * 4)
-                top = int(math.ceil((y + 12) / 4) * 4)
+                top = int(math.ceil((y + 12 + GAP) / 4) * 4)
                 h = 12 + LH * len(lines)
                 h = int(math.ceil(h / 4) * 4)
                 out = [f'<rect x="{x0}" y="{top}" width="{w}" height="{h}" rx="4" fill="{C["paper2"]}" stroke="{C["rule_solid"]}" stroke-width="1"/>']

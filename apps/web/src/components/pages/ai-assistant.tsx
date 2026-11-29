@@ -31,7 +31,8 @@ import { aiExperienceService, AiHttpError, type AiCapabilities, type BookRecogni
 import { usePhotoAttachment } from '@/components/ai-experience/use-photo-attachment';
 import { PhotoAttachButton, PhotoPreview } from '@/components/ai-experience/photo-composer';
 
-const DEFAULT_PHOTO_QUESTION = 'Đây là sách gì? Tình hình tồn kho và lượt mượn của sách này thế nào?';
+// Stock of THIS book only: "lượt mượn" brought the library-wide borrow chart next to the book (2026-11-29)
+const DEFAULT_PHOTO_QUESTION = 'Đây là sách gì? Sách này còn bao nhiêu bản, ở kho nào?';
 
 // /ai-assistant - a decision workspace: conversation history on the left
 // (drawer below xl), the conversation in the centre, and the AI Action Center

@@ -181,7 +181,7 @@ function MessageItemImpl({ message, phase, elapsed, isLast, busy, onAsk, onRetry
         <AnswerHeader />
         <div className="max-w-xl space-y-1 sm:pl-8">
           <p className="text-[14px] text-foreground">{message.content}</p>
-          <BookRecognitionCard recognition={recognition} chosenBookId={message.chosenBookId}
+          <BookRecognitionCard recognition={recognition} chosenBookId={message.chosenBookId} staffView
             onChoose={onChooseBook && !busy ? (c) => onChooseBook(recognition, c) : undefined} />
         </div>
       </article>
@@ -317,7 +317,8 @@ function MessageItemImpl({ message, phase, elapsed, isLast, busy, onAsk, onRetry
 
         {!streaming && message.timeline && message.timeline.length > 0 && <ExecutionTimeline stages={message.timeline} />}
         {!streaming && message.decision?.kind === 'rebalance' && (
-          <RebalanceDecision decision={message.decision as AiRebalanceDecision} onRetry={isLast && !busy ? onRetry : undefined} />
+          <RebalanceDecision decision={message.decision as AiRebalanceDecision} onRetry={isLast && !busy ? onRetry : undefined}
+            scopeInText={message.content?.includes('Phạm vi: chỉ cuốn')} />
         )}
         {!streaming && message.decision?.kind !== 'rebalance' && (
           <CopilotDecision decision={message.decision as AiDecision | null | undefined} onDraft={isLast ? onAsk : undefined} disabled={busy} />

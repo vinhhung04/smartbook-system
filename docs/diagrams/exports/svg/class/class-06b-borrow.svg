@@ -1,0 +1,118 @@
+<svg viewBox="0 0 864 924" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="class-06b-borrow-title class-06b-borrow-desc">
+<title id="class-06b-borrow-title">Sơ đồ lớp: lưu thông</title>
+<desc id="class-06b-borrow-desc">Sơ đồ lớp: lưu thông, 14 lớp, 12 quan hệ.</desc>
+<defs>
+<marker id="class-06b-borrow-open" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><polyline points="0 0, 9 4, 0 8" fill="none" stroke="#000000" stroke-width="1.1"/></marker>
+<marker id="class-06b-borrow-diamond" markerWidth="14" markerHeight="8" refX="1" refY="4" orient="auto" markerUnits="userSpaceOnUse"><polygon points="1 4, 7 1, 13 4, 7 7" fill="#000000"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<path d="M 248 96 L 336 96" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 248 144 L 312 144 L 312 240 L 336 240" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 248 288 L 336 288" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 248 240 L 296 240 L 296 128 L 336 128" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 248 336 L 312 336 L 312 432 L 336 432" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 544 512 L 608 512 L 608 608 L 632 608" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 232 32 L 232 16 L 648 16 L 648 32" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 232 352 L 232 368 L 648 368 L 648 336" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 232 416 L 232 400 L 648 400 L 648 416" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 248 640 L 336 640" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 248 816 L 336 816" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<path d="M 544 608 L 592 608 L 592 496 L 632 496" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<rect x="32" y="32" width="216" height="128" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="32" width="216" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="140.0" y="52.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="140.0" y="69.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">ReservationController</text>
+<text x="40" y="97" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createReservation()</text>
+<text x="40" y="114" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">confirmReservation()</text>
+<text x="40" y="131" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">cancelReservation()</text>
+<text x="40" y="148" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">runExpiredReservationSweep()</text>
+<rect x="336" y="32" width="208" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="336" y="32" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="440.0" y="52.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="440.0" y="69.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">BorrowOperationService</text>
+<text x="344" y="97" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">prepareBorrowOperation()</text>
+<text x="344" y="114" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">completeBorrowOperation()</text>
+<text x="344" y="131" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">recoverBorrowOperation()</text>
+<rect x="632" y="32" width="200" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="632" y="32" width="200" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="732.0" y="52.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«entity»</text>
+<text x="732.0" y="69.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">loan_reservations</text>
+<text x="640" y="97" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">status</text>
+<text x="640" y="114" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">expires_at</text>
+<text x="640" y="131" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">pickup_code</text>
+<rect x="32" y="224" width="216" height="128" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="224" width="216" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="140.0" y="244.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="140.0" y="261.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">LoanController</text>
+<text x="40" y="289" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createDirectLoan()</text>
+<text x="40" y="306" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">convertReservationToLoan()</text>
+<text x="40" y="323" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">returnLoan()</text>
+<text x="40" y="340" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">reviewLoanRenewal()</text>
+<rect x="336" y="224" width="208" height="128" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="336" y="224" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="440.0" y="244.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="440.0" y="261.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">InventoryIntegration</text>
+<text x="344" y="289" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">reserveStock()</text>
+<text x="344" y="306" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">releaseReservation()</text>
+<text x="344" y="323" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">consumeReservation()</text>
+<text x="344" y="340" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">returnBorrowedStock()</text>
+<rect x="632" y="224" width="200" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="632" y="224" width="200" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="732.0" y="244.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«entity»</text>
+<text x="732.0" y="261.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">loan_transactions</text>
+<text x="640" y="289" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">borrow_date</text>
+<text x="640" y="306" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">due_date</text>
+<text x="640" y="323" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">status</text>
+<rect x="32" y="416" width="216" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="416" width="216" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="140.0" y="436.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="140.0" y="453.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">FineController</text>
+<text x="40" y="481" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">listFines()</text>
+<text x="40" y="498" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">recordFinePayment()</text>
+<text x="40" y="515" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">waiveFine()</text>
+<rect x="336" y="416" width="208" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="336" y="416" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="440.0" y="436.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="440.0" y="453.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">DepositService</text>
+<text x="344" y="481" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">holdLoanItemDeposits()</text>
+<text x="344" y="498" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">settleLoanItemDeposits()</text>
+<text x="344" y="515" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">previewReturnSettlement()</text>
+<rect x="632" y="416" width="200" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="632" y="416" width="200" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="732.0" y="436.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«entity»</text>
+<text x="732.0" y="453.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">fines</text>
+<text x="640" y="481" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">fine_type</text>
+<text x="640" y="498" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">amount</text>
+<text x="640" y="515" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">status</text>
+<rect x="32" y="592" width="216" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="592" width="216" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="140.0" y="612.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="140.0" y="629.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">VnpayWebhookController</text>
+<text x="40" y="657" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">handleVnpayReturn()</text>
+<text x="40" y="674" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">handleVnpayIpn()</text>
+<rect x="336" y="592" width="208" height="80" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="336" y="592" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="440.0" y="612.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="440.0" y="629.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">VnpayPaymentService</text>
+<text x="344" y="657" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">finalizeVnpayPayment()</text>
+<rect x="632" y="592" width="200" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="632" y="592" width="200" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="732.0" y="612.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="732.0" y="629.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">AccountService</text>
+<text x="640" y="657" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">debitBorrowFee()</text>
+<text x="640" y="674" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">creditAccount()</text>
+<text x="640" y="691" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">reconcileCustomerAccount()</text>
+<rect x="32" y="768" width="216" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="768" width="216" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="140.0" y="788.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="140.0" y="805.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">VnpayPaymentController</text>
+<text x="40" y="833" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createVnpayFinePayment()</text>
+<text x="40" y="850" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">getVnpayFinePaymentStatus()</text>
+<rect x="336" y="768" width="208" height="80" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="336" y="768" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="440.0" y="788.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="440.0" y="805.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">FinePaymentIntentService</text>
+<text x="344" y="833" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createFinePaymentIntent()</text>
+<path d="M 32 902 H 68" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06b-borrow-open)"/>
+<text x="76" y="906" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">Phụ thuộc (sử dụng)</text>
+</svg>
