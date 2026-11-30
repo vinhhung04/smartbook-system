@@ -759,6 +759,65 @@ def transfer_scenario_answer(plan, collected: dict) -> str | None:
     return None
 
 
+def _recommended_actions(option: dict) -> str:
+    by_source = option.get("transfers_by_source") or []
+    move = ", ".join(f"{_n(s['quantity'])} bản từ **{s['warehouse']}**" for s in by_source)
+    if not move and option.get("transfer_qty"):
+        move = f"{_n(option['transfer_qty'])} bản từ các kho nguồn trong bảng"
+    actions = [f"chuyển {move}"] if move else []
+    if option.get("purchase_qty"):
+        actions.append(f"mua thêm **{_n(option['purchase_qty'])} bản** với chi phí mua {_vnd(option['purchase_cost_vnd'])}")
+    return " và ".join(actions)
+
+
+def _concise_decision(style: str, current: dict, dest: str) -> str | None:
+    best, executable = _best(current), _executable(current)
+    if style == "recommendation":
+        actions = _recommended_actions(best)
+        if not actions:
+            return None
+        shortage = (f" để bù đủ cho **{dest}**" if best.get("remaining_shortage_qty") == 0
+                    else f" cho **{dest}**, còn thiếu {_n(best.get('remaining_shortage_qty'))} bản")
+        lines = [f"Nên ưu tiên {actions}{shortage}."]
+        transfers = best.get("transfers") or []
+        read_only = sorted({t["from_warehouse"] for t in transfers if t.get("permission_reason") == "NO_WRITE_ON_SOURCE"})
+        if read_only:
+            lines.append(f"Cần quản lý kho nguồn phối hợp tại {', '.join(read_only)} vì bạn chỉ có quyền xem.")
+        if executable and executable is not best and (alternative := _recommended_actions(executable)):
+            lines.append(f"Phần bạn tự lập yêu cầu được là {alternative}.")
+        if best.get("transfer_qty") and best.get("transfer_cost_vnd") is None:
+            lines.append("Hệ thống chưa có dữ liệu chi phí điều chuyển.")
+        return "\n\n".join(lines)
+
+    if style != "followup_comparison":
+        return None
+    options = current.get("options") or {}
+    transfer, purchase, hybrid = (options.get(code) or {} for code in ("TRANSFER_ONLY", "PROCUREMENT_ONLY", "HYBRID"))
+    if not all((transfer, purchase, hybrid)) or not best.get("total_shortage_qty"):
+        return None
+    if all(o.get("remaining_shortage_qty") == 0 for o in (transfer, purchase, hybrid)):
+        lines = [f"Cả ba phương án đều bù đủ **{_n(best['total_shortage_qty'])} bản**. "
+                 f"Mua mới toàn bộ tốn **{_vnd(purchase['purchase_cost_vnd'])}**."]
+    else:
+        lines = [f"**{best['label']}** được xếp hạng cao nhất. Phương án này còn thiếu "
+                 f"**{_n(best['remaining_shortage_qty'])} bản**. Chỉ mua mới còn thiếu "
+                 f"**{_n(purchase['remaining_shortage_qty'])} bản**."]
+    if transfer.get("transfer_qty") and transfer.get("transfers") == hybrid.get("transfers") \
+            and transfer.get("transfer_qty") == hybrid.get("transfer_qty") and hybrid.get("purchase_qty") == 0:
+        lines.append("Phương án kết hợp dùng cùng các dòng điều chuyển và vẫn còn thiếu cùng số bản."
+                     if hybrid.get("remaining_shortage_qty")
+                     else "Phương án kết hợp trùng với chỉ điều chuyển vì các kho nguồn có thể bù đủ số thiếu.")
+    elif hybrid.get("purchase_qty") and (hybrid.get("remaining_shortage_qty") or 0) < (transfer.get("remaining_shortage_qty") or 0):
+        lines.append(f"Mua thêm trong phương án kết hợp giảm số còn thiếu từ {_n(transfer['remaining_shortage_qty'])} "
+                     f"xuống {_n(hybrid['remaining_shortage_qty'])} bản so với chỉ điều chuyển.")
+    if executable and executable.get("transfer_qty") and executable.get("remaining_shortage_qty") == 0 \
+            and purchase.get("remaining_shortage_qty") == 0:
+        saving = _diff(executable, purchase)["purchase_cost_vnd"]
+        if saving and saving > 0:
+            lines.append(f"Với phương án bạn tự lập yêu cầu được, tiền mua sách giảm **{_vnd(saving)}** so với mua toàn bộ.")
+    return "\n\n".join(lines)
+
+
 def system_answer(plan, collected: dict) -> str | None:
     """The reply to a diagnosis / transfer question or an option comparison, written from
     the plan; None for any other turn (budget, what-if, draft, confirm, explanation: the
@@ -781,6 +840,8 @@ def system_answer(plan, collected: dict) -> str | None:
         return None
     dest = ", ".join(d.get("warehouse_name") for d in current.get("destinations") or [] if d.get("warehouse_name")) \
         or "kho đang thiếu"
+    if reb.get("answer_style") and (concise := _concise_decision(reb["answer_style"], current, dest)):
+        return concise
     book = (current.get("book") or {}).get("title")
     out = [f"*Phạm vi: chỉ cuốn \"{book}\" — các số dưới đây không phải của cả kho.*", ""] if book else []
     compare = bool(focus & _COMPARE_FOCUS)

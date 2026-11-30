@@ -181,6 +181,56 @@ class DemoReadabilityTests(unittest.TestCase):
         "TRANSFER_ONLY": {"label": "Chỉ điều chuyển", "shortage_covered_pct": 83.3}},
         "recommendation": {"best_business_option": "HYBRID", "executable_option": "HYBRID"}}}
 
+    def test_recommendation_then_comparison_summarizes_only_the_differences(self):
+        from copilot_response import deterministic_answer
+        from test_rebalance_planner import NOW, WAREHOUSES
+
+        advice = cp.build_plan('Kho TP.HCM đang thiếu cuốn "Dune". Nên chuyển từ kho khác sang hay mua thêm thì hợp lý hơn?',
+                               None, WAREHOUSES, NOW)
+        destination = advice.entities["rebalance"]["destinations"][0]
+        base = {"total_shortage_qty": 10, "remaining_shortage_qty": 0, "covered_qty": 10,
+                "shortage_covered_pct": 100, "transfer_cost_vnd": None}
+        move = {**base, "label": "Chỉ điều chuyển", "transfer_qty": 10, "purchase_qty": 0, "purchase_cost_vnd": 0,
+                "transfers": [{"from_warehouse": "Kho Hà Nội", "permission_reason": "NO_WRITE_ON_SOURCE"}],
+                "transfers_by_source": [{"warehouse": "Kho Hà Nội", "quantity": 10}]}
+        options = {
+            "TRANSFER_ONLY": move,
+            "HYBRID": {**move, "label": "Kết hợp"},
+            "PROCUREMENT_ONLY": {**base, "label": "Chỉ mua mới", "transfer_qty": 0, "purchase_qty": 10,
+                                 "purchase_cost_vnd": 2360000},
+            "HYBRID_EXECUTABLE": {**base, "label": "Phần tự thực hiện được", "transfer_qty": 6, "purchase_qty": 4,
+                                  "purchase_cost_vnd": 944000,
+                                  "transfers_by_source": [{"warehouse": "Kho Đà Nẵng", "quantity": 6}]},
+        }
+        collected = {rd.TOOL: {"book": {"title": "Dune"}, "options": options,
+                               "scope": [{"warehouse_id": destination["id"], "warehouse": destination["name"]}],
+                               "destinations": [{"warehouse_name": destination["name"]}],
+                               "recommendation": {"best_business_option": "TRANSFER_ONLY",
+                                                  "executable_option": "HYBRID_EXECUTABLE"}}}
+        answer = deterministic_answer(advice, collected)
+        self.assertTrue(answer.startswith("Nên ưu tiên chuyển 10 bản từ **Kho Hà Nội**"))
+        self.assertIn("chỉ có quyền xem", answer)
+        self.assertIn("944.000", answer)
+
+        state = cp.next_state(advice, collected)
+        compare = "So sánh giúp mình ba cách cho riêng cuốn này: chỉ chuyển kho, chỉ mua mới, hoặc kết hợp cả hai."
+        followup = cp.build_plan(compare, state, WAREHOUSES, NOW)
+        answer = deterministic_answer(followup, collected)
+        self.assertIn("trùng với chỉ điều chuyển", answer)
+        self.assertIn("1.416.000", answer)
+        self.assertNotIn("Kho Hà Nội", answer)
+        self.assertEqual(len(rd.build(followup, collected)["options"]), 4)
+
+        for prompt in (
+            compare + " Trình bày chi tiết.",
+            compare + " So sánh cho kho Đà Nẵng.",
+            compare + " Với ngân sách 1 triệu.",
+            'So sánh chỉ điều chuyển và chỉ mua mới cho cuốn "Foundation" tại TP.HCM.',
+        ):
+            with self.subTest(prompt=prompt):
+                changed = cp.build_plan(prompt, state, WAREHOUSES, NOW)
+                self.assertFalse((changed.entities.get("rebalance") or {}).get("answer_style"))
+
     def test_self_executable_label_on_the_wrong_option_is_caught(self):
         wrong = "**Phương án bạn tự thực hiện được:** Chỉ điều chuyển — đáp ứng 83,3% số thiếu."
         self.assertEqual(rd.option_issues(wrong, self.COLLECTED), [wrong])

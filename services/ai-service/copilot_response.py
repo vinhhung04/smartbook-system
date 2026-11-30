@@ -599,9 +599,12 @@ def deterministic_answer(plan, collected: dict) -> str | None:
     are the analytics allocation for that budget; the text says plainly that
     nothing has been created yet - the draft is a pending action the user
     reviews and confirms (or rejects)."""
-    from copilot_rebalance_decision import transfer_scenario_answer
+    from copilot_rebalance_decision import system_answer, transfer_scenario_answer
 
-    if answer := transfer_scenario_answer(plan, collected):
+    if (getattr(plan, "entities", None) or {}).get("rebalance", {}).get("answer_style"):
+        if answer := system_answer(plan, collected):
+            return answer
+    elif answer := transfer_scenario_answer(plan, collected):
         return answer
     if not (getattr(plan, "style", None) or {}).get("draft_request"):
         return None

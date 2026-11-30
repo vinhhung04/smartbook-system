@@ -907,6 +907,8 @@ _REB_FOLLOWUP = _R(r"\b(phuong an|kich ban|ngan sach|ban dau|luc dau|luc nay|tru
                    r"phe duyet|duyet|nhu cau|an toan|bao nhieu|thieu|het hang|bo sung|cham|tre|ngung hoat dong|ton an toan|uu tien|chi cho phep|gia dinh|ngung|dong cua)\b")
 _REB_ALL = _R(r"\b(tat ca|cac|tung|moi|nhung|toan bo|hai|ba|bon|giua) kho\b|\b\d+ kho\b|\bkho nao\b|\b(toan )?he thong\b|\bnguon (hang|sach)\b")
 _REB_APPROVE = _R(r"\b(phe duyet|duyet)\b")
+_REB_ADVICE = _R(r"\bnen\b.{0,90}\b(?:hay|hoac)\b")
+_REB_DETAIL = _R(r"\b(chi tiet|day du|liet ke|phan tich ky|so lieu tung kho)\b")
 _REB_SHORT_AT = _R(r"\b(?:kho |chi nhanh )?([a-z0-9]+(?: [a-z0-9]+)?) (?:dang |van |bi )?(?:thieu|can bo sung|het sach|het hang)\b")
 _REB_DEMAND = _R(r"\bnhu cau\b.{0,25}\b(tang|giam)\s*(?:them\s*)?(\d{1,3})\s*%")
 _SAFETY_WORDS = r"(?:ton an toan|safety stock|muc an toan|du phong)"
@@ -1279,6 +1281,18 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     if "DECISION_EXPLANATION" in focus and _R(r"\b(phoi hop|manager|quan ly kho|lien he)\b").search(text):
         style = {**style, "coordination": True}
 
+    answer_style = None
+    explicit_comparison = "DECISION_COMPARISON" in focus and re.search(r"\bso sanh\b", text)
+    if book and len(dests) == 1 and not _REB_DETAIL.search(text) and not retention and not merged.get("transfer_quantity") \
+            and primary not in ("CREATE_DRAFT", "CONFIRM_ACTION", "WHAT_IF", "BUDGET_OPTIMIZATION", "DECISION_EXPLANATION"):
+        if explicit_comparison and in_topic and prev.get("answer_style") == "recommendation" \
+                and book == prev.get("book") and budget == prev.get("budget_vnd") and merged == (prev.get("whatif") or {}) \
+                and [w["id"] for w in dests] == [w["id"] for w in prev.get("destinations") or []]:
+            answer_style = "followup_comparison"
+        elif not explicit_comparison and _REB_ADVICE.search(text) and re.search(r"\bchuyen\b", text) \
+                and re.search(r"\b(mua|nhap)\b", text):
+            answer_style = "recommendation"
+
     plan.requested_analysis = analysis
     plan.answer_mode = answer_mode(analysis, caps, text) if analysis != LOOKUP else ANALYSIS
     plan.style = style
@@ -1290,6 +1304,7 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
             "focus": focus, "primary": primary,
             "destinations": dests, "sources": sources, "budget_vnd": budget, "whatif": merged, "book": book,
             "retention": retention,
+            "answer_style": answer_style,
             "has_baseline": any(s.get("book") == book and not (s.get("whatif") or {}).get("transfer_quantity")
                                 for s in scenarios),
             "scenario_ref": selected.get("id") if selected else None,
@@ -2036,7 +2051,7 @@ def _rebalance_state(plan: QueryPlan, collected_data: dict, previous: dict) -> d
         scenarios = (scenarios + [same])[-MAX_SCENARIOS:]
     return {"destinations": dests, "sources": sources, "budget_vnd": budget, "whatif": whatif, "book": book, "scenarios": scenarios,
             "selected_scenario_id": same["id"],
-            "focus": reb.get("focus")}
+            "focus": reb.get("focus"), "answer_style": reb.get("answer_style") if option else None}
 
 
 def next_state(plan: QueryPlan, collected_data: dict, previous: dict | None = None,
