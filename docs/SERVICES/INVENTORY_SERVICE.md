@@ -94,11 +94,11 @@ Container tự chạy `npx prisma migrate deploy` khi khởi động (xem `docs/
 | INTERNAL_SERVICE_KEY | Khóa gọi nội bộ giữa service |
 | GATEWAY_URL | Đẩy sự kiện realtime qua gateway |
 | RABBITMQ_URL | Event bus (outbox publisher) |
-| AI_SERVICE_URL | Gọi AI giải thích gợi ý vị trí lưu kho và xác minh ảnh đóng gói |
+| AI_SERVICE_URL | Gọi AI giải thích gợi ý vị trí lưu kho |
 | ANALYTICS_SERVICE_URL | Tín hiệu phổ biến/xu hướng cho catalog công khai (`/analytics/catalog-signals`) và job aging inventory |
 | LOW_STOCK_THRESHOLD | Ngưỡng cảnh báo tồn thấp |
 | PUBLIC_CATALOG_CACHE_TTL_MS, PUBLIC_CATALOG_SIGNALS_TTL_MS | Cache catalog công khai |
-| PACKING_EVIDENCE_DIR | Thư mục lưu bằng chứng ảnh/video đóng gói |
+| PACKING_EVIDENCE_DIR | Thư mục lưu video đóng gói |
 | JSON_BODY_LIMIT | Giới hạn payload JSON |
 | OUTBOX_PUBLISHER_INTERVAL_MS, OUTBOX_PUBLISHER_BATCH_SIZE, AGING_INVENTORY_INTERVAL_MS | Chu kỳ job nền |
 

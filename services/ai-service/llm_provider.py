@@ -100,7 +100,7 @@ class StreamChunk:
 
 class VisionResponseError(RuntimeError):
     """Raised by analyze_image()/analyze_images() when the vision model's
-    response isn't a JSON object - callers (cover OCR, packing verification,
+    response isn't a JSON object - callers (cover OCR,
     receipt scan, book OCR) catch this and degrade (CLIP-only / HTTP 502)
     instead of crashing. `usage` is the call's usage when the call itself
     completed (tokens were spent), so a caller can still account for it."""

@@ -17,8 +17,6 @@ const {
 } = require("../services/packing.service");
 const fs = require("fs");
 const { toStorageRef, resolveVideoPath } = require("../services/packing-video-storage.service");
-const { verifyPackingPhoto } = require("../services/packing-evidence-ai.service");
-const { pushEvent } = require("../lib/socket-emitter");
 
 const ORDER_READY_FOR_PACKING_STATUS = ["READY_FOR_OUTBOUND", "READY_TO_SHIP"];
 
@@ -212,13 +210,12 @@ async function getPackingTaskDetail(req, res) {
           include: { book_variants: { select: { id: true, sku: true, isbn13: true, books: { select: { title: true } } } } },
         },
         packing_camera_evidence: {
+          where: { evidence_type: "VIDEO" },
           select: {
             id: true,
             evidence_type: true,
             captured_at: true,
             captured_by_user_id: true,
-            ai_verification_status: true,
-            ai_verification_result: true,
           },
         },
       },
@@ -352,91 +349,6 @@ async function scanPackingItem(req, res) {
   }
 }
 
-async function uploadPackingEvidence(req, res) {
-  const taskId = parseId(req.params.taskId);
-  const evidenceType = normalizeText(req.body?.evidence_type);
-  const storageRef = req.body?.storage_ref;
-  const actorUserId = parseId(req.user?.id);
-
-  if (!taskId || !evidenceType || !storageRef) {
-    return res.status(400).json({ message: "Cần có đủ taskId, evidence_type và storage_ref" });
-  }
-  if (!["PHOTO", "VIDEO", "LIVE_SNAPSHOT"].includes(evidenceType)) {
-    return res.status(400).json({ message: "evidence_type phải là PHOTO, VIDEO hoặc LIVE_SNAPSHOT" });
-  }
-  if (!actorUserId) {
-    return res.status(401).json({ message: "Invalid current user context" });
-  }
-
-  const ref = String(storageRef).trim();
-  const isValidRef =
-    ref.startsWith("data:image/") || ref.startsWith("data:video/") || ref.startsWith("http://") || ref.startsWith("https://");
-  if (!isValidRef) {
-    return res.status(400).json({ message: "storage_ref phải là URL data: hoặc URL http(s)" });
-  }
-
-  try {
-    const task = await prisma.packing_tasks.findUnique({ where: { id: taskId } });
-    if (!task) {
-      return res.status(404).json({ message: "Không tìm thấy công việc đóng gói" });
-    }
-    if (!canAccessTask(req.user || {}, task.assigned_packer_id)) {
-      return res.status(403).json({ message: "Bạn không có quyền thực hiện thao tác này" });
-    }
-
-    let evidence = await prisma.packing_camera_evidence.create({
-      data: {
-        packing_task_id: taskId,
-        evidence_type: evidenceType,
-        storage_ref: ref,
-        captured_by_user_id: actorUserId,
-        metadata: req.body?.metadata || undefined,
-      },
-    });
-
-    if (evidenceType === "PHOTO" || evidenceType === "LIVE_SNAPSHOT") {
-      evidence = await prisma.packing_camera_evidence.update({
-        where: { id: evidence.id },
-        data: { ai_verification_status: "PENDING" },
-      });
-      setImmediate(() => void runPackingPhotoVerification(evidence.id, taskId, ref, task.warehouse_id, req.requestId));
-    }
-
-    return res.status(201).json({ evidence });
-  } catch (error) {
-    console.error("Error while uploading packing evidence:", error);
-    return res.status(500).json({ message: "Internal server error" });
-  }
-}
-
-/** Runs off the request path (verifyPackingPhoto can take up to 20s) so
- *  POST .../evidence doesn't block staff on the AI call. verifyPackingPhoto
- *  never throws, but this still never runs inside the request's try/catch. */
-async function runPackingPhotoVerification(evidenceId, taskId, storageRef, warehouseId, requestId) {
-  try {
-    const items = await prisma.packing_task_items.findMany({
-      where: { packing_task_id: taskId },
-      include: { book_variants: { select: { books: { select: { title: true } } } } },
-    });
-    const expectedCount = items.reduce((sum, item) => sum + item.expected_qty, 0);
-    const expectedTitles = items.map((item) => item.book_variants?.books?.title).filter(Boolean);
-    const { status, result } = await verifyPackingPhoto(storageRef, expectedCount, requestId, expectedTitles);
-
-    await prisma.packing_camera_evidence.update({
-      where: { id: evidenceId },
-      data: { ai_verification_status: status, ai_verification_result: result || undefined },
-    });
-
-    void pushEvent({
-      room: `warehouse:${warehouseId}`,
-      event: "packing:evidence_verified",
-      data: { evidence_id: evidenceId, packing_task_id: taskId, ai_verification_status: status },
-    });
-  } catch (error) {
-    console.error("Error while running background packing photo verification:", error);
-  }
-}
-
 /** Runs before the video multer middleware so it can name the file using the real
  *  task_number / outbound_number instead of a random name. */
 async function attachTaskNumberForUpload(req, res, next) {
@@ -486,6 +398,15 @@ async function uploadPackingVideoEvidence(req, res) {
 
   try {
     const evidence = await prisma.packing_camera_evidence.create({
+      select: {
+        id: true,
+        packing_task_id: true,
+        evidence_type: true,
+        storage_ref: true,
+        captured_at: true,
+        captured_by_user_id: true,
+        metadata: true,
+      },
       data: {
         packing_task_id: taskId,
         evidence_type: "VIDEO",
@@ -548,7 +469,6 @@ async function completePackingTask(req, res) {
       // Require the packing session's video to have actually been uploaded — the client is
       // expected to record continuously and upload before calling this endpoint, but nothing
       // previously verified that server-side, so a skipped/failed upload could still complete.
-      // AI content verification (ai_verification_status) is intentionally NOT checked here yet.
       const videoEvidenceCount = await tx.packing_camera_evidence.count({
         where: { packing_task_id: taskId, evidence_type: "VIDEO" },
       });
@@ -774,7 +694,6 @@ module.exports = {
   getPackingTaskDetail,
   claimPackingTask,
   scanPackingItem,
-  uploadPackingEvidence,
   attachTaskNumberForUpload,
   uploadPackingVideoEvidence,
   listPackingEvidence,

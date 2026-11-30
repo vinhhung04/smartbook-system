@@ -101,7 +101,6 @@ const ALLOWED_EVENTS = new Set([
   "goods_receipt:created",
   "putaway:created", "putaway:completed",
   "picking:created", "picking:completed",
-  "packing:evidence_verified",
   "warehouse_task:assigned", "warehouse_task:status_changed",
   "exception_report:created", "exception_report:resolved",
   "ai_action:created", "ai_action:confirmed", "ai_action:executed",

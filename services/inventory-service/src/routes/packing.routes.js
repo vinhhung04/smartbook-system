@@ -6,7 +6,6 @@ const {
   getPackingTaskDetail,
   claimPackingTask,
   scanPackingItem,
-  uploadPackingEvidence,
   attachTaskNumberForUpload,
   uploadPackingVideoEvidence,
   listPackingEvidence,
@@ -39,7 +38,6 @@ router.get("/tasks/:taskId", canReadTask, getPackingTaskDetail);
 router.post("/tasks/:taskId/claim", canDecideOperation, claimsTask, claimPackingTask);
 router.post("/tasks/:taskId/claim-self", canUpdateTaskProgress, claimsTask, claimPackingTask);
 router.post("/tasks/:taskId/items/scan", canUpdateTaskProgress, writesTask, scanPackingItem);
-router.post("/tasks/:taskId/evidence", canUpdateTaskProgress, writesTask, uploadPackingEvidence);
 router.post(
   "/tasks/:taskId/evidence/video",
   canUpdateTaskProgress,
