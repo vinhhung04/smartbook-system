@@ -234,6 +234,59 @@ class HistoryMaskingTests(unittest.TestCase):
 
 
 class DecisionAndTimelineTests(unittest.TestCase):
+    def test_budget_replies_keep_the_executable_plan_when_business_coverage_is_unchanged(self):
+        from copilot_response import deterministic_answer
+
+        def result(budget, copies):
+            current = self._result(100, 0, budget)
+            business = current["options"]["HYBRID"]
+            business.update(total_shortage_qty=10, covered_qty=10, purchase_qty=0, transfer_qty=10,
+                            transfers_by_source=[{"warehouse": "Kho Hà Nội", "quantity": 10}],
+                            transfers=[{"from_warehouse": "Kho Hà Nội", "permission_reason": "NO_WRITE_ON_SOURCE"}])
+            current["options"]["HYBRID_EXECUTABLE"] = {
+                **business, "transfer_qty": 6, "purchase_qty": copies, "purchase_cost_vnd": copies * 236000,
+                "transfers": [], "transfers_by_source": [{"warehouse": "Kho Đà Nẵng", "quantity": 6}],
+                "covered_qty": 6 + copies, "remaining_shortage_qty": 4 - copies,
+                "shortage_covered_pct": (6 + copies) * 10, "remaining_budget_vnd": budget - copies * 236000,
+            }
+            current["recommendation"]["executable_option"] = "HYBRID_EXECUTABLE"
+            return current
+
+        base = result(1000000, 4)
+        current = result(800000, 3)
+        budget = cp.QueryPlan(intent="INVENTORY_REBALANCING_QUERY",
+                              entities={"rebalance": {"primary": "BUDGET_OPTIMIZATION"}})
+        answer = deterministic_answer(budget, {rd.TOOL: base})
+        self.assertIsNotNone(answer)
+        self.assertLess(answer.index("Kho Đà Nẵng"), answer.index("Kho Hà Nội"))
+        self.assertIn("944.000 ₫", answer)
+        self.assertIn("56.000 ₫", answer)
+        self.assertNotIn("duyệt", answer)
+        restricted = result(0, 0)
+        restricted["recommendation"]["executable_option"] = None
+        answer = deterministic_answer(budget, {rd.TOOL: restricted})
+        self.assertIn("ngân sách **0 ₫**", answer)
+        self.assertIn("chưa có việc", answer)
+        self.assertIn("Kho Hà Nội", answer)
+        self.assertNotIn("Kho Đà Nẵng", answer)
+
+        what_if = cp.QueryPlan(intent="INVENTORY_REBALANCING_QUERY",
+                               entities={"rebalance": {"primary": "WHAT_IF", "focus": ["WHAT_IF", "BUDGET_OPTIMIZATION"]}})
+        collected = {rd.TOOL: base, f"{rd.TOOL}#2": current}
+        answer = deterministic_answer(what_if, collected)
+        self.assertIsNotNone(answer)
+        self.assertIn("800.000 ₫", answer)
+        self.assertIn("708.000 ₫", answer)
+        self.assertIn("100% xuống 90%", answer)
+        self.assertIn("thiếu **1 bản**", answer)
+        self.assertIn("vẫn bù đủ **10 bản**", answer)
+        self.assertEqual(rd.build(what_if, collected)["comparison"]["executable"]["current"]["shortage_covered_pct"], 90)
+
+        current["what_if"] = {"demand_change_pct": 20}
+        self.assertIsNone(deterministic_answer(what_if, collected))
+        budget.entities["rebalance"]["primary"] = "CREATE_DRAFT"
+        self.assertIsNone(deterministic_answer(budget, {rd.TOOL: base}))
+
     def _result(self, covered, cost, budget):
         opt = {"label": "Kết hợp", "shortage_covered_pct": covered, "remaining_shortage_qty": 100 - covered,
                "remaining_high_priority_qty": 0, "purchase_cost_vnd": cost, "transfer_qty": 10, "purchase_qty": 5,

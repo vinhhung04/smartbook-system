@@ -594,17 +594,13 @@ def _render_demand_vs_stock(r: dict) -> str:
 
 
 def deterministic_answer(plan, collected: dict) -> str | None:
-    """Turns whose text is mechanical and must not come from the model
-    (Phase 6): a draft purchase request asked for with a budget. The figures
-    are the analytics allocation for that budget; the text says plainly that
-    nothing has been created yet - the draft is a pending action the user
-    reviews and confirms (or rejects)."""
-    from copilot_rebalance_decision import system_answer, transfer_scenario_answer
+    """Write supported scenario, budget, and draft replies from tool results."""
+    from copilot_rebalance_decision import budget_answer, system_answer, transfer_scenario_answer
 
     if (getattr(plan, "entities", None) or {}).get("rebalance", {}).get("answer_style"):
         if answer := system_answer(plan, collected):
             return answer
-    elif answer := transfer_scenario_answer(plan, collected):
+    elif answer := transfer_scenario_answer(plan, collected) or budget_answer(plan, collected):
         return answer
     if not (getattr(plan, "style", None) or {}).get("draft_request"):
         return None
