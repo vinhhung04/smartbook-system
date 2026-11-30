@@ -28,6 +28,23 @@ export type AnalyticsDateParams = WarehouseParam & {
   to?: string;
 };
 
+export type BorrowReportTotals = {
+  total: number;
+  returned: number;
+  overdue: number;
+  fineAmount: number;
+  settledAmount: number;
+  outstanding: number;
+};
+
+export type BorrowReport = {
+  current: BorrowReportTotals;
+  previous: BorrowReportTotals | null;
+  trend: { day: string; count: number }[];
+  fines: { status: string; count: number; amount: number }[];
+  top: { key: string; title: string; count: number }[];
+};
+
 export type BorrowTrendParams = AnalyticsDateParams & {
   granularity?: 'day' | 'month';
 };
@@ -322,6 +339,16 @@ export function getDashboardKpis(params?: WarehouseParam) {
 
 export function getBorrowTrends(params?: BorrowTrendParams) {
   return unwrap<BorrowTrendItem[]>(gatewayAPI.get('/analytics/borrow-trends', { params }));
+}
+
+export function getBorrowReport(params: AnalyticsDateParams & { previousFrom?: string }) {
+  return unwrap<BorrowReport>(gatewayAPI.get('/analytics/borrow-report', { params }));
+}
+
+export function getStockFlowReport(params: AnalyticsDateParams) {
+  return unwrap<{ day: string; count: number; inbound: number; outbound: number }[]>(
+    gatewayAPI.get('/analytics/stock-flow-report', { params }),
+  );
 }
 
 export function getTopBooks(params?: TopBooksParams) {

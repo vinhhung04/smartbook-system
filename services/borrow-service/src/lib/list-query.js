@@ -22,4 +22,34 @@ async function countByStatus(delegate, where) {
   return Object.fromEntries(rows.map((row) => [row.status, row._count._all]));
 }
 
-module.exports = { parseStatusFilter, searchTerm, countByStatus };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseReportFilters(query) {
+  const { from, to, warehouseId, cursor } = query;
+  const start = from === undefined ? null : new Date(String(from));
+  const end = to === undefined ? null : new Date(String(to));
+  if ((start && !Number.isFinite(start.getTime())) || (end && !Number.isFinite(end.getTime()))
+    || (start && end && start >= end)
+    || (warehouseId !== undefined && (typeof warehouseId !== 'string' || !UUID.test(warehouseId)))
+    || (cursor !== undefined && (typeof cursor !== 'string' || (cursor !== 'start' && !UUID.test(cursor))))) {
+    return null;
+  }
+  return {
+    warehouseId: warehouseId?.toLowerCase(),
+    date: start || end ? { ...(start && { gte: start }), ...(end && { lt: end }) } : undefined,
+    cursor,
+  };
+}
+
+function listWindow(pagination, cursor) {
+  return cursor === undefined
+    ? { skip: pagination.skip, take: pagination.take }
+    : { ...(cursor !== 'start' && { cursor: { id: cursor }, skip: 1 }), take: pagination.take + 1 };
+}
+
+function cursorResponse(items, pageSize) {
+  const data = items.slice(0, pageSize);
+  return { data, meta: { nextCursor: items.length > pageSize ? data.at(-1).id : null } };
+}
+
+module.exports = { parseStatusFilter, searchTerm, countByStatus, parseReportFilters, listWindow, cursorResponse };

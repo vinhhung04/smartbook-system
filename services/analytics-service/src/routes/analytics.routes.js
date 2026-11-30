@@ -3,7 +3,7 @@ const { attachWarehouseScope } = require('../middlewares/warehouse-scope.middlew
 const { declareDataScope } = require('../middlewares/data-scope.middleware');
 const analyticsController = require('../controllers/analytics.controller');
 const rebalancingController = require('../controllers/rebalancing.controller');
-const { authenticateToken, authorizeAnyPermission } = require('../middlewares/auth.middleware');
+const { authenticateToken, authorizeAnyPermission, canReadBorrowDesk } = require('../middlewares/auth.middleware');
 
 const router = express.Router();
 
@@ -21,6 +21,7 @@ const readAnalytics = authorizeAnyPermission([
 // behind it is limited to the caller's warehouse/branch scope. A manager still has no borrow.*
 // desk access - these are the analytics, read-only.
 const readBorrowAnalytics = authorizeAnyPermission(['analytics.borrow.read']);
+const readBorrowReport = (req, res, next) => canReadBorrowDesk(req.user) ? next() : readBorrowAnalytics(req, res, next);
 
 // Allows the inventory-service periodic job to call this read-only endpoint
 // without a user JWT, using the same internal service key convention as
@@ -59,10 +60,12 @@ router.get('/reorder-suggestions', declareDataScope('WAREHOUSE_SCOPED'), authent
 router.get('/rebalancing-plan', declareDataScope('WAREHOUSE_SCOPED'), authenticateToken, readAnalytics, rebalancingController.getRebalancingPlan);
 router.get('/reservation-funnel', declareDataScope('WAREHOUSE_SCOPED'), authenticateInternalOrUser(readBorrowAnalytics), attachWarehouseScope(), analyticsController.getReservationFunnel);
 router.get('/weeding-suggestions', declareDataScope('WAREHOUSE_SCOPED'), authenticateInternalOrUser(), attachWarehouseScope(), analyticsController.getWeedingSuggestions);
+router.get('/borrow-report', declareDataScope('WAREHOUSE_SCOPED'), authenticateToken, readBorrowReport, attachWarehouseScope(), analyticsController.getBorrowReport);
 
 router.use(authenticateToken, readAnalytics);
 
 router.get('/warehouses', declareDataScope('WAREHOUSE_SCOPED'), attachWarehouseScope(), analyticsController.getWarehouseOptions);
+router.get('/stock-flow-report', declareDataScope('WAREHOUSE_SCOPED'), attachWarehouseScope(), analyticsController.getStockFlowReport);
 router.get('/dashboard/kpis', declareDataScope('WAREHOUSE_SCOPED'), attachWarehouseScope(), analyticsController.getDashboardKpis);
 router.get('/borrow-trends', declareDataScope('WAREHOUSE_SCOPED'), readBorrowAnalytics, attachWarehouseScope(), analyticsController.getBorrowTrends);
 router.get('/top-books', declareDataScope('WAREHOUSE_SCOPED'), attachWarehouseScope(), analyticsController.getTopBooks);

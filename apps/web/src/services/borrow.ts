@@ -316,6 +316,20 @@ export interface PaginatedResponse<T> {
   };
 }
 
+export type ReportListParams = {
+  from?: string;
+  to: string;
+  warehouseId?: string;
+  q?: string;
+};
+
+export type ReportExportPage<T> = { data: T[]; meta: { nextCursor: string | null } };
+type ExportCustomer = { full_name: string };
+export type LoanReportExportRow = Pick<Loan, 'id' | 'loan_number' | 'customer_id' | 'borrow_date' | 'due_date' | 'status' | 'total_items'>
+  & { customers?: ExportCustomer | null };
+export type FineReportExportRow = Pick<Fine, 'id' | 'customer_id' | 'fine_type' | 'amount' | 'status' | 'issued_at'>
+  & { customers?: ExportCustomer | null };
+
 function createIdempotencyHeaders(idempotencyKey?: string) {
   const generated = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
@@ -443,6 +457,9 @@ export const borrowService = {
     return response.data as PaginatedResponse<Loan>;
   },
 
+  getLoanExportPage: async (params: ReportListParams & { cursor: string }) =>
+    (await gatewayAPI.get<ReportExportPage<LoanReportExportRow>>('/borrow/loans', { params: { ...params, pageSize: 500 } })).data,
+
   getRenewalRequests: async (params?: Record<string, unknown>) => {
     const response = await gatewayAPI.get('/borrow/loans/renewal-requests', { params });
     return response.data as PaginatedResponse<RenewalRequest>;
@@ -497,6 +514,9 @@ export const borrowService = {
     const response = await gatewayAPI.get('/borrow/fines', { params });
     return response.data as PaginatedResponse<Fine>;
   },
+
+  getFineExportPage: async (params: ReportListParams & { cursor: string }) =>
+    (await gatewayAPI.get<ReportExportPage<FineReportExportRow>>('/borrow/fines', { params: { ...params, pageSize: 500 } })).data,
 
   getFineById: async (id: string) => {
     const response = await gatewayAPI.get(`/borrow/fines/${id}`);

@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const { createNotificationRecord } = require('../lib/notifications');
 const { writeAuditLog } = require('../lib/audit');
 const { normalizeMoney, recomputeCustomerFineBalance, lockFineAccrual, refreshFineAccrual } = require('../services/fine.service');
-const { parseStatusFilter, searchTerm, countByStatus } = require('../lib/list-query');
+const { parseStatusFilter, searchTerm, countByStatus, parseReportFilters, listWindow, cursorResponse } = require('../lib/list-query');
 const {
   readableWarehouseFilter,
   requireWarehouseReadAccess,
@@ -14,8 +14,8 @@ const {
 
 // A fine belongs to the branch that lent the copy (loan_transactions.warehouse_id).
 // A fine with no loan item (not tied to a branch) stays visible to every borrow staff.
-async function fineScopeWhere(user) {
-  const readable = await readableWarehouseFilter(user);
+function fineScopeWhere(readable, warehouseId) {
+  if (warehouseId) return { loan_items: { loan_transactions: { warehouse_id: warehouseId } } };
   if (readable === null) return {};
   return { OR: [{ loan_item_id: null }, { loan_items: { loan_transactions: { warehouse_id: { in: readable } } } }] };
 }
@@ -35,9 +35,9 @@ function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || '').trim());
 }
 
-function parsePagination(query) {
+function parsePagination(query, maxPageSize = 100) {
   const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1);
-  const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(query.pageSize || '20'), 10) || 20));
+  const pageSize = Math.min(maxPageSize, Math.max(1, Number.parseInt(String(query.pageSize || '20'), 10) || 20));
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };
 }
 
@@ -90,16 +90,19 @@ async function fineMoneySummary(readable) {
 }
 
 async function listFines(req, res) {
-  const pagination = parsePagination(req.query);
   const status = parseStatusFilter(req.query?.status);
   const customerId = String(req.query?.customer_id || '').trim();
   const fineType = String(req.query?.fine_type || '').trim().toUpperCase();
   const q = searchTerm(req.query);
+  const report = parseReportFilters(req.query);
+  if (!report) return res.status(400).json({ message: 'Bộ lọc báo cáo không hợp lệ' });
+  const pagination = parsePagination(req.query, report.cursor === undefined ? 100 : 500);
 
   // Everything except the status condition; per-status counts are taken over this.
   const whereWithoutStatus = {
     ...(customerId ? { customer_id: customerId } : {}),
     ...(fineType ? { fine_type: fineType } : {}),
+    ...(report.date && { issued_at: report.date }),
     ...(q
       ? {
         OR: [
@@ -114,15 +117,18 @@ async function listFines(req, res) {
   try {
     // only the caller's branches (enforced here, never from a client filter)
     const readable = await readableWarehouseFilter(req.user);
-    whereWithoutStatus.AND = [await fineScopeWhere(req.user)];
+    if (report.warehouseId && readable !== null && !readable.includes(report.warehouseId)) {
+      return res.status(403).json({ message: 'Bạn không có quyền xem kho này', code: 'WAREHOUSE_OUT_OF_SCOPE' });
+    }
+    whereWithoutStatus.AND = [fineScopeWhere(readable, report.warehouseId)];
     const where = status ? { ...whereWithoutStatus, status } : whereWithoutStatus;
+    const paged = report.cursor === undefined;
     const [items, total, statusCounts, summary] = await Promise.all([
       prisma.fines.findMany({
         where,
-        orderBy: [{ issued_at: 'desc' }],
-        skip: pagination.skip,
-        take: pagination.take,
-        include: {
+        orderBy: [{ issued_at: 'desc' }, { id: 'desc' }],
+        ...listWindow(pagination, report.cursor),
+        ...(paged ? { include: {
           customers: {
             select: {
               id: true,
@@ -143,13 +149,17 @@ async function listFines(req, res) {
           fine_payments: {
             orderBy: [{ paid_at: 'desc' }],
           },
-        },
+        } } : { select: {
+          id: true, customer_id: true, fine_type: true, amount: true, status: true,
+          issued_at: true, customers: { select: { full_name: true } },
+        } }),
       }),
-      prisma.fines.count({ where }),
-      countByStatus(prisma.fines, whereWithoutStatus),
-      req.query?.summary ? fineMoneySummary(readable) : undefined,
+      paged ? prisma.fines.count({ where }) : undefined,
+      paged ? countByStatus(prisma.fines, whereWithoutStatus) : undefined,
+      paged && req.query?.summary ? fineMoneySummary(readable) : undefined,
     ]);
 
+    if (!paged) return res.json(cursorResponse(items, pagination.pageSize));
     return res.json({
       data: items.map(summarizeFine),
       meta: {

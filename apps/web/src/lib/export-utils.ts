@@ -7,6 +7,25 @@ export interface ExportColumn {
   width?: number;
 }
 
+const PDF_FONT = 'NotoSans';
+const PDF_FONT_FILE = 'NotoSans-Regular.ttf';
+
+async function createReportPdf(orientation: 'landscape' | 'portrait') {
+  // The built-in PDF fonts cannot render Vietnamese. Load the bundled TTF only on export.
+  const response = await fetch(`/fonts/${PDF_FONT_FILE}`);
+  if (!response.ok) throw new Error('Không tải được phông chữ báo cáo PDF');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 8_192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8_192)));
+  }
+  const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
+  doc.addFileToVFS(PDF_FONT_FILE, btoa(chunks.join('')));
+  doc.addFont(PDF_FONT_FILE, PDF_FONT, 'normal');
+  doc.setFont(PDF_FONT);
+  return doc;
+}
+
 function escapeCsvCell(value: unknown): string {
   let text = String(value ?? '');
   // Prevent spreadsheet formula injection when a CSV is opened in Excel.
@@ -32,13 +51,13 @@ export function exportToCsv(
   URL.revokeObjectURL(url);
 }
 
-export function exportToPdf(
+export async function exportToPdf(
   data: Record<string, unknown>[],
   columns: ExportColumn[],
   title: string,
   filename: string,
 ) {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const doc = await createReportPdf('landscape');
 
   doc.setFontSize(16);
   doc.text(title, 14, 18);
@@ -55,8 +74,8 @@ export function exportToPdf(
     startY: 30,
     head,
     body,
-    styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'bold' },
+    styles: { font: PDF_FONT, fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'normal' },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 14, right: 14 },
   });
@@ -75,8 +94,8 @@ export interface SummaryReportData {
   }[];
 }
 
-export function exportSummaryReport(report: SummaryReportData) {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+export async function exportSummaryReport(report: SummaryReportData) {
+  const doc = await createReportPdf('portrait');
   const pageW = doc.internal.pageSize.getWidth();
 
   doc.setFillColor(79, 70, 229);
@@ -91,7 +110,7 @@ export function exportSummaryReport(report: SummaryReportData) {
   let y = 42;
 
   doc.setFontSize(11);
-  doc.text('Key Metrics', 14, y);
+  doc.text('Chỉ số chính', 14, y);
   y += 6;
 
   const kpiCols = Math.min(report.kpis.length, 4);
@@ -127,16 +146,16 @@ export function exportSummaryReport(report: SummaryReportData) {
     y += 3;
 
     const head = [section.columns.map(c => c.header)];
-    const body = section.data.slice(0, 20).map(row => section.columns.map(c => String(row[c.key] ?? '')));
+    const body = section.data.map(row => section.columns.map(c => String(row[c.key] ?? '')));
 
     autoTable(doc, {
       startY: y,
       head,
       body,
-      styles: { fontSize: 7, cellPadding: 1.5 },
-      headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'bold', fontSize: 7 },
+      styles: { font: PDF_FONT, fontSize: 7, cellPadding: 1.5 },
+      headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'normal', fontSize: 7 },
       alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: 14, right: 14 },
+      margin: { left: 14, right: 14, bottom: 14 },
     });
 
     y = (doc as any).lastAutoTable?.finalY + 8 || y + 40;
