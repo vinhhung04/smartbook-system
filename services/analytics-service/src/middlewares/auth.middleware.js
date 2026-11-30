@@ -50,7 +50,13 @@ function authorizeAnyPermission(permissions = []) {
   };
 }
 
+function canReadBorrowDesk(user) {
+  return user?.roles?.some((role) => role === 'ADMIN' || role === 'LIBRARIAN')
+    && user.permissions?.some((permission) => ['borrow.read', 'borrow.customers.read', 'borrow.loans.read'].includes(permission));
+}
+
 module.exports = {
   authenticateToken,
   authorizeAnyPermission,
+  canReadBorrowDesk,
 };

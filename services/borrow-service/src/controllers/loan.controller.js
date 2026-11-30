@@ -30,7 +30,7 @@ const { ReturnRequestError, normalizeReturnRequest, selectReturnItems, returnFin
 const { claimReturnOperation, finishReturnOperation } = require('../services/return-operation.service');
 const { readBorrowOperation, prepareBorrowOperation, approvedRecovery, markBorrowRemoteStarted,
   completeBorrowOperation, deferBorrowOperation, sendBorrowReplay, boundedBorrowKey, recordBorrowCompletionContext } = require('../services/borrow-operation.service');
-const { parseStatusFilter, searchTerm, countByStatus } = require('../lib/list-query');
+const { parseStatusFilter, searchTerm, countByStatus, parseReportFilters, listWindow, cursorResponse } = require('../lib/list-query');
 const {
   requireWarehouseReadAccess,
   requireWarehouseWriteAccess,
@@ -62,9 +62,9 @@ function parsePickupCodeFromBody(body) {
   return normalizePickupCode(body?.pickup_code || body?.pickupCode || body?.code || body?.qr_code);
 }
 
-function parsePagination(query) {
+function parsePagination(query, maxPageSize = 100) {
   const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1);
-  const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(query.pageSize || '20'), 10) || 20));
+  const pageSize = Math.min(maxPageSize, Math.max(1, Number.parseInt(String(query.pageSize || '20'), 10) || 20));
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };
 }
 
@@ -116,18 +116,25 @@ function summarizeDeposits(deposits) {
 
 async function listLoans(req, res) {
   const { customer_id } = req.query;
-  const pagination = parsePagination(req.query);
   const q = searchTerm(req.query);
   const status = parseStatusFilter(req.query.status);
+  const report = parseReportFilters(req.query);
+  if (!report) return res.status(400).json({ message: 'Bộ lọc báo cáo không hợp lệ' });
+  const pagination = parsePagination(req.query, report.cursor === undefined ? 100 : 500);
 
   try {
     // Only the warehouses (branches) this caller may read; fail-closed per
     // warehouse-scope.utils.js. Never trust a warehouse_id the client might send.
     const scopeWhere = await scopedWarehouseWhere(req.user);
+    if (report.warehouseId && scopeWhere.warehouse_id && !scopeWhere.warehouse_id.in.includes(report.warehouseId)) {
+      return res.status(403).json({ message: 'Bạn không có quyền xem kho này', code: 'WAREHOUSE_OUT_OF_SCOPE' });
+    }
 
     // Everything except the status condition; per-status counts are taken over this.
     const whereWithoutStatus = {
       ...scopeWhere,
+      ...(report.warehouseId && { warehouse_id: report.warehouseId }),
+      ...(report.date && { borrow_date: report.date }),
       ...(typeof customer_id === 'string' && customer_id ? { customer_id } : {}),
       ...(q
         ? {
@@ -142,15 +149,15 @@ async function listLoans(req, res) {
         : {}),
     };
     const where = status ? { ...whereWithoutStatus, status } : whereWithoutStatus;
-    const orderBy = req.query.sort === 'due_date' ? [{ due_date: 'asc' }] : [{ borrow_date: 'desc' }];
+    const paged = report.cursor === undefined;
+    const orderBy = req.query.sort === 'due_date' && paged ? [{ due_date: 'asc' }] : [{ borrow_date: 'desc' }, { id: 'desc' }];
 
     const [items, total, statusCounts] = await Promise.all([
       prisma.loan_transactions.findMany({
         where,
         orderBy,
-        skip: pagination.skip,
-        take: pagination.take,
-        include: {
+        ...listWindow(pagination, report.cursor),
+        ...(paged ? { include: {
           customers: {
             select: {
               id: true,
@@ -160,12 +167,16 @@ async function listLoans(req, res) {
             },
           },
           loan_items: true,
-        },
+        } } : { select: {
+          id: true, loan_number: true, customer_id: true, borrow_date: true, due_date: true,
+          status: true, total_items: true, customers: { select: { full_name: true } },
+        } }),
       }),
-      prisma.loan_transactions.count({ where }),
-      countByStatus(prisma.loan_transactions, whereWithoutStatus),
+      paged ? prisma.loan_transactions.count({ where }) : undefined,
+      paged ? countByStatus(prisma.loan_transactions, whereWithoutStatus) : undefined,
     ]);
 
+    if (!paged) return res.json(cursorResponse(items, pagination.pageSize));
     return res.json({
       data: items,
       meta: {

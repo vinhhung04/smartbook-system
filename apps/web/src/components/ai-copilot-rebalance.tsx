@@ -180,6 +180,14 @@ export function RebalanceDecision({ decision, onRetry, scopeInText }: {
   scopeInText?: boolean;
 }) {
   if (!decision || decision.kind !== 'rebalance') return null;
+  if (decision.exact_transfer && !decision.exact_transfer.feasible) {
+    const { requested_quantity, feasible_quantity } = decision.exact_transfer;
+    return (
+      <p role="status" data-testid="rebalance-exact-unavailable" className="rounded-xl border border-border px-3.5 py-3 text-[13px] text-muted-foreground">
+        Yêu cầu {num(requested_quantity)} bản · có thể điều chuyển tối đa {num(feasible_quantity)} bản theo tuyến đã chọn.
+      </p>
+    );
+  }
   if (decision.error) {
     const denied = decision.permission_denied;
     return (
@@ -210,6 +218,7 @@ export function RebalanceDecision({ decision, onRetry, scopeInText }: {
   const executable = options.find((o) => o.is_executable);
   const transfers = decision.transfers ?? [];
   const cmp = decision.comparison;
+  const exactQuantity = decision.exact_transfer?.requested_quantity;
   const showBudget = decision.budget_vnd !== null && decision.budget_vnd !== undefined;
   const optionLabel = (code?: string | null) => options.find((o) => o.code === code)?.label ?? code ?? NONE;
   const oneBook = Boolean(decision.book);
@@ -245,7 +254,7 @@ export function RebalanceDecision({ decision, onRetry, scopeInText }: {
   ) });
 
   if (transfers.length > 0) cards.push({ key: 'transfers', node: (
-        <Card title="Cơ hội điều chuyển" icon={<Truck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-transfers">
+        <Card title={exactQuantity ? `Kịch bản chuyển đúng ${num(exactQuantity)} bản` : 'Cơ hội điều chuyển'} icon={<Truck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-transfers">
           <ul className="divide-y divide-border/70 text-[12.5px]">
             {transfers.map((t, i) => (
               <li key={`${t.variant_id}-${i}`} className="py-1.5">
@@ -267,13 +276,13 @@ export function RebalanceDecision({ decision, onRetry, scopeInText }: {
   ) });
 
   if (options.length > 0) cards.push({ key: 'options', node: (
-        <Card title="So sánh phương án" icon={<Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-comparison">
+        <Card title={exactQuantity ? 'Kết quả sau điều chuyển' : 'So sánh phương án'} icon={<Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-comparison">
           <OptionsTable options={options} />
-          {decision.recommendation?.rule && <p className="mt-2 text-[11.5px] text-muted-foreground">Quy tắc xếp hạng: {decision.recommendation.rule}</p>}
+          {!exactQuantity && decision.recommendation?.rule && <p className="mt-2 text-[11.5px] text-muted-foreground">Quy tắc xếp hạng: {decision.recommendation.rule}</p>}
         </Card>
   ) });
 
-  if (showBudget && best) cards.push({ key: 'budget', node: (
+  if (showBudget && best && !exactQuantity) cards.push({ key: 'budget', node: (
         <Card title="Phân bổ ngân sách mua mới" icon={<ClipboardCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />} testId="rebalance-budget">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Stat label="Ngân sách" value={vnd(decision.budget_vnd)} />
@@ -333,7 +342,7 @@ export function RebalanceDecision({ decision, onRetry, scopeInText }: {
 
   // Only the cards this turn is about; the rest stay one click away (demo review 2026-11-29:
   // every turn re-drew all five cards, burying the new figures two screens down).
-  const wanted = shownCards(decision.focus);
+  const wanted = shownCards(decision.focus, exactQuantity !== undefined);
   let shown = wanted ? cards.filter((c) => wanted.includes(c.key)) : cards;
   if (!shown.length && wanted?.length) shown = cards.slice(0, 1);
   const more = cards.filter((c) => !shown.includes(c));
@@ -375,10 +384,11 @@ export function RebalanceDecision({ decision, onRetry, scopeInText }: {
 type CardKey = 'diagnosis' | 'transfers' | 'options' | 'budget' | 'whatif';
 
 /** The cards a turn is about, from its focus; null (older answers without a focus) shows every card. */
-function shownCards(focus?: string[] | null): CardKey[] | null {
-  if (!focus?.length) return null;
+function shownCards(focus?: string[] | null, exact = false): CardKey[] | null {
   const f = new Set(focus);
   if (f.has('CREATE_DRAFT') || f.has('CONFIRM_ACTION')) return [];  // the draft card is the answer
+  if (exact) return ['transfers', 'options', 'whatif'];
+  if (!f.size) return null;
   if (f.has('WHAT_IF') || f.has('BUDGET_OPTIMIZATION')) return ['budget', 'whatif'];
   if (f.has('DECISION_COMPARISON') || f.has('HYBRID_DECISION')) return ['transfers', 'options'];
   if (f.has('DECISION_EXPLANATION')) return ['options'];

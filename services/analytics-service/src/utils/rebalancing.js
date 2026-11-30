@@ -103,13 +103,16 @@ function applyWhatIf(lines, {
     });
 }
 
-function planTransfers(lines, { accessible, capabilities, destinationIds = null, priorities = null, onlyExecutable = false }) {
+function planTransfers(lines, {
+  accessible, capabilities, destinationIds = null, priorities = null, onlyExecutable = false, transferQuantity = Infinity,
+}) {
   const groups = new Map();
   for (const line of lines) {
     if (!groups.has(line.variant_id)) groups.set(line.variant_id, []);
     groups.get(line.variant_id).push(line);
   }
   const transfers = [];
+  let remaining = transferQuantity;
   for (const group of groups.values()) {
     const destinations = group
       .filter((l) => isDestination(l, destinationIds, priorities) && shortageQty(l) > 0)
@@ -130,7 +133,8 @@ function planTransfers(lines, { accessible, capabilities, destinationIds = null,
       let need = dest.need;
       for (const { s, perm } of candidates) {
         if (need <= 0) break;
-        const quantity = Math.min(need, s.left);
+        const quantity = Math.min(need, s.left, remaining);
+        remaining -= quantity;
         s.left -= quantity;
         s.used += quantity;
         need -= quantity;
@@ -151,6 +155,7 @@ function planTransfers(lines, { accessible, capabilities, destinationIds = null,
           permission: perm.status,
           permission_reason: perm.reason,
         });
+        if (remaining === 0) return transfers;
       }
     }
   }
@@ -294,14 +299,38 @@ const RANKING_RULE = 'Thứ tự cố định: (1) ít thiếu hụt còn lại 
  */
 function buildRebalancingPlan(lines, {
   accessible, capabilities, destinationIds = null, priorities = null, budgetVnd = null, transferLeadTimeDays = null,
+  transferQuantity = null,
 }) {
   const destLines = lines.filter((l) => isDestination(l, destinationIds, priorities) && shortageQty(l) > 0);
-  const allTransfers = planTransfers(lines, { accessible, capabilities, destinationIds, priorities });
+  const allTransfers = planTransfers(lines, {
+    accessible, capabilities, destinationIds, priorities, transferQuantity: transferQuantity ?? Infinity,
+  });
   const ctx = { budgetVnd, transferLeadTimeDays };
+  const diagnosis = {
+    diagnosis: diagnose(lines, accessible),
+    shortages: destLines.map((l) => lineView(l, shortageQty(l), 'shortage_qty')).sort(viewOrder('shortage_qty')),
+    surpluses: lines.filter((l) => surplusQty(l) > 0).map((l) => lineView(l, surplusQty(l), 'surplus_qty')).sort(viewOrder('surplus_qty')),
+  };
+  const noPurchases = { purchases: [], unpriced: [], spent: 0, remaining: budgetVnd };
+  const transferOnly = summarizeOption('TRANSFER_ONLY', destLines, allTransfers, noPurchases, ctx);
+  if (transferQuantity !== null) {
+    const feasible = transferOnly.transfer_qty === transferQuantity;
+    return {
+      ...diagnosis,
+      exact_transfer: { requested_quantity: transferQuantity, feasible_quantity: transferOnly.transfer_qty, feasible },
+      options: feasible ? { TRANSFER_ONLY: transferOnly } : {},
+      recommendation: {
+        best_business_option: feasible ? 'TRANSFER_ONLY' : null,
+        executable_option: feasible && executableNow(transferOnly) ? 'TRANSFER_ONLY' : null,
+        ranking: feasible ? ['TRANSFER_ONLY'] : [],
+        rule: 'EXACT_TRANSFER',
+      },
+    };
+  }
   const purchaseCtx = { budgetVnd, accessible, capabilities };
   const hybridPlan = planPurchases(destLines, allTransfers, purchaseCtx);
   const options = [
-    summarizeOption('TRANSFER_ONLY', destLines, allTransfers, { purchases: [], unpriced: [], spent: 0, remaining: budgetVnd }, ctx),
+    transferOnly,
     summarizeOption('PROCUREMENT_ONLY', destLines, [], planPurchases(destLines, [], purchaseCtx), ctx),
     summarizeOption('HYBRID', destLines, allTransfers, hybridPlan, ctx),
   ];
@@ -315,9 +344,7 @@ function buildRebalancingPlan(lines, {
   const best = ranked[0];
   const executableBest = ranked.find(executableNow) || null;
   return {
-    diagnosis: diagnose(lines, accessible),
-    shortages: destLines.map((l) => lineView(l, shortageQty(l), 'shortage_qty')).sort(viewOrder('shortage_qty')),
-    surpluses: lines.filter((l) => surplusQty(l) > 0).map((l) => lineView(l, surplusQty(l), 'surplus_qty')).sort(viewOrder('surplus_qty')),
+    ...diagnosis,
     options: Object.fromEntries(options.map((o) => [o.code, o])),
     recommendation: {
       best_business_option: best.code,

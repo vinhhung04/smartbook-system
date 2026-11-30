@@ -28,6 +28,23 @@ export type AnalyticsDateParams = WarehouseParam & {
   to?: string;
 };
 
+export type BorrowReportTotals = {
+  total: number;
+  returned: number;
+  overdue: number;
+  fineAmount: number;
+  settledAmount: number;
+  outstanding: number;
+};
+
+export type BorrowReport = {
+  current: BorrowReportTotals;
+  previous: BorrowReportTotals | null;
+  trend: { day: string; count: number }[];
+  fines: { status: string; count: number; amount: number }[];
+  top: { key: string; title: string; count: number }[];
+};
+
 export type BorrowTrendParams = AnalyticsDateParams & {
   granularity?: 'day' | 'month';
 };
@@ -324,6 +341,16 @@ export function getBorrowTrends(params?: BorrowTrendParams) {
   return unwrap<BorrowTrendItem[]>(gatewayAPI.get('/analytics/borrow-trends', { params }));
 }
 
+export function getBorrowReport(params: AnalyticsDateParams & { previousFrom?: string }) {
+  return unwrap<BorrowReport>(gatewayAPI.get('/analytics/borrow-report', { params }));
+}
+
+export function getStockFlowReport(params: AnalyticsDateParams) {
+  return unwrap<{ day: string; count: number; inbound: number; outbound: number }[]>(
+    gatewayAPI.get('/analytics/stock-flow-report', { params }),
+  );
+}
+
 export function getTopBooks(params?: TopBooksParams) {
   return unwrap<TopBookItem[]>(gatewayAPI.get('/analytics/top-books', { params }));
 }
@@ -340,6 +367,10 @@ export function getWarehouseStockRisk(params?: WarehouseParam) {
   return unwrap<WarehouseStockRiskItem[]>(gatewayAPI.get('/analytics/warehouse-stock-risk', { params }));
 }
 
+export function getWarehouseOptions() {
+  return unwrap<Array<{ id: string; code: string; name: string }>>(gatewayAPI.get('/analytics/warehouses'));
+}
+
 export function getReservationFunnel(params?: WarehouseParam) {
   return unwrap<ReservationFunnel>(gatewayAPI.get('/analytics/reservation-funnel', { params }));
 }
@@ -352,7 +383,7 @@ export function getAgingInventory(params?: { days?: number; limit?: number }) {
   return unwrap<AgingInventoryData>(gatewayAPI.get('/analytics/aging-inventory', { params }));
 }
 
-export function getWeedingSuggestions(params?: { days?: number; limit?: number }) {
+export function getWeedingSuggestions(params?: WarehouseParam & { days?: number; limit?: number }) {
   return unwrap<WeedingSuggestionsData>(gatewayAPI.get('/analytics/weeding-suggestions', { params }));
 }
 
@@ -371,6 +402,7 @@ export const analyticsService = {
   getOverdueSummary,
   getFineSummary,
   getWarehouseStockRisk,
+  getWarehouseOptions,
   getReservationFunnel,
   getReorderSuggestions,
   getAgingInventory,

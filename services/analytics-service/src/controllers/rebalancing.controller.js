@@ -292,12 +292,20 @@ const getRebalancingPlan = async (req, res, next) => {
     const bookIds = parseIds(req.query.bookIds ?? req.query.bookId);
     if (bookIds.some((id) => !UUID.test(id))) throw createHttpError(400, 'bookIds phải là UUID');
     const bookFilter = bookIds.length ? new Set(bookIds) : null;
+    const transferQuantity = parseNumber(req.query.transferQuantity, 'transferQuantity', 1, Number.MAX_SAFE_INTEGER) ?? null;
+    const transferSource = parseIds(req.query.transferSourceId);
+    if (transferQuantity !== null || transferSource.length) {
+      if (!Number.isSafeInteger(transferQuantity) || bookIds.length !== 1 || requested.length !== 1
+          || transferSource.length !== 1 || transferSource[0] === requested[0]) {
+        throw createHttpError(400, 'Điều chuyển số lượng cụ thể cần số bản nguyên dương, một đầu sách và hai kho khác nhau.');
+      }
+    }
     const priority = req.query.priority ? String(req.query.priority).toUpperCase() : null;
     if (priority && !['HIGH', 'MEDIUM', 'LOW'].includes(priority)) throw createHttpError(400, 'priority phải là HIGH, MEDIUM hoặc LOW');
 
     const [scope, warehouses] = await Promise.all([resolveWarehouseScope(req.user), getWarehouses()]);
     const accessible = accessibleWarehouses(warehouses.filter((w) => w.is_active), scope);
-    checkRequestedWarehouses([...requested, ...whatIf.blocked, ...whatIf.allowed, ...whatIf.closed], accessible, scope,
+    checkRequestedWarehouses([...requested, ...whatIf.blocked, ...whatIf.allowed, ...whatIf.closed, ...transferSource], accessible, scope,
       new Set(warehouses.map((w) => w.id)));
     const capabilities = actionCapabilities(req.user);
     const destinationIds = requested.length ? new Set(requested) : null;
@@ -410,11 +418,13 @@ const getRebalancingPlan = async (req, res, next) => {
       demandWarehouseIds: destinationIds, // "nhu cầu kho đích tăng 20%"; all warehouses when none is named
       safetyStockMultiplier: whatIf.safetyStockMultiplier,
       blockedSourceIds: whatIf.blocked.length ? new Set(whatIf.blocked) : null,
-      allowedSourceIds: whatIf.allowed.length ? new Set(whatIf.allowed) : null,
+      allowedSourceIds: transferSource.length
+        ? new Set(transferSource.filter((id) => !whatIf.allowed.length || whatIf.allowed.includes(id)))
+        : (whatIf.allowed.length ? new Set(whatIf.allowed) : null),
       closedWarehouseIds: whatIf.closed.length ? new Set(whatIf.closed) : null,
     });
     const plan = buildRebalancingPlan(scenarioLines, {
-      accessible, capabilities, destinationIds, budgetVnd, transferLeadTimeDays,
+      accessible, capabilities, destinationIds, budgetVnd, transferLeadTimeDays, transferQuantity,
       priorities: priority ? new Set([priority]) : null,
     });
     return res.json({

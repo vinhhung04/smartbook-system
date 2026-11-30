@@ -11,26 +11,35 @@ const source = await readFile(new URL('../src/components/pages/reports-analytics
 const { code } = await transformWithEsbuild(source, 'reports-analytics.ts', { loader: 'ts', format: 'esm' });
 const target = new URL('reports-analytics.mjs', cacheDir);
 await writeFile(target, code);
-const { trendTotals, fineRowsFromSummary, periodParams } = await import(target.href);
 
-test('trend totals add loans and returns, tolerate empty input', () => {
-  assert.deepEqual(trendTotals([{ date: '2026-11-01', loans: 3, returns: 1 }, { date: '2026-11-02', loans: 2, returns: 4 }]),
-    { loans: 5, returns: 5 });
-  assert.deepEqual(trendTotals(null), { loans: 0, returns: 0 });
-});
+const { reportDay, reportPeriod, collectReportRows } = await import(target.href);
 
-test('fine rows keep the statuses with money and leave the unknown waived count empty', () => {
-  const { rows, total } = fineRowsFromSummary({
-    total_unpaid: 3_000_000, total_paid: 1_000_000, total_waived: 0, unpaid_count: 30, paid_count: 10, by_type: [],
+test('report periods use consecutive, non-overlapping Vietnam calendar days', () => {
+  // UTC is still November 29. In Vietnam it is already November 30.
+  const now = new Date('2026-11-29T22:00:00Z');
+  assert.equal(reportDay(now), '2026-11-30');
+  assert.deepEqual(reportPeriod(7, now), {
+    from: '2026-11-23T17:00:00.000Z',
+    to: '2026-11-30T17:00:00.000Z',
+    previousFrom: '2026-11-16T17:00:00.000Z',
   });
-  assert.deepEqual(rows.map((r) => r.status), ['UNPAID', 'PAID']);
-  assert.equal(total, 4_000_000);
-  assert.equal(fineRowsFromSummary({ total_unpaid: 0, total_paid: 0, total_waived: 5, unpaid_count: 0, paid_count: 0 }).rows[0].count, null);
-  assert.deepEqual(fineRowsFromSummary(null), { rows: [], total: 0 });
+  assert.equal(reportPeriod(null, now).from, undefined);
+  assert.equal(reportPeriod(null, now).previousFrom, undefined);
 });
 
-test('period params are whole days; "all data" starts far back', () => {
-  const end = new Date('2026-11-25T10:00:00Z');
-  assert.deepEqual(periodParams(new Date('2026-10-26T10:00:00Z'), end), { from: '2026-10-26', to: '2026-11-25' });
-  assert.equal(periodParams(null, end).from, '2000-01-01');
+test('exports follow the cursor beyond the old 2,000-row limit', async () => {
+  let batches = 0;
+  const data = await collectReportRows(async (cursor) => {
+    const from = cursor === 'start' ? 0 : Number(cursor);
+    assert.equal(from, batches++ * 100);
+    return { data: Array.from({ length: 100 }, (_, i) => from + i), meta: { nextCursor: from < 2200 ? String(from + 100) : null } };
+  });
+  assert.equal(data.length, 2300);
+  assert.equal(new Set(data).size, data.length);
+  assert.equal(data.at(-1), 2299);
+});
+
+test('a failed or repeating cursor aborts instead of returning a partial export', async () => {
+  await assert.rejects(collectReportRows(async () => { throw new Error('network error'); }), /network error/);
+  await assert.rejects(collectReportRows(async () => ({ data: [1], meta: { nextCursor: 'repeated' } })), /xuất báo cáo/);
 });

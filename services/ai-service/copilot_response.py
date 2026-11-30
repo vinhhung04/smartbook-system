@@ -594,11 +594,14 @@ def _render_demand_vs_stock(r: dict) -> str:
 
 
 def deterministic_answer(plan, collected: dict) -> str | None:
-    """Turns whose text is mechanical and must not come from the model
-    (Phase 6): a draft purchase request asked for with a budget. The figures
-    are the analytics allocation for that budget; the text says plainly that
-    nothing has been created yet - the draft is a pending action the user
-    reviews and confirms (or rejects)."""
+    """Write supported scenario, budget, and draft replies from tool results."""
+    from copilot_rebalance_decision import budget_answer, system_answer, transfer_scenario_answer
+
+    if (getattr(plan, "entities", None) or {}).get("rebalance", {}).get("answer_style"):
+        if answer := system_answer(plan, collected):
+            return answer
+    elif answer := transfer_scenario_answer(plan, collected) or budget_answer(plan, collected):
+        return answer
     if not (getattr(plan, "style", None) or {}).get("draft_request"):
         return None
     r = (collected or {}).get("get_reorder_suggestions")
@@ -1050,11 +1053,20 @@ def _can_plan(user_ctx) -> bool:
         _PLAN_PERMISSIONS & set(getattr(user_ctx, "permissions", None) or []))
 
 
-def _rebalance_followups(plan: QueryPlan) -> list[str]:
+def _rebalance_followups(plan: QueryPlan, collected: dict) -> list[str]:
     """Next steps of the same rebalancing talk (live 2026-11-29: "Nếu ngân sách nhập chỉ 10 triệu thì nên
     nhập gì?" under a one-book plan led away from that book)."""
     reb = (plan.entities or {}).get("rebalance") or {}
     focus = set(reb.get("focus") or [])
+    if (reb.get("whatif") or {}).get("transfer_quantity"):
+        from copilot_rebalance_decision import results
+
+        found = results(collected)
+        current = found[-1] if found and isinstance(found[-1], dict) else {}
+        out = ["Quay lại phương án ban đầu"] if reb.get("has_baseline") else []
+        if not focus & {"CREATE_DRAFT", "CONFIRM_ACTION"} and (current.get("recommendation") or {}).get("executable_option"):
+            out.append("Tạo bản nháp cho phương án này")
+        return out
     which = "cho cuốn này" if reb.get("book") else ""
     out = []
     if not focus & {"DECISION_COMPARISON", "HYBRID_DECISION"}:
@@ -1068,7 +1080,7 @@ def _rebalance_followups(plan: QueryPlan) -> list[str]:
 
 def _followups(plan: QueryPlan, collected: dict, user_ctx, warehouses: list[dict]) -> list[str]:
     if plan.intent == "INVENTORY_REBALANCING_QUERY":
-        return _rebalance_followups(plan)
+        return _rebalance_followups(plan, collected)
     if "book_search" in plan.capabilities and (plan.entities or {}).get("book_title") and _can_plan(user_ctx):
         # a cover photo / a named book: the next step of the demo is that book's plan, not
         # "Nên ưu tiên xử lý việc gì hôm nay?" (demo review 2026-11-30)

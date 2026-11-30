@@ -75,6 +75,9 @@ def build(plan, collected: dict, verification: dict | None = None) -> dict | Non
         return {"kind": "rebalance", "error": current.get("error"),
                 "permission_denied": bool(current.get("permission_denied")),
                 "scope_unavailable": bool(current.get("scope_unavailable"))}
+    exact = current.get("exact_transfer")
+    if exact and not exact["feasible"]:
+        return {"kind": "rebalance", "exact_transfer": exact}
     rec = current.get("recommendation") or {}
     options = current.get("options") or {}
     best, executable = rec.get("best_business_option"), rec.get("executable_option")
@@ -119,6 +122,7 @@ def build(plan, collected: dict, verification: dict | None = None) -> dict | Non
         "top_surpluses": current.get("top_surpluses") or [],
         "budget_vnd": current.get("budget_vnd"),
         "what_if": current.get("what_if") or {},
+        "exact_transfer": exact,
         "comparison": _comparison(base, current) if base else None,
         "assumptions": current.get("assumptions") or [],
         "data_quality": current.get("data_quality") or {},
@@ -712,10 +716,178 @@ def _transfer_lines(best: dict, dest: str) -> list[str]:
     return lines
 
 
+def _exact_unavailable(exact: dict) -> str:
+    return (f"Chưa thể chuyển đủ **{_n(exact['requested_quantity'])} bản** theo tuyến đã chọn. Với mức cần giữ "
+            f"ở kho nguồn và số đang thiếu ở kho đích, hệ thống tính được tối đa **{_n(exact['feasible_quantity'])} bản**.")
+
+
+def transfer_scenario_answer(plan, collected: dict) -> str | None:
+    reb = (getattr(plan, "entities", None) or {}).get("rebalance") or {}
+    current = _current(collected)
+    exact = current.get("exact_transfer")
+    if current.get("error") and (reb.get("retention") or (reb.get("whatif") or {}).get("transfer_quantity")):
+        return current["error"]
+    if exact and not exact["feasible"]:
+        return _exact_unavailable(exact)
+    option = _best(current)
+    transfers = option.get("transfers") or []
+    if reb.get("retention"):
+        sources = {s.get("id") for s in reb.get("sources") or []}
+        rows = [t for t in transfers if not sources or t.get("from_warehouse_id") in sources]
+        if not rows:
+            return "Phương án đang chọn không có dòng điều chuyển từ kho nguồn được hỏi."
+        return "\n".join(
+            f"- **{t['from_warehouse']}** cần giữ ít nhất **{_n(t['source_protected_qty'])} bản** "
+            f"cuốn {t['title']}. Sau khi chuyển **{_n(t['quantity'])} bản** về {t['to_warehouse']}, "
+            f"kho nguồn còn **{_n(t['source_available_after'])} bản**."
+            for t in rows
+        )
+    if exact and transfers:
+        first = transfers[0]
+        book = (current.get("book") or {}).get("title") or first["title"]
+        lines = [f"Có thể chuyển **đúng {_n(exact['requested_quantity'])} bản** cuốn **{book}** "
+                 f"từ **{first['from_warehouse']}** về **{first['to_warehouse']}** theo mức tồn cần giữ."]
+        if len(transfers) == 1:
+            lines.append(f"Kho nguồn còn **{_n(first['source_available_after'])} bản** "
+                         f"và cần giữ tối thiểu **{_n(first['source_protected_qty'])} bản**.")
+        else:
+            lines.extend(_transfer_lines(option, first["to_warehouse"]))
+        lines.append(f"Kho đích còn thiếu **{_n(option['remaining_shortage_qty'])} bản** sau khi chuyển.")
+        if not current.get("recommendation", {}).get("executable_option"):
+            lines.append(f"Để tạo yêu cầu, {_PERMISSION.get(first['permission'], 'cần người có quyền điều chuyển')}.")
+        return "\n".join(lines)
+    return None
+
+
+def _recommended_actions(option: dict) -> str:
+    by_source = option.get("transfers_by_source") or []
+    move = ", ".join(f"{_n(s['quantity'])} bản từ **{s['warehouse']}**" for s in by_source)
+    if not move and option.get("transfer_qty"):
+        move = f"{_n(option['transfer_qty'])} bản từ các kho nguồn trong bảng"
+    actions = [f"chuyển {move}"] if move else []
+    if option.get("purchase_qty"):
+        actions.append(f"mua thêm **{_n(option['purchase_qty'])} bản** với chi phí mua {_vnd(option['purchase_cost_vnd'])}")
+    return " và ".join(actions)
+
+
+def budget_answer(plan, collected: dict) -> str | None:
+    reb = (getattr(plan, "entities", None) or {}).get("rebalance") or {}
+    primary = reb.get("primary")
+    if primary not in ("BUDGET_OPTIMIZATION", "WHAT_IF") or (reb.get("whatif") or {}).get("transfer_quantity"):
+        return None
+    found = results(collected)
+    current = _current(collected)
+    best, executable = _best(current), _executable(current)
+    amount = current.get("budget_vnd")
+    if current.get("error") or not current.get("scope") or not best or amount is None:
+        return None
+    base = None
+    if primary == "WHAT_IF":
+        if len(found) != 2 or not isinstance(found[0], dict):
+            return None
+        base = found[0]
+        if base.get("error") or base.get("budget_vnd") in (None, amount) or any(
+            base.get(k) != current.get(k) for k in ("book", "destinations", "what_if")
+        ):
+            return None
+
+    opening = f"Với ngân sách **{_vnd(amount)}**"
+    if base:
+        opening = f"Ngân sách từ **{_vnd(base['budget_vnd'])}** đổi thành **{_vnd(amount)}**"
+    if best.get("total_shortage_qty") == 0:
+        return f"{opening}, phạm vi đang xét không có bản thiếu cần bổ sung."
+
+    lines = []
+    if actions := _recommended_actions(executable):
+        lead = f"{opening}. Bạn có thể lập yêu cầu" if base else f"{opening}, bạn có thể lập yêu cầu"
+        lines.append(f"{lead} {actions}.")
+        left = executable.get("remaining_shortage_qty")
+        total = _n(executable.get("total_shortage_qty"))
+        if left == 0:
+            lines.append(f"Phương án này bù đủ **{total} bản**.")
+        elif left is not None:
+            lines.append(f"Phương án này bù **{_n(executable.get('covered_qty'))}/{total} bản**, còn thiếu **{_n(left)} bản**.")
+        if base:
+            before = _executable(base).get("shortage_covered_pct")
+            after = executable.get("shortage_covered_pct")
+            if before is not None and after is not None and before != after:
+                change, to = ("giảm", "xuống") if after < before else ("tăng", "lên")
+                lines.append(f"Mức đáp ứng của phần bạn tự lập yêu cầu được {change} từ {_pct(before)} {to} {_pct(after)}.")
+        elif executable.get("remaining_budget_vnd") is not None:
+            lines.append(f"Ngân sách mua mới còn **{_vnd(executable['remaining_budget_vnd'])}**.")
+    else:
+        lines.append(f"{opening}, chưa có việc điều chuyển hoặc mua mới nào bạn có thể tự lập yêu cầu trong phương án này.")
+
+    if best is not executable and (actions := _recommended_actions(best)):
+        sources = sorted({t["from_warehouse"] for t in best.get("transfers") or []
+                          if t.get("permission_reason") == "NO_WRITE_ON_SOURCE"})
+        lead = f"Nếu quản lý {', '.join(sources)} phối hợp, có thể" \
+            if sources else "Phương án được xếp hạng cao nhất về nghiệp vụ đề xuất"
+        lines.append(f"{lead} {actions}.")
+        if best.get("remaining_shortage_qty") == 0:
+            unchanged = bool(base and _best(base).get("remaining_shortage_qty") == 0
+                             and _best(base).get("covered_qty") == best.get("covered_qty"))
+            coverage = "vẫn bù đủ" if unchanged else "bù đủ"
+            ending = " và không cần mua thêm" if best.get("purchase_qty") == 0 else ""
+            lines.append(f"Phương án này {coverage} **{_n(best.get('covered_qty'))} bản**{ending}.")
+        elif best.get("remaining_shortage_qty") is not None:
+            lines.append(f"Phương án này còn thiếu **{_n(best['remaining_shortage_qty'])} bản**.")
+    return "\n".join(lines)
+
+
+def _concise_decision(style: str, current: dict, dest: str) -> str | None:
+    best, executable = _best(current), _executable(current)
+    if style == "recommendation":
+        actions = _recommended_actions(best)
+        if not actions:
+            return None
+        shortage = (f" để bù đủ cho **{dest}**" if best.get("remaining_shortage_qty") == 0
+                    else f" cho **{dest}**, còn thiếu {_n(best.get('remaining_shortage_qty'))} bản")
+        lines = [f"Nên ưu tiên {actions}{shortage}."]
+        transfers = best.get("transfers") or []
+        read_only = sorted({t["from_warehouse"] for t in transfers if t.get("permission_reason") == "NO_WRITE_ON_SOURCE"})
+        if read_only:
+            lines.append(f"Cần quản lý kho nguồn phối hợp tại {', '.join(read_only)} vì bạn chỉ có quyền xem.")
+        if executable and executable is not best and (alternative := _recommended_actions(executable)):
+            lines.append(f"Phần bạn tự lập yêu cầu được là {alternative}.")
+        if best.get("transfer_qty") and best.get("transfer_cost_vnd") is None:
+            lines.append("Hệ thống chưa có dữ liệu chi phí điều chuyển.")
+        return "\n\n".join(lines)
+
+    if style != "followup_comparison":
+        return None
+    options = current.get("options") or {}
+    transfer, purchase, hybrid = (options.get(code) or {} for code in ("TRANSFER_ONLY", "PROCUREMENT_ONLY", "HYBRID"))
+    if not all((transfer, purchase, hybrid)) or not best.get("total_shortage_qty"):
+        return None
+    if all(o.get("remaining_shortage_qty") == 0 for o in (transfer, purchase, hybrid)):
+        lines = [f"Cả ba phương án đều bù đủ **{_n(best['total_shortage_qty'])} bản**. "
+                 f"Mua mới toàn bộ tốn **{_vnd(purchase['purchase_cost_vnd'])}**."]
+    else:
+        lines = [f"**{best['label']}** được xếp hạng cao nhất. Phương án này còn thiếu "
+                 f"**{_n(best['remaining_shortage_qty'])} bản**. Chỉ mua mới còn thiếu "
+                 f"**{_n(purchase['remaining_shortage_qty'])} bản**."]
+    if transfer.get("transfer_qty") and transfer.get("transfers") == hybrid.get("transfers") \
+            and transfer.get("transfer_qty") == hybrid.get("transfer_qty") and hybrid.get("purchase_qty") == 0:
+        lines.append("Phương án kết hợp dùng cùng các dòng điều chuyển và vẫn còn thiếu cùng số bản."
+                     if hybrid.get("remaining_shortage_qty")
+                     else "Phương án kết hợp trùng với chỉ điều chuyển vì các kho nguồn có thể bù đủ số thiếu.")
+    elif hybrid.get("purchase_qty") and (hybrid.get("remaining_shortage_qty") or 0) < (transfer.get("remaining_shortage_qty") or 0):
+        lines.append(f"Mua thêm trong phương án kết hợp giảm số còn thiếu từ {_n(transfer['remaining_shortage_qty'])} "
+                     f"xuống {_n(hybrid['remaining_shortage_qty'])} bản so với chỉ điều chuyển.")
+    if executable and executable.get("transfer_qty") and executable.get("remaining_shortage_qty") == 0 \
+            and purchase.get("remaining_shortage_qty") == 0:
+        saving = _diff(executable, purchase)["purchase_cost_vnd"]
+        if saving and saving > 0:
+            lines.append(f"Với phương án bạn tự lập yêu cầu được, tiền mua sách giảm **{_vnd(saving)}** so với mua toàn bộ.")
+    return "\n\n".join(lines)
+
+
 def system_answer(plan, collected: dict) -> str | None:
-    """The reply to a diagnosis / transfer question or an option comparison, written from
-    the plan; None for any other turn (budget, what-if, draft, confirm, explanation: the
-    model's text, which the checks above still guard)."""
+    """Write the supported rebalancing replies from the plan's tool results."""
+    scenario_answer = transfer_scenario_answer(plan, collected) or budget_answer(plan, collected)
+    if scenario_answer:
+        return scenario_answer
     reb = (getattr(plan, "entities", None) or {}).get("rebalance") or {}
     focus = set(reb.get("focus") or [])
     found = results(collected)
@@ -731,6 +903,8 @@ def system_answer(plan, collected: dict) -> str | None:
         return None
     dest = ", ".join(d.get("warehouse_name") for d in current.get("destinations") or [] if d.get("warehouse_name")) \
         or "kho đang thiếu"
+    if reb.get("answer_style") and (concise := _concise_decision(reb["answer_style"], current, dest)):
+        return concise
     book = (current.get("book") or {}).get("title")
     out = [f"*Phạm vi: chỉ cuốn \"{book}\" — các số dưới đây không phải của cả kho.*", ""] if book else []
     compare = bool(focus & _COMPARE_FOCUS)

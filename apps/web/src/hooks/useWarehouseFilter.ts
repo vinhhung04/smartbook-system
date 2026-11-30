@@ -6,20 +6,20 @@ export const WAREHOUSE_PARAM = 'warehouse';
 
 /**
  * The warehouse an analytics page is narrowed to, kept in `?warehouse=` so a link (dashboard -> reports)
- * or a reload keeps it. The list is the caller's own scope (GET /api/warehouses is scoped server-side).
+ * or a reload keeps it. The list comes from a server endpoint scoped to the caller.
  */
-export function useWarehouseFilter() {
+export function useWarehouseFilter(loadWarehouses: () => Promise<Warehouse[]> = warehouseService.getAll) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const warehouseId = searchParams.get(WAREHOUSE_PARAM) || '';
 
   useEffect(() => {
     let cancelled = false;
-    warehouseService.getAll()
+    loadWarehouses()
       .then((rows) => { if (!cancelled) setWarehouses(Array.isArray(rows) ? rows : []); })
       .catch(() => { if (!cancelled) setWarehouses([]); });
     return () => { cancelled = true; };
-  }, []);
+  }, [loadWarehouses]);
 
   const setWarehouseId = (next: string) => {
     setSearchParams((params) => {

@@ -62,6 +62,7 @@ function round(value, digits = 2) {
 
 module.exports = {
   createHttpError,
+  parseDate,
   parseDateRange,
   parseGranularity,
   parseLimit,

@@ -763,7 +763,8 @@ def _rebalance_option(option: dict, names: dict) -> dict:
     by_source: dict = {}
     for t in option.get("transfers") or []:
         row = by_source.setdefault(t.get("from_warehouse_id"), {
-            "warehouse": wh(t.get("from_warehouse_id")), "quantity": 0, "lines": 0, "permission": t.get("permission")})
+            "warehouse_id": t.get("from_warehouse_id"), "warehouse": wh(t.get("from_warehouse_id")),
+            "quantity": 0, "lines": 0, "permission": t.get("permission")})
         row["quantity"] += t.get("quantity") or 0
         row["lines"] += 1
     keep["transfers_by_source"] = sorted(by_source.values(), key=lambda r: -r["quantity"])
@@ -816,7 +817,8 @@ async def fetch_rebalancing_plan(auth_header: str | None = None, destination_war
                                  closed_warehouses: list[str] | None = None,
                                  safety_stock_multiplier: float | None = None, priority: str | None = None,
                                  lead_time_delay_days: int | None = None,
-                                 book_title: str | None = None) -> tuple[dict, list[dict]]:
+                                 book_title: str | None = None, transfer_quantity: int | None = None,
+                                 transfer_source_warehouse: str | None = None) -> tuple[dict, list[dict]]:
     """The full analytics /rebalancing-plan for these arguments (or an error
     dict), plus the resolved destinations. Shared by the read tool (which
     compacts it for the model) and the draft builder (which needs every line).
@@ -839,6 +841,14 @@ async def fetch_rebalancing_plan(auth_header: str | None = None, destination_war
         return err, []
     if destinations:
         params["destinationWarehouseIds"] = ",".join(d["id"] for d in destinations)
+    if transfer_quantity is not None:
+        if not book_title or len(destinations) != 1 or not transfer_source_warehouse:
+            return {"error": "Cần một đầu sách, một kho nguồn và một kho đích để tính số lượng cụ thể."}, []
+        sources, err = await ids([transfer_source_warehouse])
+        if err:
+            return err, []
+        params["transferSourceId"] = sources[0]["id"]
+        params["transferQuantity"] = transfer_quantity
     for hints, key in ((exclude_source_warehouses, "excludeSourceIds"), (only_source_warehouses, "onlySourceIds"),
                        (closed_warehouses, "closedWarehouseIds")):
         found, err = await ids(hints)
@@ -886,14 +896,16 @@ async def analyze_inventory_rebalancing(auth_header: str | None = None, destinat
                                         only_source_warehouses: list[str] | None = None,
                                         closed_warehouses: list[str] | None = None,
                                         safety_stock_multiplier: float | None = None, priority: str | None = None,
-                                        lead_time_delay_days: int | None = None, book_title: str | None = None) -> dict:
+                                        lead_time_delay_days: int | None = None, book_title: str | None = None,
+                                        transfer_quantity: int | None = None,
+                                        transfer_source_warehouse: str | None = None) -> dict:
     """Shortage / surplus per warehouse, safe transfers, and the transfer-only /
     procurement-only / hybrid options (fetch_rebalancing_plan), compacted for
     the model, optionally under what-if conditions."""
     data, destinations = await fetch_rebalancing_plan(
         auth_header, destination_warehouses, budget_vnd, demand_change_pct, exclude_source_warehouses,
         only_source_warehouses, closed_warehouses, safety_stock_multiplier, priority, lead_time_delay_days,
-        book_title)
+        book_title, transfer_quantity, transfer_source_warehouse)
     if _error(data):
         return data
     scope = (data.get("scope") or {}).get("warehouses") or []
@@ -913,11 +925,13 @@ async def analyze_inventory_rebalancing(auth_header: str | None = None, destinat
         "capabilities": (data.get("scope") or {}).get("capabilities"),
         "destinations": [_wh_public(d) for d in destinations],
         "budget_vnd": (data.get("parameters") or {}).get("budget_vnd"),
+        "exact_transfer": data.get("exact_transfer"),
         "what_if": {k: v for k, v in {
             "demand_change_pct": demand_change_pct, "exclude_source_warehouses": exclude_source_warehouses,
             "only_source_warehouses": only_source_warehouses, "closed_warehouses": closed_warehouses,
             "safety_stock_multiplier": safety_stock_multiplier, "priority": priority,
-            "lead_time_delay_days": lead_time_delay_days}.items() if v},
+            "lead_time_delay_days": lead_time_delay_days, "transfer_quantity": transfer_quantity,
+            "transfer_source_warehouse": transfer_source_warehouse}.items() if v},
         "notice": data.get("notice"),
         "book": data.get("book"),  # the plan covers this one book only; None = every book
         "diagnosis": diagnosis,
