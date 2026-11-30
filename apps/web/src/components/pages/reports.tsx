@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useMemo, type ReactNode } from 'react';
 import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, FileSpreadsheet, FileText, Minus, RefreshCw,
 } from 'lucide-react';
@@ -26,14 +26,13 @@ import {
 import { getPaginationRange } from '@/lib/pagination';
 import { cn } from '@/components/ui/utils';
 import { getBorrowLabel, getStatusVariant } from '@/lib/status-registry';
-import { borrowService, type Loan, type Fine } from '@/services/borrow';
+import { borrowService, type LoanReportExportRow, type FineReportExportRow, type ReportListParams } from '@/services/borrow';
 import { bookService } from '@/services/book';
-import { stockMovementService } from '@/services/stock-movement';
 import { getApiErrorMessage } from '@/services/api';
 import { authService } from '@/services/auth';
 import { canAccess, hasAnyPermission, ROUTE_ACCESS } from '@/lib/rbac';
-import { getBorrowTrends, getFineSummary, getOverdueSummary, getTopBooks } from '@/services/analytics';
-import { fineRowsFromSummary, periodParams, trendTotals, type BorrowAnalytics } from './reports-analytics';
+import { getBorrowReport, getStockFlowReport, getWarehouseOptions } from '@/services/analytics';
+import { collectReportRows, reportDay, reportPeriod } from './reports-analytics';
 import { WarehouseFilter } from '@/components/analytics/warehouse-filter';
 import { useWarehouseFilter } from '@/hooks/useWarehouseFilter';
 import { exportToCsv, exportToPdf, exportSummaryReport, type ExportColumn } from '@/lib/export-utils';
@@ -82,8 +81,6 @@ const OUTBOUND_COLOR = '#94a3b8';
 const GRID_STROKE = 'rgba(148, 163, 184, 0.22)';
 
 const TABLE_PAGE_SIZE = 10;
-const FETCH_PAGE_SIZE = 100;
-const FETCH_MAX_PAGES = 20;
 const DAY_MS = 86_400_000;
 
 function formatCompactCurrency(value: number): string {
@@ -113,22 +110,14 @@ function formatCellDate(value?: string | null): string {
   return d.toLocaleDateString('vi-VN');
 }
 
-function isoDay(value: string | Date): string {
-  return (typeof value === 'string' ? value : value.toISOString()).slice(0, 10);
-}
-
-/**
- * Continuous day (or week, for long spans) buckets from `start` to today, so days
- * with no activity plot as zero instead of vanishing and bridging their neighbours.
- */
-function buildBuckets(start: Date): { keys: string[]; bucketOf: (day: string) => string; unit: 'day' | 'week' } {
-  const end = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
-  const first = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
+function buildBuckets(startDay: string, endDay: string): { keys: string[]; bucketOf: (day: string) => string; unit: 'day' | 'week' } {
+  const end = Date.parse(endDay + 'T00:00:00Z');
+  const first = Date.parse(startDay + 'T00:00:00Z');
   const spanDays = Math.max(1, Math.round((end - first) / DAY_MS) + 1);
   const unit = spanDays > 92 ? 'week' : 'day';
   const step = unit === 'week' ? 7 : 1;
   const keys: string[] = [];
-  for (let t = first; t <= end; t += step * DAY_MS) keys.push(isoDay(new Date(t)));
+  for (let t = first; t <= end; t += step * DAY_MS) keys.push(new Date(t).toISOString().slice(0, 10));
   const bucketOf = (day: string) => {
     if (unit === 'day') return day;
     const offset = Math.floor((Date.parse(`${day}T00:00:00Z`) - first) / (7 * DAY_MS));
@@ -137,35 +126,36 @@ function buildBuckets(start: Date): { keys: string[]; bucketOf: (day: string) =>
   return { keys, bucketOf, unit };
 }
 
-/**
- * The loan/fine list endpoints cap pageSize at 100 server-side, so page through them.
- * The page cap keeps the report responsive; `truncated` lets the UI say so instead of
- * silently reporting a clipped total.
- */
-async function fetchAllPages<T>(
-  fetcher: (params: { page: number; pageSize: number }) => Promise<{ data: T[]; meta?: { totalPages?: number } }>,
-): Promise<{ rows: T[]; truncated: boolean }> {
-  let rows: T[] = [];
-  for (let page = 1; page <= FETCH_MAX_PAGES; page++) {
-    const res = await fetcher({ page, pageSize: FETCH_PAGE_SIZE });
-    const batch = res.data ?? [];
-    rows = rows.concat(batch);
-    const totalPages = res.meta?.totalPages ?? 1;
-    if (page >= totalPages || batch.length < FETCH_PAGE_SIZE) return { rows, truncated: false };
-  }
-  return { rows, truncated: true };
+const EMPTY_ROWS: never[] = [];
+const EMPTY_TOTALS = { total: 0, returned: 0, overdue: 0, fineAmount: 0, settledAmount: 0, outstanding: 0 };
+
+function useReportRequest<T>(load: () => Promise<T>, enabled = true) {
+  const [result, setResult] = useState<{ load: typeof load; data?: T; error?: string }>();
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    void load().then(
+      (data) => { if (!cancelled) setResult({ load, data }); },
+      (error) => { if (!cancelled) setResult({ load, error: getApiErrorMessage(error, 'Vui lòng thử lại.') }); },
+    );
+    return () => { cancelled = true; };
+  }, [enabled, load]);
+  const current = enabled && result?.load === load ? result : undefined;
+  return { data: current?.data, error: current?.error, loading: enabled && !current };
 }
 
-type Period = { days: number; start: Date; prevStart: Date } | null;
-
-function inPeriod(period: Period, value: string): boolean {
-  return !period || new Date(value) >= period.start;
+function useReportSearch(value: string) {
+  const [term, setTerm] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTerm(value.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [value]);
+  return term;
 }
 
-function inPrevPeriod(period: Period, value: string): boolean {
-  if (!period) return false;
-  const d = new Date(value);
-  return d >= period.prevStart && d < period.start;
+function useReportPage(scope: string) {
+  const [page, setPage] = useState({ scope, value: 1 });
+  return [page.scope === scope ? page.value : 1, (value: number) => setPage({ scope, value })] as const;
 }
 
 type Delta = { text: string; direction: 'up' | 'down' | 'flat'; good: boolean | null };
@@ -268,174 +258,77 @@ function ChartTooltip({ active, payload, label, unit }: {
 }
 
 const axisTick = { fontSize: 11, fill: '#94a3b8' };
-const INFLOW_TYPES = new Set(['INBOUND', 'RETURN']);
-const OUTFLOW_TYPES = new Set(['OUTBOUND', 'BORROW']);
 
 export function ReportsPage() {
   const [range, setRange] = useState<DateRange>('30d');
-  const [loading, setLoading] = useState(true);
-  const [borrowDenied, setBorrowDenied] = useState(false);
-  const [loans, setLoans] = useState<Loan[]>([]);
-  const [fines, setFines] = useState<Fine[]>([]);
-  const [truncated, setTruncated] = useState<{ loans: boolean; fines: boolean }>({ loans: false, fines: false });
-  const [books, setBooks] = useState<any[]>([]);
-  const [movements, setMovements] = useState<any[]>([]);
   const [detailTab, setDetailTab] = useState<'loans' | 'fines'>('loans');
-  const [loansPage, setLoansPage] = useState(1);
-  const [finesPage, setFinesPage] = useState(1);
   const [loanQuery, setLoanQuery] = useState('');
   const [fineQuery, setFineQuery] = useState('');
-  const [variantTitles, setVariantTitles] = useState<Record<string, string>>({});
-  // A manager reads the library's analytics but not the desk lists: borrow figures come from /analytics/*.
-  const [analyticsOnly, setAnalyticsOnly] = useState(false);
-  const [borrowAnalytics, setBorrowAnalytics] = useState<BorrowAnalytics | null>(null);
-  const [analyticsLoading, setAnalyticsLoading] = useState(false);
-  const [reloadTick, setReloadTick] = useState(0);
-  const { warehouses, warehouseId, setWarehouseId, selected: selectedWarehouse } = useWarehouseFilter();
+  const [asOf, setAsOf] = useState(() => new Date());
+  const [exporting, setExporting] = useState(false);
+  const { warehouses, warehouseId, setWarehouseId, selected: selectedWarehouse } = useWarehouseFilter(getWarehouseOptions);
+  const user = authService.getCurrentUser();
+  const canReadDetails = canAccess(user, ROUTE_ACCESS.borrowRead);
+  const borrowDenied = !canReadDetails && !hasAnyPermission(user, ['analytics.borrow.read']);
+  const days = range === 'all' ? null : RANGE_DAYS[range];
+  const bounds = useMemo(() => reportPeriod(days, asOf), [days, asOf]);
+  const dayEnd = reportDay(new Date(Date.parse(bounds.to) - DAY_MS));
+  const period = bounds.from;
+  const periodLabel = period ? `${reportDay(period).split('-').reverse().join('/')} – ${dayEnd.split('-').reverse().join('/')}` : 'Toàn bộ dữ liệu';
+  const compareLabel = days ? `so với ${days} ngày trước` : undefined;
+  const scopeParams = useMemo<ReportListParams>(() => ({
+    from: bounds.from,
+    to: bounds.to,
+    warehouseId: warehouseId || undefined,
+  }), [bounds, warehouseId]);
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      setReloadTick((tick) => tick + 1);
-      // Same gate as the Borrow section of the sidebar: roles without it (e.g. warehouse manager) would
-      // only get 403s from these two endpoints, so don't send the requests at all.
-      const user = authService.getCurrentUser();
-      const noBorrowAccess = !canAccess(user, ROUTE_ACCESS.borrowRead);
-      const readsBorrowAnalytics = noBorrowAccess && hasAnyPermission(user, ['analytics.borrow.read']);
-      setAnalyticsOnly(readsBorrowAnalytics);
-      setBorrowDenied(noBorrowAccess && !readsBorrowAnalytics);
-      const emptyPage = <T,>() => Promise.resolve({ rows: [] as T[], truncated: false });
-      const [loanResp, fineResp, bookResp, movResp] = await Promise.allSettled([
-        noBorrowAccess ? emptyPage<Loan>() : fetchAllPages<Loan>((p) => borrowService.getLoans(p)),
-        noBorrowAccess ? emptyPage<Fine>() : fetchAllPages<Fine>((p) => borrowService.getFines(p)),
-        bookService.getAll(),
-        stockMovementService.getAll({ pageSize: 500, warehouse_id: warehouseId || undefined }),
-      ]);
-
-      if (loanResp.status === 'fulfilled') {
-        setLoans(loanResp.value.rows);
-      } else if (loanResp.reason?.response?.status === 403) {
-        // Role has no borrow-domain access (e.g. warehouse manager): hide borrow widgets instead of showing zeros.
-        setBorrowDenied(true);
-      } else {
-        console.error('[Reports] Loans failed:', loanResp.reason);
-        toast.error('Không tải được dữ liệu mượn/trả: ' + (loanResp.reason?.response?.data?.message || loanResp.reason?.message || 'Lỗi không xác định'));
-      }
-      if (fineResp.status === 'fulfilled') {
-        setFines(fineResp.value.rows);
-      } else {
-        console.error('[Reports] Fines failed:', fineResp.reason);
-      }
-      setTruncated({
-        loans: loanResp.status === 'fulfilled' && loanResp.value.truncated,
-        fines: fineResp.status === 'fulfilled' && fineResp.value.truncated,
-      });
-      if (bookResp.status === 'fulfilled') {
-        setBooks(Array.isArray(bookResp.value) ? bookResp.value : []);
-      }
-      if (movResp.status === 'fulfilled') {
-        setMovements(Array.isArray(movResp.value) ? movResp.value : []);
-      }
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, 'Không thể tải dữ liệu báo cáo'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // loadData reads warehouseId itself; the picked warehouse is the only thing that should refetch here.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void loadData(); }, [warehouseId]);
-  useEffect(() => { setLoansPage(1); setFinesPage(1); }, [range]);
-  useEffect(() => { setLoansPage(1); }, [loanQuery]);
-  useEffect(() => { setFinesPage(1); }, [fineQuery]);
-
-  const period = useMemo<Period>(() => {
-    if (range === 'all') return null;
-    const days = RANGE_DAYS[range];
-    const end = Date.now();
-    return { days, start: new Date(end - days * DAY_MS), prevStart: new Date(end - 2 * days * DAY_MS) };
-  }, [range]);
-
-  const periodLabel = useMemo(() => {
-    if (!period) return 'Toàn bộ dữ liệu';
-    return `${period.start.toLocaleDateString('vi-VN')} – ${new Date().toLocaleDateString('vi-VN')}`;
-  }, [period]);
-
-  // Analytics mode: the period is applied server-side, so this reloads when the range changes.
-  useEffect(() => {
-    if (!analyticsOnly) return;
-    let cancelled = false;
-    setAnalyticsLoading(true);
-    const current = periodParams(period?.start ?? null);
-    const previous = period ? periodParams(period.prevStart, new Date(period.start.getTime() - DAY_MS)) : null;
-    const wh = warehouseId ? { warehouseId } : {};
-    void Promise.allSettled([
-      getBorrowTrends({ ...current, granularity: 'day', ...wh }),
-      previous ? getBorrowTrends({ ...previous, granularity: 'day', ...wh }) : Promise.resolve(null),
-      getTopBooks({ ...current, limit: 8, ...wh }),
-      getOverdueSummary(wh),
-      getFineSummary(wh),
-    ]).then(([trend, previousTrend, top, overdue, fines]) => {
-      if (cancelled) return;
-      const value = <T,>(r: PromiseSettledResult<T>, fallback: T) => (r.status === 'fulfilled' ? r.value : fallback);
-      if (trend.status === 'rejected') {
-        toast.error('Không tải được số liệu mượn/trả: ' + getApiErrorMessage(trend.reason, 'Lỗi không xác định'));
-      }
-      setBorrowAnalytics({
-        trend: value(trend, []),
-        previousTrend: value(previousTrend, null),
-        top: value(top, []),
-        overdue: value(overdue, null),
-        fines: value(fines, null),
-      });
-    }).finally(() => { if (!cancelled) setAnalyticsLoading(false); });
-    return () => { cancelled = true; };
-  }, [analyticsOnly, period, reloadTick, warehouseId]);
-
-  // Desk mode loads every loan/fine the caller may read; a picked warehouse keeps the loans it lent
-  // and the fines of those loans (a fine carries no warehouse of its own).
-  const whLoans = useMemo(() => (warehouseId ? loans.filter((l) => l.warehouse_id === warehouseId) : loans), [loans, warehouseId]);
-  const whFines = useMemo(() => {
-    if (!warehouseId) return fines;
-    const loanIds = new Set(whLoans.map((l) => l.id));
-    return fines.filter((f) => Boolean(f.loan_items?.loan_id && loanIds.has(f.loan_items.loan_id)));
-  }, [fines, whLoans, warehouseId]);
-  const filteredLoans = useMemo(() => whLoans.filter((l) => inPeriod(period, l.created_at)), [whLoans, period]);
-  const filteredFines = useMemo(() => whFines.filter((f) => inPeriod(period, f.issued_at)), [whFines, period]);
-  const filteredMovements = useMemo(() => movements.filter((m: any) => inPeriod(period, m.created_at)), [movements, period]);
-
-  // A truncated fetch keeps only the newest records, which undercounts the previous period — so no comparison then.
-  const canCompare = Boolean(period) && !truncated.loans && !truncated.fines;
-  const compareLabel = period ? `so với ${period.days} ngày trước` : undefined;
-
-  const kpi = useMemo(() => {
-    const summarize = (loanRows: Loan[], fineRows: Fine[]) => {
-      const total = loanRows.length;
-      const returned = loanRows.filter((l) => l.status === 'RETURNED').length;
-      const overdue = loanRows.filter((l) => l.status === 'OVERDUE').length;
-      const fineAmount = fineRows.reduce((s, f) => s + Number(f.amount || 0), 0);
-      const settledAmount = fineRows.filter((f) => f.status === 'PAID' || f.status === 'WAIVED').reduce((s, f) => s + Number(f.amount || 0), 0);
-      return { total, returned, overdue, returnRate: total ? (returned / total) * 100 : 0, fineAmount, settledAmount };
+  const fetchSummary = useCallback(() => getBorrowReport({ ...scopeParams, previousFrom: bounds.previousFrom }), [scopeParams, bounds]);
+  const report = useReportRequest(fetchSummary, !borrowDenied);
+  const fetchWarehouse = useCallback(async () => {
+    const [books, movements] = await Promise.allSettled([
+      bookService.getAll(),
+      getStockFlowReport(scopeParams),
+    ]);
+    if (movements.status === 'rejected') throw movements.reason;
+    return {
+      bookCount: books.status === 'fulfilled' && Array.isArray(books.value) ? books.value.length : undefined,
+      movements: movements.value,
     };
-    const current = summarize(filteredLoans, filteredFines);
-    const previous = summarize(
-      whLoans.filter((l) => inPrevPeriod(period, l.created_at)),
-      whFines.filter((f) => inPrevPeriod(period, f.issued_at)),
-    );
-    return { current, previous };
-  }, [filteredLoans, filteredFines, whLoans, whFines, period]);
+  }, [scopeParams]);
+  const warehouse = useReportRequest(fetchWarehouse);
+  const bookCount = warehouse.data?.bookCount;
+  const movements = warehouse.data?.movements ?? EMPTY_ROWS;
 
-  // One row per day with loans: the desk's loan rows, or the analytics borrow trend.
-  const loanDays = useMemo<{ day: string; count: number }[]>(() => (analyticsOnly
-    ? (borrowAnalytics?.trend || []).filter((row) => row.loans > 0).map((row) => ({ day: isoDay(row.date), count: row.loans }))
-    : filteredLoans.map((l) => ({ day: isoDay(l.created_at), count: 1 }))), [analyticsOnly, borrowAnalytics, filteredLoans]);
+  const loanTerm = useReportSearch(loanQuery);
+  const fineTerm = useReportSearch(fineQuery);
+  const [loansCurrentPage, setLoansPage] = useReportPage(JSON.stringify([range, warehouseId, loanTerm]));
+  const [finesCurrentPage, setFinesPage] = useReportPage(JSON.stringify([range, warehouseId, fineTerm]));
+  const fetchLoans = useCallback(() => borrowService.getLoans({
+    ...scopeParams, page: loansCurrentPage, pageSize: TABLE_PAGE_SIZE, q: loanTerm || undefined,
+  }), [scopeParams, loansCurrentPage, loanTerm]);
+  const fetchFines = useCallback(() => borrowService.getFines({
+    ...scopeParams, page: finesCurrentPage, pageSize: TABLE_PAGE_SIZE, q: fineTerm || undefined,
+  }), [scopeParams, finesCurrentPage, fineTerm]);
+  const loanRequest = useReportRequest(fetchLoans, canReadDetails);
+  const fineRequest = useReportRequest(fetchFines, canReadDetails);
+  const pagedLoans = loanRequest.data?.data ?? EMPTY_ROWS;
+  const pagedFines = fineRequest.data?.data ?? EMPTY_ROWS;
+  const loanTotal = loanRequest.data?.meta.total;
+  const fineTotal = fineRequest.data?.meta.total;
+  const loansTotalPages = loanRequest.data?.meta.totalPages ?? 1;
+  const finesTotalPages = fineRequest.data?.meta.totalPages ?? 1;
+
+  const current = report.data?.current ?? EMPTY_TOTALS;
+  const previous = report.data?.previous;
+  const returnRate = current.total ? 100 * current.returned / current.total : 0;
+  const previousReturnRate = previous?.total ? 100 * previous.returned / previous.total : 0;
+  const loanDays = report.data?.trend ?? EMPTY_ROWS;
 
   const buckets = useMemo(() => {
-    if (period) return buildBuckets(period.start);
-    const dates = [...loanDays.map((d) => d.day), ...filteredMovements.map((m: any) => m.created_at)].filter(Boolean).sort();
-    return buildBuckets(dates.length ? new Date(dates[0]) : new Date());
-  }, [period, loanDays, filteredMovements]);
+    if (period) return buildBuckets(reportDay(period), dayEnd);
+    const dates = [...loanDays.map((row) => row.day), ...movements.map((movement) => movement.day)].sort();
+    return buildBuckets(dates[0] || dayEnd, dayEnd);
+  }, [period, dayEnd, loanDays, movements]);
 
   const borrowTrend = useMemo(() => {
     const counts = new Map(buckets.keys.map((k) => [k, 0]));
@@ -450,101 +343,32 @@ export function ReportsPage() {
     return { data, peak, average, total };
   }, [buckets, loanDays]);
 
-  const analyticsKpi = useMemo(() => {
-    const current = trendTotals(borrowAnalytics?.trend);
-    const previous = borrowAnalytics?.previousTrend ? trendTotals(borrowAnalytics.previousTrend) : null;
-    return { current, previous, overdue: borrowAnalytics?.overdue ?? null, fines: borrowAnalytics?.fines ?? null };
-  }, [borrowAnalytics]);
-
   const movementTrend = useMemo(() => {
     const inMap = new Map(buckets.keys.map((k) => [k, 0]));
     const outMap = new Map(buckets.keys.map((k) => [k, 0]));
     let totalIn = 0;
     let totalOut = 0;
-    for (const m of filteredMovements) {
-      if (!m.created_at) continue;
-      const key = buckets.bucketOf(isoDay(m.created_at));
-      const qty = Number(m.quantity || 0);
-      // Copies leave the stock as OUTBOUND or BORROW and come back as INBOUND or RETURN; transfers,
-      // holds (RESERVE/RELEASE) and adjustments are not flow in or out of the warehouse here.
-      if (INFLOW_TYPES.has(m.movement_type) && inMap.has(key)) { inMap.set(key, (inMap.get(key) || 0) + qty); totalIn += qty; }
-      if (OUTFLOW_TYPES.has(m.movement_type) && outMap.has(key)) { outMap.set(key, (outMap.get(key) || 0) + qty); totalOut += qty; }
+    for (const movement of movements) {
+      const key = buckets.bucketOf(movement.day);
+      if (!inMap.has(key)) continue;
+      inMap.set(key, (inMap.get(key) || 0) + movement.inbound);
+      outMap.set(key, (outMap.get(key) || 0) + movement.outbound);
+      totalIn += movement.inbound;
+      totalOut += movement.outbound;
     }
     const data = buckets.keys.map((date) => ({ date, inbound: inMap.get(date) || 0, outbound: -(outMap.get(date) || 0) }));
     return { data, totalIn, totalOut, hasAny: totalIn + totalOut > 0 };
-  }, [buckets, filteredMovements]);
+  }, [buckets, movements]);
 
-  // Counts by variant_id when loan_items are present; falls back to counting by loan
-  // (labeled with the loan number) only for loans that carry no line-item detail.
-  const topBooksCounts = useMemo(() => {
-    const countMap = new Map<string, { key: string; label: string; count: number; isVariant: boolean }>();
-    for (const loan of filteredLoans) {
-      if (loan.loan_items && loan.loan_items.length > 0) {
-        for (const item of loan.loan_items) {
-          const existing = countMap.get(item.variant_id);
-          if (existing) existing.count++;
-          else countMap.set(item.variant_id, { key: item.variant_id, label: item.variant_id, count: 1, isVariant: true });
-        }
-      } else {
-        const existing = countMap.get(loan.id);
-        if (existing) existing.count++;
-        else countMap.set(loan.id, { key: loan.id, label: loan.loan_number || loan.id.slice(0, 8), count: 1, isVariant: false });
-      }
-    }
-    return Array.from(countMap.values()).sort((a, b) => b.count - a.count).slice(0, 8);
-  }, [filteredLoans]);
-
-  // Resolves the top variant_ids to real book titles — nothing else in the loan payload carries a title.
-  useEffect(() => {
-    const ids = topBooksCounts.filter((b) => b.isVariant && !(b.key in variantTitles)).map((b) => b.key);
-    if (ids.length === 0) return;
-    borrowService.getVariantDetails({ ids: ids.join(',') })
-      .then((res) => {
-        // Ids the catalog does not know are kept as '' so they show as unknown instead of loading forever.
-        const map: Record<string, string> = Object.fromEntries(ids.map((id) => [id, '']));
-        for (const v of res.data || []) map[v.id] = v.title;
-        setVariantTitles((prev) => ({ ...prev, ...map }));
-      })
-      .catch(() => {});
-  }, [topBooksCounts, variantTitles]);
-
-  const topBooks = useMemo(
-    () => (analyticsOnly
-      ? (borrowAnalytics?.top || []).map((b) => ({ key: b.variant_id, title: b.title, count: Number(b.borrow_count || 0) }))
-      : topBooksCounts.map((b) => ({ key: b.key, title: b.isVariant ? variantTitles[b.key] : b.label, count: b.count }))),
-    [analyticsOnly, borrowAnalytics, topBooksCounts, variantTitles],
-  );
-
-  const fineBreakdown = useMemo<{ rows: { status: string; count: number | null; amount: number }[]; total: number }>(() => {
-    if (analyticsOnly) return fineRowsFromSummary(borrowAnalytics?.fines);
-    const rows = FINE_STATUS_ORDER.map((status) => {
-      const items = filteredFines.filter((f) => f.status === status);
-      return { status, count: items.length, amount: items.reduce((s, f) => s + Number(f.amount || 0), 0) };
-    }).filter((row) => row.count > 0);
-    const total = rows.reduce((s, row) => s + row.amount, 0);
-    return { rows, total };
-  }, [analyticsOnly, borrowAnalytics, filteredFines]);
-
-  const searchedLoans = useMemo(() => {
-    const q = loanQuery.trim().toLowerCase();
-    if (!q) return filteredLoans;
-    return filteredLoans.filter((l) =>
-      l.loan_number?.toLowerCase().includes(q) || (l.customers?.full_name || l.customer_id || '').toLowerCase().includes(q));
-  }, [filteredLoans, loanQuery]);
-
-  const searchedFines = useMemo(() => {
-    const q = fineQuery.trim().toLowerCase();
-    if (!q) return filteredFines;
-    return filteredFines.filter((f) => (f.customers?.full_name || f.customer_id || '').toLowerCase().includes(q));
-  }, [filteredFines, fineQuery]);
-
-  const loansTotalPages = Math.max(1, Math.ceil(searchedLoans.length / TABLE_PAGE_SIZE));
-  const loansCurrentPage = Math.min(loansPage, loansTotalPages);
-  const pagedLoans = searchedLoans.slice((loansCurrentPage - 1) * TABLE_PAGE_SIZE, loansCurrentPage * TABLE_PAGE_SIZE);
-
-  const finesTotalPages = Math.max(1, Math.ceil(searchedFines.length / TABLE_PAGE_SIZE));
-  const finesCurrentPage = Math.min(finesPage, finesTotalPages);
-  const pagedFines = searchedFines.slice((finesCurrentPage - 1) * TABLE_PAGE_SIZE, finesCurrentPage * TABLE_PAGE_SIZE);
+  const fineBreakdown = useMemo(() => {
+    const byStatus = new Map((report.data?.fines ?? []).map((row) => [row.status, row]));
+    const rows = [...new Set([...FINE_STATUS_ORDER, ...byStatus.keys()])].flatMap((status) => {
+      const row = byStatus.get(status);
+      return row ? [row] : [];
+    });
+    return { rows, total: current.fineAmount };
+  }, [report.data, current.fineAmount]);
+  const topBooks = report.data?.top ?? EMPTY_ROWS;
 
   const loanColumns: ExportColumn[] = [
     { header: 'Mã phiếu', key: 'loan_number', width: 18 },
@@ -563,84 +387,75 @@ export function ReportsPage() {
     { header: 'Ngày phạt', key: 'issued_at', width: 14 },
   ];
 
-  const prepareLoanExportData = (data: Loan[] = filteredLoans) =>
+  const prepareLoanExportData = (data: LoanReportExportRow[]) =>
     data.map((l) => ({
       loan_number: l.loan_number,
       customer_name: l.customers?.full_name || l.customer_id,
-      borrow_date: l.borrow_date?.slice(0, 10) || '',
-      due_date: l.due_date?.slice(0, 10) || '',
+      borrow_date: l.borrow_date ? reportDay(l.borrow_date) : '',
+      due_date: l.due_date ? reportDay(l.due_date) : '',
       status: LOAN_STATUS_LABELS[l.status] || l.status,
       total_items: l.total_items,
     }));
 
-  const prepareFineExportData = (data: Fine[] = filteredFines) =>
+  const prepareFineExportData = (data: FineReportExportRow[]) =>
     data.map((f) => ({
       customer_name: f.customers?.full_name || f.customer_id,
       fine_type: f.fine_type,
       amount: f.amount,
       status: FINE_STATUS_LABELS[f.status] || f.status,
-      issued_at: f.issued_at?.slice(0, 10) || '',
+      issued_at: f.issued_at ? reportDay(f.issued_at) : '',
     }));
 
-  const handleExportCsv = () => {
-    if (detailTab === 'loans') {
-      exportToCsv(prepareLoanExportData(searchedLoans), loanColumns, `bao-cao-muon-tra-${range}`);
-      toast.success('Đã xuất file CSV báo cáo mượn/trả');
-    } else {
-      exportToCsv(prepareFineExportData(searchedFines), fineColumns, `bao-cao-phat-${range}`);
-      toast.success('Đã xuất file CSV báo cáo phạt');
+  const runExport = async (save: () => Promise<void>) => {
+    setExporting(true);
+    try {
+      await save();
+      toast.success('Đã xuất báo cáo');
+    } catch (error) {
+      toast.error('Không xuất được báo cáo: ' + getApiErrorMessage(error, 'Vui lòng thử lại.'));
+    } finally {
+      setExporting(false);
     }
   };
 
-  const handleExportPdf = () => {
-    if (detailTab === 'loans') {
-      exportToPdf(prepareLoanExportData(searchedLoans), loanColumns, 'Báo cáo Mượn/Trả Sách', `bao-cao-muon-tra-${range}`);
-      toast.success('Đã xuất file PDF báo cáo mượn/trả');
-    } else {
-      exportToPdf(prepareFineExportData(searchedFines), fineColumns, 'Báo cáo Phạt', `bao-cao-phat-${range}`);
-      toast.success('Đã xuất file PDF báo cáo phạt');
-    }
-  };
+  const exportLoanRows = (q?: string) => collectReportRows((cursor) => borrowService.getLoanExportPage({ ...scopeParams, q, cursor }));
+  const exportFineRows = (q?: string) => collectReportRows((cursor) => borrowService.getFineExportPage({ ...scopeParams, q, cursor }));
 
-  const handleExportSummaryReport = () => {
-    if (analyticsOnly) {
-      const { current: a, overdue, fines: f } = analyticsKpi;
-      exportSummaryReport({
-        title: 'Báo cáo Tổng hợp Thư viện SmartBook',
-        dateRange: `Khoảng thời gian: ${periodLabel} (${selectedWarehouse ? `kho ${selectedWarehouse.name}` : 'số liệu trong phạm vi kho/chi nhánh của bạn'})`,
-        kpis: [
-          { label: 'Tổng đầu sách', value: books.length },
-          { label: 'Lượt mượn', value: a.loans },
-          { label: 'Lượt trả', value: a.returns },
-          { label: 'Phiếu quá hạn (hiện tại)', value: overdue?.total_overdue_loans ?? '—' },
-          { label: 'Tiền phạt chưa thu (hiện tại)', value: f ? `${Number(f.total_unpaid).toLocaleString('vi-VN')}đ` : '—' },
-          { label: 'Biến động kho', value: filteredMovements.length },
-        ],
-        sections: [],
-      });
-      toast.success('Đã xuất báo cáo tổng hợp PDF');
-      return;
-    }
-    const paidFines = filteredFines.filter((f) => f.status === 'PAID').length;
-    exportSummaryReport({
+  const exportDetails = (format: 'csv' | 'pdf') => runExport(async () => {
+    const isLoan = detailTab === 'loans';
+    const rows = isLoan
+      ? prepareLoanExportData(await exportLoanRows(loanQuery.trim() || undefined))
+      : prepareFineExportData(await exportFineRows(fineQuery.trim() || undefined));
+    const columns = isLoan ? loanColumns : fineColumns;
+    const filename = `bao-cao-${isLoan ? 'muon-tra' : 'phat'}-${range}`;
+    if (format === 'csv') exportToCsv(rows, columns, filename);
+    else await exportToPdf(rows, columns, isLoan ? 'Báo cáo Mượn/Trả Sách' : 'Báo cáo Phạt', filename);
+  });
+
+  const handleExportSummaryReport = () => runExport(async () => {
+    const [loanRows, fineRows] = canReadDetails
+      ? await Promise.all([exportLoanRows(), exportFineRows()])
+      : [[], []];
+    await exportSummaryReport({
       title: 'Báo cáo Tổng hợp Thư viện SmartBook',
       dateRange: `Khoảng thời gian: ${periodLabel}${selectedWarehouse ? ` · kho ${selectedWarehouse.name}` : ''}`,
       kpis: [
-        { label: 'Tổng đầu sách', value: books.length },
-        { label: 'Phiếu mượn', value: kpi.current.total },
-        { label: 'Quá hạn', value: kpi.current.overdue },
-        { label: 'Đã trả', value: kpi.current.returned },
-        { label: 'Tổng phạt', value: `${kpi.current.fineAmount.toLocaleString('vi-VN')}đ` },
-        { label: 'Đã thu phạt', value: `${paidFines}/${filteredFines.length}` },
-        { label: 'Biến động kho', value: filteredMovements.length },
+        { label: 'Tổng đầu sách', value: bookCount ?? '—' },
+        ...(report.data ? [
+          { label: 'Phiếu mượn', value: current.total },
+          { label: 'Đã trả', value: current.returned },
+          { label: 'Quá hạn', value: current.overdue },
+          { label: 'Tiền phạt phát sinh', value: formatCurrency(current.fineAmount) },
+          { label: 'Còn phải thu', value: formatCurrency(current.outstanding) },
+        ] : []),
+        { label: 'Biến động kho', value: movements.reduce((count, movement) => count + movement.count, 0) },
       ],
-      sections: [
-        { title: 'Mượn/Trả gần đây', columns: loanColumns, data: prepareLoanExportData() },
-        { title: 'Phạt gần đây', columns: fineColumns, data: prepareFineExportData() },
-      ],
+      sections: canReadDetails ? [
+        { title: 'Phiếu mượn trong kỳ', columns: loanColumns, data: prepareLoanExportData(loanRows) },
+        { title: 'Khoản phạt trong kỳ', columns: fineColumns, data: prepareFineExportData(fineRows) },
+      ] : [],
     });
-    toast.success('Đã xuất báo cáo tổng hợp PDF');
-  };
+  });
 
   const renderTablePagination = (currentPage: number, totalPages: number, onChange: (page: number) => void) => {
     if (totalPages <= 1) return null;
@@ -650,6 +465,9 @@ export function ReportsPage() {
           <PaginationContent>
             <PaginationItem>
               <PaginationPrevious
+                href="#"
+                aria-disabled={currentPage === 1}
+                tabIndex={currentPage === 1 ? -1 : undefined}
                 onClick={(event) => { event.preventDefault(); onChange(Math.max(1, currentPage - 1)); }}
                 className={cn('cursor-pointer', currentPage === 1 && 'pointer-events-none opacity-50')}
               />
@@ -658,6 +476,7 @@ export function ReportsPage() {
               <PaginationItem key={typeof item === 'number' ? item : `${item}-${i}`}>
                 {typeof item === 'number' ? (
                   <PaginationLink
+                    href="#"
                     isActive={item === currentPage}
                     onClick={(event) => { event.preventDefault(); onChange(item); }}
                     className="cursor-pointer"
@@ -671,6 +490,9 @@ export function ReportsPage() {
             ))}
             <PaginationItem>
               <PaginationNext
+                href="#"
+                aria-disabled={currentPage === totalPages}
+                tabIndex={currentPage === totalPages ? -1 : undefined}
                 onClick={(event) => { event.preventDefault(); onChange(Math.min(totalPages, currentPage + 1)); }}
                 className={cn('cursor-pointer', currentPage === totalPages && 'pointer-events-none opacity-50')}
               />
@@ -681,29 +503,27 @@ export function ReportsPage() {
     );
   };
 
-  const { current, previous } = kpi;
   const unitLabel = buckets.unit === 'week' ? 'tuần' : 'ngày';
   const topMax = topBooks[0]?.count || 1;
-  const outstanding = fineBreakdown.rows.filter((r) => r.status === 'UNPAID' || r.status === 'PARTIALLY_PAID').reduce((s, r) => s + r.amount, 0);
-  const truncatedNote = truncated.loans || truncated.fines
-    ? `Chỉ tải được ${(FETCH_PAGE_SIZE * FETCH_MAX_PAGES).toLocaleString('vi-VN')} ${truncated.loans ? 'phiếu mượn' : 'khoản phạt'} mới nhất, nên số liệu có thể thấp hơn thực tế và không so sánh được với kỳ trước.`
-    : null;
-
-  const borrowLoading = loading || analyticsLoading;
+  const loading = warehouse.loading;
+  const borrowLoading = report.loading;
   const scopeNote = selectedWarehouse ? ` Đang xem riêng ${selectedWarehouse.name}.` : '';
+  const canExportDetails = detailTab === 'loans'
+    ? Boolean(loanTotal) && loanTerm === loanQuery.trim()
+    : Boolean(fineTotal) && fineTerm === fineQuery.trim();
   const lede = borrowLoading
-    ? 'Đang tổng hợp số liệu mượn trả, tiền phạt và luồng kho.'
-    : borrowDenied
-      ? `${periodLabel}. Vai trò của bạn xem được luồng kho và danh mục sách.`
-      : analyticsOnly
-        ? `${periodLabel}: ${analyticsKpi.current.loans.toLocaleString('vi-VN')} lượt mượn, ${analyticsKpi.current.returns.toLocaleString('vi-VN')} lượt trả.${selectedWarehouse ? '' : ' Số liệu phân tích trong phạm vi kho và chi nhánh bạn được xem.'}`
-        : `${periodLabel}: ${current.total.toLocaleString('vi-VN')} lượt mượn, ${Math.round(current.returnRate)}% đã trả, ${current.overdue.toLocaleString('vi-VN')} phiếu quá hạn, ${formatCurrency(current.fineAmount)} tiền phạt phát sinh.`;
-  const ledeWithScope = borrowLoading ? lede : `${lede}${scopeNote}`;
+    ? 'Đang tổng hợp số liệu mượn trả và tiền phạt.'
+    : report.error
+      ? `${periodLabel}. Không tải được số liệu mượn/trả và tiền phạt.`
+      : borrowDenied
+        ? `${periodLabel}. Vai trò của bạn xem được luồng kho và danh mục sách.`
+        : `${periodLabel}: ${current.total.toLocaleString('vi-VN')} lượt mượn, ${Math.round(returnRate)}% đã trả, ${current.overdue.toLocaleString('vi-VN')} phiếu quá hạn, ${formatCurrency(current.fineAmount)} tiền phạt phát sinh.`;
+  const ledeWithScope = borrowLoading ? lede : lede + scopeNote;
   const sections = [
     { id: 'summary-heading', label: 'Tóm tắt kỳ' },
     { id: 'activity-heading', label: `Hoạt động theo ${unitLabel}` },
-    ...(borrowDenied ? [] : [{ id: 'books-fines-heading', label: 'Sách và tiền phạt' }]),
-    ...(borrowDenied || analyticsOnly ? [] : [{ id: 'detail-heading', label: 'Chi tiết và xuất file' }]),
+    ...(borrowDenied || report.error ? [] : [{ id: 'books-fines-heading', label: 'Sách và tiền phạt' }]),
+    ...(!canReadDetails ? [] : [{ id: 'detail-heading', label: 'Chi tiết và xuất file' }]),
   ];
   const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -717,11 +537,11 @@ export function ReportsPage() {
           actions={
             <>
               <WarehouseFilter warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} className="h-8 w-full sm:w-72" />
-              <Button size="sm" onClick={handleExportSummaryReport} disabled={loading} className="gap-2">
+              <Button size="sm" onClick={() => void handleExportSummaryReport()} disabled={loading || borrowLoading || exporting || Boolean(report.error || warehouse.error)} className="gap-2">
                 <FileText className="h-3.5 w-3.5" />
-                Báo cáo tổng hợp
+                {exporting ? 'Đang xuất…' : 'Báo cáo tổng hợp'}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => void loadData()} disabled={loading} className="gap-2">
+              <Button size="sm" variant="outline" onClick={() => setAsOf(new Date())} disabled={loading || borrowLoading || exporting} className="gap-2">
                 <RefreshCw className={cn('h-3.5 w-3.5 motion-reduce:animate-none', loading && 'animate-spin')} />
                 Làm mới
               </Button>
@@ -730,11 +550,11 @@ export function ReportsPage() {
         />
       </FadeItem>
 
-      {truncatedNote ? (
+      {report.error || warehouse.error ? (
         <FadeItem>
           <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-[13px] text-foreground dark:border-amber-500/25 dark:bg-amber-500/[0.06]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-            {truncatedNote}
+            <span role="alert">{report.error ? `Không tải được số liệu mượn/trả: ${report.error}` : `Không tải được dữ liệu kho: ${warehouse.error}`}</span>
           </p>
         </FadeItem>
       ) : null}
@@ -797,66 +617,37 @@ export function ReportsPage() {
                     <div className="p-5"><Skeleton className="h-[76px] w-full" /></div>
                   ) : borrowDenied ? (
                     <dl className="grid grid-cols-1">
-                      <Metric label="Đầu sách trong catalog" value={books.length.toLocaleString('vi-VN')} detail="Số liệu mượn/trả và phạt không khả dụng với vai trò của bạn." />
+                      <Metric label="Đầu sách trong catalog" value={bookCount?.toLocaleString('vi-VN') ?? '—'} detail="Số liệu mượn/trả và phạt không khả dụng với vai trò của bạn." />
                     </dl>
-                  ) : analyticsOnly ? (
-                    <dl className="grid grid-cols-1 divide-y divide-border @xl:grid-cols-2 @xl:divide-y-0 @4xl:grid-cols-4 [&>*]:border-border @xl:[&>*:nth-child(even)]:border-l @xl:[&>*:nth-child(n+3)]:border-t @4xl:[&>*:nth-child(3)]:border-l @4xl:[&>*:nth-child(n+3)]:border-t-0">
-                      <Metric
-                        label="Lượt mượn"
-                        value={analyticsKpi.current.loans.toLocaleString('vi-VN')}
-                        delta={analyticsKpi.previous ? percentDelta(analyticsKpi.current.loans, analyticsKpi.previous.loans, true) : null}
-                        compareLabel={compareLabel}
-                        detail={`Trung bình ${borrowTrend.average.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} lượt mỗi ${unitLabel}`}
-                      />
-                      <Metric
-                        label="Lượt trả"
-                        value={analyticsKpi.current.returns.toLocaleString('vi-VN')}
-                        delta={analyticsKpi.previous ? percentDelta(analyticsKpi.current.returns, analyticsKpi.previous.returns, true) : null}
-                        compareLabel={compareLabel}
-                        detail="Số phiếu có sách được trả trong kỳ"
-                      />
-                      <Metric
-                        label="Phiếu quá hạn hiện tại"
-                        value={analyticsKpi.overdue ? analyticsKpi.overdue.total_overdue_loans.toLocaleString('vi-VN') : '—'}
-                        detail={analyticsKpi.overdue && analyticsKpi.overdue.total_overdue_loans > 0
-                          ? `Trung bình trễ ${analyticsKpi.overdue.average_overdue_days.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ngày. Số hiện tại, không theo kỳ`
-                          : 'Số hiện tại, không theo kỳ'}
-                      />
-                      <Metric
-                        label="Tiền phạt chưa thu"
-                        value={analyticsKpi.fines ? formatCompactCurrency(Number(analyticsKpi.fines.total_unpaid)) : '—'}
-                        detail={analyticsKpi.fines
-                          ? `${Number(analyticsKpi.fines.unpaid_count).toLocaleString('vi-VN')} khoản. Số hiện tại, không theo kỳ`
-                          : 'Số hiện tại, không theo kỳ'}
-                      />
-                    </dl>
+                  ) : report.error ? (
+                    <p className="p-5 text-sm text-muted-foreground">Số liệu kỳ báo cáo chưa khả dụng.</p>
                   ) : (
                     <dl className="grid grid-cols-1 divide-y divide-border @xl:grid-cols-2 @xl:divide-y-0 @4xl:grid-cols-4 [&>*]:border-border @xl:[&>*:nth-child(even)]:border-l @xl:[&>*:nth-child(n+3)]:border-t @4xl:[&>*:nth-child(3)]:border-l @4xl:[&>*:nth-child(n+3)]:border-t-0">
                       <Metric
                         label="Lượt mượn"
                         value={current.total.toLocaleString('vi-VN')}
-                        delta={canCompare ? percentDelta(current.total, previous.total, true) : null}
+                        delta={previous ? percentDelta(current.total, previous.total, true) : null}
                         compareLabel={compareLabel}
                         detail={`Trung bình ${borrowTrend.average.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} lượt mỗi ${unitLabel}`}
                       />
                       <Metric
                         label="Tỷ lệ đã trả"
-                        value={`${Math.round(current.returnRate)}%`}
-                        delta={canCompare && previous.total > 0 ? pointDelta(current.returnRate, previous.returnRate, true) : null}
+                        value={`${Math.round(returnRate)}%`}
+                        delta={previous && previous.total > 0 ? pointDelta(returnRate, previousReturnRate, true) : null}
                         compareLabel={compareLabel}
                         detail={`${current.returned.toLocaleString('vi-VN')} trên ${current.total.toLocaleString('vi-VN')} phiếu mượn trong kỳ`}
                       />
                       <Metric
-                        label="Phiếu quá hạn"
+                        label="Còn quá hạn"
                         value={current.overdue.toLocaleString('vi-VN')}
-                        delta={canCompare ? percentDelta(current.overdue, previous.overdue, false) : null}
+                        delta={previous ? percentDelta(current.overdue, previous.overdue, false) : null}
                         compareLabel={compareLabel}
                         detail={current.total ? `${((current.overdue / current.total) * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% số phiếu mượn trong kỳ` : undefined}
                       />
                       <Metric
                         label="Tiền phạt phát sinh"
                         value={formatCompactCurrency(current.fineAmount)}
-                        delta={canCompare ? percentDelta(current.fineAmount, previous.fineAmount, false) : null}
+                        delta={previous ? percentDelta(current.fineAmount, previous.fineAmount, false) : null}
                         compareLabel={compareLabel}
                         detail={current.fineAmount ? `${formatCurrency(current.fineAmount)}, đã tất toán ${formatShare(current.settledAmount, current.fineAmount)}` : undefined}
                       />
@@ -868,7 +659,7 @@ export function ReportsPage() {
               <section aria-labelledby="activity-heading" className="scroll-mt-4 space-y-3">
                 <h2 id="activity-heading" className="font-display text-[20px] font-semibold tracking-tight text-foreground">Hoạt động theo {unitLabel}</h2>
                 <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-2">
-                  {!borrowDenied && (
+                  {!borrowDenied && !report.error && (
                     <Panel
                       title="Lượt mượn"
                       summary={borrowLoading ? undefined : borrowTrend.peak.count > 0
@@ -897,7 +688,7 @@ export function ReportsPage() {
                     title="Luồng kho"
                     summary={loading ? undefined : movementTrend.hasAny
                       ? <>Nhập <span className="font-semibold text-foreground">{movementTrend.totalIn.toLocaleString('vi-VN')}</span>, xuất <span className="font-semibold text-foreground">{movementTrend.totalOut.toLocaleString('vi-VN')}</span>, chênh lệch <span className="font-semibold text-foreground">{(movementTrend.totalIn - movementTrend.totalOut).toLocaleString('vi-VN', { signDisplay: 'exceptZero' })}</span> cuốn</>
-                      : `${books.length.toLocaleString('vi-VN')} đầu sách trong catalog`}
+                      : bookCount === undefined ? undefined : `${bookCount.toLocaleString('vi-VN')} đầu sách trong catalog`}
                     legend={<div className="flex flex-wrap items-center gap-x-4 gap-y-1"><LegendItem color={INBOUND_COLOR} label="Nhập kho, trả sách" /><LegendItem color={OUTBOUND_COLOR} label="Xuất kho, cho mượn" /></div>}
                   >
                     {loading ? (
@@ -921,7 +712,7 @@ export function ReportsPage() {
                 </div>
               </section>
 
-              {!borrowDenied && (
+              {!borrowDenied && !report.error && (
                 <section aria-labelledby="books-fines-heading" className="scroll-mt-4 space-y-3">
                   <h2 id="books-fines-heading" className="font-display text-[20px] font-semibold tracking-tight text-foreground">Sách và tiền phạt</h2>
                   <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-5">
@@ -950,7 +741,7 @@ export function ReportsPage() {
 
                     <Panel
                       title="Tiền phạt theo trạng thái"
-                      summary={borrowLoading || fineBreakdown.total === 0 ? undefined : <>Còn phải thu <span className="font-semibold text-foreground">{formatCurrency(outstanding)}</span>{analyticsOnly ? ' (số hiện tại, không theo kỳ)' : ''}</>}
+                      summary={borrowLoading || fineBreakdown.total === 0 ? undefined : <>Còn phải thu <span className="font-semibold text-foreground">{formatCurrency(current.outstanding)}</span> từ các khoản phát sinh trong kỳ</>}
                       className="@4xl:col-span-2"
                     >
                       {borrowLoading ? (
@@ -964,7 +755,7 @@ export function ReportsPage() {
                               <span
                                 key={row.status}
                                 className="h-full first:rounded-l-full last:rounded-r-full"
-                                style={{ width: `${(row.amount / fineBreakdown.total) * 100}%`, minWidth: row.amount > 0 ? 4 : 0, background: FINE_STATUS_COLORS[row.status] }}
+                                style={{ width: `${fineBreakdown.total ? (row.amount / fineBreakdown.total) * 100 : 0}%`, minWidth: row.amount > 0 ? 4 : 0, background: FINE_STATUS_COLORS[row.status] }}
                                 title={`${FINE_STATUS_LABELS[row.status]}: ${formatCurrency(row.amount)}`}
                               />
                             ))}
@@ -996,24 +787,24 @@ export function ReportsPage() {
                 </section>
               )}
 
-              {!borrowDenied && !analyticsOnly && (
+              {canReadDetails && (
                 <section aria-labelledby="detail-heading" className="scroll-mt-4 space-y-3">
                   <h2 id="detail-heading" className="font-display text-[20px] font-semibold tracking-tight text-foreground">Chi tiết và xuất file</h2>
                   <Tabs value={detailTab} onValueChange={(value) => setDetailTab(value as 'loans' | 'fines')} className="@container gap-0 overflow-hidden rounded-2xl border border-border bg-card">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
                       <TabsList className="h-9">
                         <TabsTrigger value="loans" className="px-3 text-[13px]">
-                          Phiếu mượn <span className="ml-1 tabular-nums text-muted-foreground">{searchedLoans.length.toLocaleString('vi-VN')}</span>
+                          Phiếu mượn <span className="ml-1 tabular-nums text-muted-foreground">{loanTotal?.toLocaleString('vi-VN') ?? '—'}</span>
                         </TabsTrigger>
                         <TabsTrigger value="fines" className="px-3 text-[13px]">
-                          Khoản phạt <span className="ml-1 tabular-nums text-muted-foreground">{searchedFines.length.toLocaleString('vi-VN')}</span>
+                          Khoản phạt <span className="ml-1 tabular-nums text-muted-foreground">{fineTotal?.toLocaleString('vi-VN') ?? '—'}</span>
                         </TabsTrigger>
                       </TabsList>
                       <div className="flex items-center gap-2">
-                        <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={loading}>
+                        <Button size="sm" variant="outline" onClick={() => void exportDetails('csv')} disabled={exporting || !canExportDetails}>
                           <FileSpreadsheet className="h-3.5 w-3.5" /> Xuất CSV
                         </Button>
-                        <Button size="sm" variant="outline" onClick={handleExportPdf} disabled={loading}>
+                        <Button size="sm" variant="outline" onClick={() => void exportDetails('pdf')} disabled={exporting || !canExportDetails}>
                           <FileText className="h-3.5 w-3.5" /> Xuất PDF
                         </Button>
                       </div>
@@ -1023,18 +814,16 @@ export function ReportsPage() {
                     </p>
 
                     <TabsContent value="loans" className="mt-0">
-                      {loading ? (
+                      <div className="border-b border-border px-5 py-3">
+                        <FilterBar searchValue={loanQuery} onSearchChange={setLoanQuery} searchPlaceholder="Tìm theo mã phiếu hoặc tên khách hàng..." />
+                      </div>
+                      {loanRequest.loading || loanTerm !== loanQuery.trim() ? (
                         <div className="p-5"><Skeleton className="h-[200px] w-full" /></div>
-                      ) : filteredLoans.length === 0 ? (
-                        <div className="p-5"><EmptyState variant="no-data" title="Không có phiếu mượn" description="Chưa có dữ liệu mượn/trả trong khoảng thời gian này." /></div>
+                      ) : loanRequest.error ? (
+                        <p className="p-5 text-sm text-muted-foreground" role="alert">Không tải được danh sách: {loanRequest.error}</p>
+                      ) : !loanTotal ? (
+                        <div className="p-5"><EmptyState variant={loanTerm ? 'no-results' : 'no-data'} title="Không tìm thấy phiếu mượn" description="Thử đổi bộ lọc hoặc kỳ báo cáo." /></div>
                       ) : (
-                        <>
-                          <div className="border-b border-border px-5 py-3">
-                            <FilterBar searchValue={loanQuery} onSearchChange={setLoanQuery} searchPlaceholder="Tìm theo mã phiếu hoặc tên khách hàng..." />
-                          </div>
-                          {searchedLoans.length === 0 ? (
-                            <EmptyState variant="no-results" title="Không tìm thấy phiếu mượn" description="Thử một mã phiếu hoặc tên khách hàng khác." />
-                          ) : (
                             <>
                               <table className="w-full table-fixed">
                                 <thead>
@@ -1070,24 +859,20 @@ export function ReportsPage() {
                               </table>
                               {renderTablePagination(loansCurrentPage, loansTotalPages, setLoansPage)}
                             </>
-                          )}
-                        </>
                       )}
                     </TabsContent>
 
                     <TabsContent value="fines" className="mt-0">
-                      {loading ? (
+                      <div className="border-b border-border px-5 py-3">
+                        <FilterBar searchValue={fineQuery} onSearchChange={setFineQuery} searchPlaceholder="Tìm theo tên khách hàng..." />
+                      </div>
+                      {fineRequest.loading || fineTerm !== fineQuery.trim() ? (
                         <div className="p-5"><Skeleton className="h-[200px] w-full" /></div>
-                      ) : filteredFines.length === 0 ? (
-                        <div className="p-5"><EmptyState variant="no-data" title="Không có khoản phạt" description="Chưa có dữ liệu phạt trong khoảng thời gian này." /></div>
+                      ) : fineRequest.error ? (
+                        <p className="p-5 text-sm text-muted-foreground" role="alert">Không tải được danh sách: {fineRequest.error}</p>
+                      ) : !fineTotal ? (
+                        <div className="p-5"><EmptyState variant={fineTerm ? 'no-results' : 'no-data'} title="Không tìm thấy khoản phạt" description="Thử đổi bộ lọc hoặc kỳ báo cáo." /></div>
                       ) : (
-                        <>
-                          <div className="border-b border-border px-5 py-3">
-                            <FilterBar searchValue={fineQuery} onSearchChange={setFineQuery} searchPlaceholder="Tìm theo tên khách hàng..." />
-                          </div>
-                          {searchedFines.length === 0 ? (
-                            <EmptyState variant="no-results" title="Không tìm thấy khoản phạt" description="Thử một tên khách hàng khác." />
-                          ) : (
                             <>
                               <table className="w-full table-fixed">
                                 <thead>
@@ -1117,8 +902,6 @@ export function ReportsPage() {
                               </table>
                               {renderTablePagination(finesCurrentPage, finesTotalPages, setFinesPage)}
                             </>
-                          )}
-                        </>
                       )}
                     </TabsContent>
                   </Tabs>

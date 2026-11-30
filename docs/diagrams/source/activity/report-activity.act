@@ -1,0 +1,642 @@
+# Sơ đồ hoạt động UML của báo cáo (Hình 3.2-3.10). Cú pháp: scripts/diagrams/diagram-design/activity_report.py
+# Nguồn đối chiếu (28/11/2026): borrow-service reservation.controller.js, loan.controller.js;
+#   auth-service auth.controller.js, lib/email-otp.js; ai-service main.py (_two_round_lookup, assistant,
+#   _finalize_assistant_turn), isbn_rounds.py, book_ocr/service.py, book_ocr/config.py;
+#   inventory-service purchase-order.controller.js, procurement-document.service.js, order-request.controller.js,
+#   outbound.controller.js, transfer-receiving.service.js, transfer-discrepancy.service.js,
+#   stock-audit.controller.js, stock-audit-count.service.js
+
+# ---------------------------------------------------------------- 3.2
+== 3.2 a activity-02a-reservation w=1,1.35,1 lanes=Khách hàng|Hệ thống|Thủ thư
+title Đặt giữ và chuẩn bị sách
+s 0 0 start
+a1 0 1 act Chọn sách, kho nhận và gửi yêu cầu đặt giữ
+a2 1 2 act Kiểm tra hội viên, giới hạn và giữ tồn kho
+d1 1 3 dec
+x1 0 3 act:170 Nhận thông báo từ chối
+f1 0 4 end
+a3 1 4 act Tạo phiếu đặt giữ chờ xử lý
+d2 1 5 dec
+x2 1:-82 6 act:128 Giải phóng tồn, báo lỗi
+f2 1:-82 7 end
+t1 2 6 act Xác nhận đặt giữ
+m1 2 7 merge
+t2 2 8 act:180 Lấy sách, nhập kệ đã lấy, đánh dấu sẵn sàng
+d3 1 9 dec
+a4 1 10 act Cấp mã nhận sách, thông báo khách hàng
+c 1 11 conn A
+s -> a1
+a1 -> a2
+a2 -> d1
+d1 -> x1 L>R [bị từ chối]
+x1 -> f1
+d1 -> a3 [đã giữ tồn]
+a3 -> d2
+d2 -> x2 L>T [ghi lỗi]
+x2 -> f2
+d2 -> t1 R>T [đã tạo]
+t1 -> m1
+m1 -> t2
+t2 -> d3
+d3 -> m1 R>R x=740 [kệ sai]
+d3 -> a4 [kệ hợp lệ]
+a4 -> c
+
+== 3.2 b activity-02b-pickup-return w=1,1.35,1 lanes=Khách hàng|Hệ thống|Thủ thư
+title Nhận sách, trả sách và tính phí phạt
+c 0 0 conn A
+d4 0 1 dec
+x3 1 1 act:180 Hủy phiếu, nhả tồn đã giữ
+f3 1 2 end
+k1 0 3 act Xuất trình mã nhận sách
+t3 2 4 act Quét mã nhận sách
+d5 1 5 dec
+x4 0 5 act:170 Nhận báo mã không hợp lệ
+f4 0 6 end
+a5 1 6 act Chuyển tồn đã giữ thành đang mượn, tạo phiếu mượn
+k2 0 7 act Nhận sách, sau đó đem trả
+t4 2 8 act Ghi tình trạng và kệ trả từng cuốn
+a6 1 9 act Nhập lại sách (trừ sách mất), đóng phiếu mượn
+d6 1 10 dec
+a7 1 11 act:180 Tạo phí phạt, thông báo khách hàng
+m2 1 12 merge
+f5 1 13 end
+c -> d4
+d4 -> x3 R>L [hủy, quá hạn]
+x3 -> f3
+d4 -> k1 [đến đúng hạn]
+k1 -> t3
+t3 -> d5
+d5 -> x4 L>R [mã sai]
+x4 -> f4
+d5 -> a5 [mã hợp lệ]
+a5 -> k2
+k2 -> t4
+t4 -> a6
+a6 -> d6
+d6 -> a7 [trễ, hỏng, mất]
+d6 -> m2 R>R x=510 [không vi phạm]
+a7 -> m2
+m2 -> f5
+
+# ---------------------------------------------------------------- 3.3
+== 3.3 a activity-03a-purchase-order lanes=Nhân viên kho|Quản lý|Hệ thống|Nhà cung cấp
+title Yêu cầu mua và đơn đặt hàng
+s 0 0 start
+a1 0 1 act Lập yêu cầu mua hàng
+d1 1 2 dec
+x1 0 2 act:140 Nhận thông báo từ chối
+f1 0 3 end
+a2 1 3 act Chuyển thành đơn hoặc lập đơn mới, gửi duyệt
+d2 1 4 dec
+x2 2 4 act:130 Ghi đơn bị từ chối
+f2 2 5 end
+a3 1 5 act Gửi đơn cho nhà cung cấp
+a4 2 6 act Lưu lần gửi, hiển thị đơn
+m1 3 7 merge
+a5 3 8 act:160 Đề xuất số lượng và đơn giá
+d3 1 9 dec
+a6 2 10 act Cập nhật đơn: nhà cung cấp đã xác nhận
+c 2 11 conn A
+s -> a1
+a1 -> d1
+d1 -> x1 L>R [từ chối]
+x1 -> f1
+d1 -> a2 [duyệt]
+a2 -> d2
+d2 -> x2 R>L [từ chối]
+x2 -> f2
+d2 -> a3 [được duyệt]
+a3 -> a4
+a4 -> m1
+m1 -> a5
+a5 -> d3
+d3 -> m1 R>R x=742 [từ chối đề xuất]
+d3 -> a6 [chấp thuận]
+a6 -> c
+
+== 3.3 b activity-03b-invoice-delivery lanes=Nhân viên kho|Quản lý|Hệ thống|Nhà cung cấp
+title Hóa đơn và phiếu giao hàng
+c 3 0 conn A
+m2 3 1 merge
+a7 3 2 act:160 Lập và phát hành hóa đơn
+d4 1 3 dec
+a8 3 4 act:160 Lập phiếu giao hàng theo hóa đơn
+c2 3 5 conn B
+c -> m2
+m2 -> a7
+a7 -> d4
+d4 -> m2 R>R x=742 [từ chối kèm lý do]
+d4 -> a8 [duyệt]
+a8 -> c2
+
+== 3.3 c activity-03c-goods-receipt lanes=Nhân viên kho|Quản lý|Hệ thống|Nhà cung cấp
+title Nhập kho, xử lý chênh lệch và xếp kệ
+c 3 0 conn B
+m3 1 1 merge
+a9 1 2 act Liên kết sách, lập phiếu nhập, giao kiểm đếm
+a10 0 3 act Kiểm đếm số giao, hỏng, từ chối
+a11 1 4 act Ghi sổ phiếu nhập
+a12 2 5 act Cộng tồn, ghi biến động, cập nhật đơn
+d5 2 6 dec
+a13 2 7 act:150 Lập biên bản chênh lệch
+m4 2 8 merge
+d6 2 9 dec
+a17 3 9 act:150 Lập phiếu giao đợt tiếp theo
+a14 2 10 act Đưa hàng vào danh sách chờ xếp kệ
+a15 0 11 act Quét vị trí và sách, xác nhận xếp kệ
+a16 2 12 act Cập nhật tồn theo vị trí
+f 2 13 end
+c -> m3
+m3 -> a9
+a9 -> a10
+a10 -> a11
+a11 -> a12
+a12 -> d5
+d5 -> a13 lp=l [có chênh lệch]
+d5 -> m4 R>R x=558 [khớp]
+a13 -> m4
+m4 -> d6
+d6 -> a17 R>L [còn đợt]
+a17 -> m3 R>R x=744
+d6 -> a14 [đã giao đủ]
+a14 -> a15
+a15 -> a16
+a16 -> f
+
+# ---------------------------------------------------------------- 3.4
+== 3.4 - activity-04-ai-cataloging w=1,1,1.5,1 lanes=Quản lý|Dịch vụ AI|Nguồn dữ liệu sách|Dịch vụ kho
+title Biên mục sách có hỗ trợ AI
+s 0 0 start
+a1 0 1 act Nhập hoặc quét mã ISBN
+a2 1 2 act Chuẩn hóa và kiểm tra mã
+d1 1 3 dec
+a3 2 4 act:200 Hỏi lần lượt từng nguồn đến khi nhận diện sách
+d2 2 5 dec
+m0 0 5 merge
+a4 0 6 act Nhập thông tin thủ công
+f1 0 7 end
+fk 2 6 fork:200
+p1 2:-60 7 act:112 Hỏi thêm nguồn thư mục
+p2 2:60 7 act:112 Hỏi thêm nhà sách, web
+jn 2 8 join:200
+a5 1 9 act Hợp nhất bằng chứng theo trường, sinh tóm tắt
+a7 3 10 act Tạo bản nháp đối soát, kiểm tra trùng
+a8 0 11 act Duyệt từng trường, xử lý trùng và áp dụng
+a10 3 12 act Ghi trường được chấp nhận trong một giao dịch
+f2 3 13 end
+s -> a1
+a1 -> a2
+a2 -> d1
+d1 -> m0 L>T [mã sai]
+d1 -> a3 [hợp lệ]
+a3 -> d2
+d2 -> m0 L>R [không tìm thấy]
+m0 -> a4
+a4 -> f1
+d2 -> fk [nhận diện được]
+fk -> p1
+fk -> p2
+p1 -> jn
+p2 -> jn
+jn -> a5
+a5 -> a7
+a7 -> a8
+a8 -> a10
+a10 -> f2
+
+# ---------------------------------------------------------------- 3.5
+== 3.5 a activity-05a-assistant-plan w=1,1.45,1,1 lanes=Quản lý|Trợ lý AI|Mô hình ngôn ngữ|Dịch vụ dữ liệu
+title Tiếp nhận câu hỏi và thu thập dữ liệu
+s 0 0 start
+a1 0 1 act Đặt câu hỏi bằng tiếng Việt
+d1 1 2 dec
+x1 0 2 act:130 Bị từ chối truy cập
+f1 0 3 end
+a2 1 3 act Nạp hội thoại, lập kế hoạch theo luật
+d2 1 4 dec
+x2 0 4 act:130 Nhận câu hỏi làm rõ
+f2 0 5 end
+a3 3 5 act Chạy song song các công cụ theo quyền người hỏi
+c 3 6 conn A
+s -> a1
+a1 -> d1
+d1 -> x1 L>R [sai vai trò]
+x1 -> f1
+d1 -> a2 [đủ vai trò]
+a2 -> d2
+d2 -> x2 L>R [chưa rõ ý]
+x2 -> f2
+d2 -> a3 [đủ rõ]
+a3 -> c
+
+== 3.5 b activity-05b-assistant-answer w=1,1.45,1,1 lanes=Quản lý|Trợ lý AI|Mô hình ngôn ngữ|Dịch vụ dữ liệu
+title Soạn và kiểm chứng câu trả lời
+c 3 0 conn A
+m1 1 1 merge
+a4 2 2 act Soạn câu trả lời từ bằng chứng
+d3 1 3 dec
+a5 3 4 act:140 Chạy thêm công cụ
+x3 0 4 act:140 Báo trợ lý chưa khả dụng
+f3 0 5 end
+a6 1 5 act Kiểm chứng số liệu và cách diễn đạt
+d4 1 6 dec
+a7 2 7 act Sinh lại một lần
+m2 1 8 merge
+d5 1 9 dec
+a8 1 10 act:180 Thay bằng câu trả lời dựng từ dữ liệu
+m3 1 11 merge
+a9 1 12 act Trả lời kèm bằng chứng, lưu hội thoại
+c2 1 13 conn B
+c -> m1
+m1 -> a4
+a4 -> d3
+d3 -> a5 R>T [cần thêm dữ liệu]
+a5 -> m1 R>R x=744
+d3 -> x3 L>T [mô hình lỗi]
+x3 -> f3
+d3 -> a6 [đủ dữ liệu]
+a6 -> d4
+d4 -> a7 R>T [có vấn đề]
+d4 -> m2 L>L x=196 [đạt]
+a7 -> m2 B>R
+m2 -> d5
+d5 -> a8 [còn mâu thuẫn]
+d5 -> m3 R>R x=410 [đạt]
+a8 -> m3
+m3 -> a9
+a9 -> c2
+
+== 3.5 c activity-05c-assistant-action w=1,1.3,1 lanes=Quản lý|Trợ lý AI|Dịch vụ nghiệp vụ
+title Đề xuất và xác nhận hành động
+c 1 0 conn B
+d6 1 1 dec
+f4 0 1 end
+a10 1 2 act Tạo hành động chờ xác nhận, hạn 10 phút
+d7 0 3 dec
+a11 1 3 act:160 Đánh dấu đã hủy
+f5 1 4 end
+a12 1 5 act Kiểm tra thời hạn và quyền hiện tại
+d8 1 6 dec
+x5 0 6 act:160 Nhận thông báo từ chối
+f6 0 7 end
+a13 2 7 act Thực hiện thao tác bằng quyền người dùng
+d9 1 8 dec
+a14 1:-76 9 act:116 Ghi thất bại
+a15 1:76 9 act:116 Ghi đã thực hiện
+m4 1 10 merge
+a16 1 11 act Thông báo kết quả cho người dùng
+f7 1 12 end
+c -> d6
+d6 -> f4 L>R [không có việc an toàn]
+d6 -> a10 [có việc cần làm]
+a10 -> d7
+d7 -> a11 R>L [hủy]
+a11 -> f5
+d7 -> a12 B>L [xác nhận]
+a12 -> d8
+d8 -> x5 L>R [hết hạn, thiếu quyền]
+x5 -> f6
+d8 -> a13 [hợp lệ]
+a13 -> d9
+d9 -> a14 L>T [lỗi]
+d9 -> a15 R>T [xong]
+a14 -> m4 B>L
+a15 -> m4 B>R
+m4 -> a16
+a16 -> f7
+
+# ---------------------------------------------------------------- 3.6
+== 3.6 a activity-06a-register w=1,1.4,0.8 lanes=Người dùng|Hệ thống|Dịch vụ thư
+title Đăng ký và xác minh email
+s 0 0 start
+m1 0 1 merge
+a1 0 2 act:190 Nhập thông tin đăng ký
+a2 1 3 act Kiểm tra dữ liệu, trùng email và tên đăng nhập
+d1 1 4 dec
+a3 1 5 act Tạo tài khoản chờ xác minh và hồ sơ khách hàng
+d2 1 6 dec
+x1 0 6 act:170 Nhận báo lỗi, tài khoản bị hủy
+f1 0 7 end
+m2 1 7 merge
+a4 1 8 act Tạo mã OTP 6 số, hạn 5 phút
+a5 2 9 act Gửi mã đến email
+m3 0 10 merge
+a6 0 11 act:190 Nhập mã hoặc yêu cầu mã mới
+d3 1 12 dec
+a7 1 13 act Kích hoạt tài khoản
+c 1 14 conn A
+s -> m1
+m1 -> a1
+a1 -> a2
+a2 -> d1
+d1 -> m1 L>L x=22 [không hợp lệ]
+d1 -> a3 [hợp lệ]
+a3 -> d2
+d2 -> x1 L>R [tạo hồ sơ lỗi]
+x1 -> f1
+d2 -> m2 [thành công]
+m2 -> a4
+a4 -> a5
+a5 -> m3
+m3 -> a6
+a6 -> d3
+d3 -> m2 R>R x=548 [xin mã mới]
+d3 -> m3 L>L x=22 [sai, còn lượt]
+d3 -> a7 [đúng, còn hạn]
+a7 -> c
+
+== 3.6 b activity-06b-login w=1,1.4,0.8 lanes=Người dùng|Hệ thống|Dịch vụ thư
+title Đăng nhập và xác thực hai lớp
+c 0 0 conn A
+m4 0 1 merge
+a8 0 2 act:190 Nhập tên đăng nhập và mật khẩu
+d4 1 3 dec
+x2 2 3 act:140 Từ chối đăng nhập
+f2 2 4 end
+d5 1 4 dec
+a9 1 5 act:200 Tạo mã OTP đăng nhập, chưa cấp phiên
+a10 2 6 act Gửi mã đến email
+m5 0 7 merge
+a11 0 8 act:190 Nhập mã OTP
+d6 1 9 dec
+x3 2 9 act:140 Đóng phiên xác thực
+f3 2 10 end
+a12 1 10 act:200 Kiểm tra lại trạng thái tài khoản
+d7 1 11 dec
+x4 2 11 act:140 Từ chối đăng nhập
+f4 2 12 end
+m6 1 12 merge
+a13 1 13 act Cấp phiên đăng nhập
+f5 1 14 end
+c -> m4
+m4 -> a8
+a8 -> d4
+d4 -> m4 L>L x=22 [sai, dưới 5 lần]
+d4 -> x2 R>L [khóa, sai lần 5]
+x2 -> f2
+d4 -> d5 [đúng mật khẩu]
+d5 -> m6 L>L x=250 [không cần OTP]
+d5 -> a9 [cần OTP]
+a9 -> a10
+a10 -> m5
+m5 -> a11
+a11 -> d6
+d6 -> m5 L>L x=22 [sai, còn lượt]
+d6 -> x3 R>L [hết lượt]
+x3 -> f3
+d6 -> a12 [mã đúng]
+a12 -> d7
+d7 -> x4 R>L [đã khóa]
+x4 -> f4
+d7 -> m6 [hoạt động]
+m6 -> a13
+a13 -> f5
+
+# ---------------------------------------------------------------- 3.7
+== 3.7 a activity-07a-outbound-request lanes=Quản lý|Nhân viên kho|Hệ thống
+title Tạo và duyệt yêu cầu xuất kho
+s 0 0 start
+m1 0 1 merge
+a1 0 2 act Tạo yêu cầu xuất kho
+d1 2 3 dec
+a2 2 4 act Lưu phiếu chờ duyệt
+m2 0 5 merge
+d2 0 6 dec
+x1 2 6 act:150 Hủy phiếu
+f1 2 7 end
+d3 2 8 dec
+a3 2 9 act:190 Duyệt phiếu, tạo công việc lấy hàng
+c 2 10 conn A
+s -> m1
+m1 -> a1
+a1 -> d1
+d1 -> m1 R>R x=740 [thiếu tồn]
+d1 -> a2 [đủ tồn]
+a2 -> m2
+m2 -> d2
+d2 -> x1 R>L [từ chối]
+x1 -> f1
+d2 -> d3 B>L [duyệt]
+d3 -> m2 R>R x=740 [hết tồn]
+d3 -> a3 [còn đủ tồn]
+a3 -> c
+
+== 3.7 b activity-07b-picking lanes=Quản lý|Nhân viên kho|Hệ thống
+title Lấy hàng và lấy bù
+c 2 0 conn A
+m0 1 1 merge
+a4 1 2 act Nhận việc, quét vị trí đang đứng
+m3 1 3 merge
+a5 1 4 act:200 Quét kệ, sách và nhập số lượng
+d4 2 5 dec
+a6 2 6 act:180 Chuyển sách sang vị trí xuất
+d5 1 7 dec
+a7 2 8 act:180 Tạo phiếu lấy bù từ khai báo thiếu
+c2 1 9 conn B
+c -> m0
+m0 -> a4
+a4 -> m3
+m3 -> a5
+a5 -> d4
+d4 -> m3 R>R x=724 [quét sai]
+d4 -> a6 [quét đúng]
+a6 -> d5
+d5 -> m3 L>L x=262 [còn dòng]
+d5 -> a7 R>T [thiếu hàng]
+a7 -> m0 R>R x=740
+d5 -> c2 [lấy đủ]
+
+== 3.7 c activity-07c-pack-ship lanes=Quản lý|Nhân viên kho|Hệ thống
+title Đóng gói và xác nhận xuất kho
+c 1 0 conn B
+m3 1 1 merge
+a8 1 2 act:200 Quét sách và quay video đóng gói
+d6 2 3 dec
+a9 2 4 act Hoàn tất đóng gói
+m4 1 5 merge
+a10 1 6 act:200 Quét mã phiếu, xác nhận xuất kho
+d7 2 7 dec
+a11 2 8 act Trừ tồn, ghi lịch sử, hoàn tất phiếu
+f 2 9 end
+c -> m3
+m3 -> a8
+a8 -> d6
+d6 -> m3 L>L x=252 [chưa đạt]
+d6 -> a9 lp=l [đủ, miễn video]
+a9 -> m4
+m4 -> a10
+a10 -> d7
+d7 -> m4 L>L x=252 [chưa đủ]
+d7 -> a11 [đủ điều kiện]
+a11 -> f
+
+# ---------------------------------------------------------------- 3.8
+== 3.8 a activity-08a-transfer-ship lanes=Quản lý|Nhân viên kho nguồn|Hệ thống|Nhân viên kho đích
+title Tạo, duyệt và gửi hàng
+s 0 0 start
+m1 0 1 merge
+a1 0 2 act Tạo yêu cầu chuyển kho
+d1 2 3 dec
+a2 2 4 act Lưu phiếu yêu cầu
+d2 0 5 dec
+x1 2 5 act:130 Hủy phiếu
+f1 2 6 end
+a3 2 7 act Duyệt phiếu, tạo danh sách lấy hàng
+a4 1 8 act Lấy hàng như xuất kho (UC26)
+a5 1 9 act Quét mã phiếu, xác nhận gửi đi
+a6 2 10 act Trừ tồn nguồn, chuyển sang đang vận chuyển, tạo phiếu nhập
+c 2 11 conn A
+s -> m1
+m1 -> a1
+a1 -> d1
+d1 -> m1 R>R x=610 [thiếu hàng]
+d1 -> a2 [đủ hàng]
+a2 -> d2
+d2 -> x1 R>L [từ chối]
+x1 -> f1
+d2 -> a3 B>L [duyệt]
+a3 -> a4
+a4 -> a5
+a5 -> a6
+a6 -> c
+
+== 3.8 b activity-08b-transfer-receive lanes=Quản lý|Nhân viên kho nguồn|Hệ thống|Nhân viên kho đích
+title Nhận hàng, xử lý chênh lệch và xếp kệ
+c 3 0 conn A
+a7 3 1 act Kiểm đếm số giao, hỏng, từ chối
+a8 2 2 act Ghi sổ nhận hàng đạt, cách ly hàng lỗi
+fk 2:92 3 fork:240
+d3 2 4 dec
+a9 0 5 act Xử lý từng dòng chênh lệch kèm lý do
+a10 3 5 act:150 Xếp kệ hàng đạt (UC25)
+m2 2 6 merge
+jn 2:92 7 join:240
+f 2:60 8 end
+c -> a7
+a7 -> a8
+a8 -> fk
+fk -> d3
+fk -> a10
+d3 -> a9 L>T [có chênh lệch]
+d3 -> m2 [khớp]
+a9 -> m2 B>L
+m2 -> jn
+a10 -> jn
+jn -> f
+
+# ---------------------------------------------------------------- 3.9
+== 3.9 a activity-09a-stocktake-count w=1,1,1.15 lanes=Quản lý|Nhân viên kho|Hệ thống
+title Lập phiếu và kiểm đếm
+s 0 0 start
+m1 0 1 merge
+a1 0 2 act:190 Lập phiếu kiểm kê (kho, các vị trí)
+d1 2 3 dec
+a2 2 4 act Chốt số hệ thống, khóa vị trí
+a3 0 5 act Phân công người đếm
+m2 1 6 merge
+a4 1 7 act:200 Đếm mù, nhập số từng dòng
+a5 1 8 act Nộp phiếu kiểm đếm
+d2 2 9 dec
+c 2 10 conn A
+s -> m1
+m1 -> a1
+a1 -> d1
+d1 -> m1 L>L x=22 [vị trí bận hoặc trống]
+d1 -> a2 [hợp lệ]
+a2 -> a3
+a3 -> m2
+m2 -> a4
+a4 -> a5
+a5 -> d2
+d2 -> m2 L>L x=250 [còn dòng chưa đếm]
+d2 -> c [đã đếm đủ]
+
+== 3.9 b activity-09b-stocktake-review w=1,1,1.15 lanes=Quản lý|Nhân viên kho|Hệ thống
+title Xét duyệt phiếu kiểm kê
+c 0 0 conn A
+m3 0 1 merge
+a6 0 2 act Xem bảng chênh lệch
+d3 0 3 dec
+b1 1 3 act:170 Đếm lại và nộp phiếu
+d5 0 4 dec
+c1 2 4 act:170 Mở khóa, đánh dấu đã hủy
+f1 2 5 end
+d4 2 6 dec
+x2 2:-68 7 act:118 Báo xung đột, giữ chờ duyệt
+a9 2:68 7 act:118 Điều chỉnh tồn, mở khóa
+f2 2:-68 8 end
+f3 2:68 8 end
+c -> m3
+m3 -> a6
+a6 -> d3
+d3 -> b1 R>L [đếm lại]
+b1 -> m3 R>R x=486
+d3 -> d5 [không đếm lại]
+d5 -> c1 R>L [hủy phiếu]
+c1 -> f1
+d5 -> d4 [duyệt]
+d4 -> x2 L>T [vướng sách đang giữ]
+d4 -> a9 R>T [hợp lệ]
+x2 -> f2
+a9 -> f3
+
+# ---------------------------------------------------------------- 3.10
+== 3.10 a activity-10a-ocr-read w=1,1,1.5 lanes=Quản lý|Hệ thống|Dịch vụ AI
+title Tải ảnh và đọc thông tin
+s 0 0 start
+a1 0 1 act Mở màn hình nhập sách bằng ảnh
+d1 1 2 dec
+x1 0 2 act:140 Tra ISBN hoặc nhập tay
+f1 0 3 end
+m1 0 4 merge
+a2 0 5 act Chọn 1-3 ảnh và bấm quét
+d2 2 6 dec
+x2 1 6 act:150 Từ chối yêu cầu quét
+f2 1 7 end
+a3 2 7 act Đọc trường thư mục từ ảnh
+d3 2 8 dec
+x3 0 9 act Báo lỗi, chuyển sang nhập tay
+f3 0 10 end
+fk 2 9 fork:280
+p1 2:-72 10 act:132 Tra cứu theo ISBN nếu đọc được
+p2 2:72 10 act:132 Kiểm tra lại bằng mô hình thứ hai
+jn 2 11 join:280
+c 2 12 conn A
+s -> a1
+a1 -> d1
+d1 -> x1 L>R [đang tắt]
+x1 -> f1
+d1 -> m1 [đang bật]
+m1 -> a2
+a2 -> d2
+d2 -> m1 R>R x=742 [ảnh lỗi]
+d2 -> x2 L>R [thiếu quyền]
+x2 -> f2
+d2 -> a3 [hợp lệ]
+a3 -> d3
+d3 -> x3 L>T [không đọc được]
+x3 -> f3
+d3 -> fk [đọc được]
+fk -> p1
+fk -> p2
+p1 -> jn
+p2 -> jn
+jn -> c
+
+== 3.10 b activity-10b-ocr-review w=1,1,1.5 lanes=Quản lý|Hệ thống|Dịch vụ AI
+title Đối chiếu, duyệt và lưu sách
+c 2 0 conn A
+a4 1 1 act Gán trạng thái, tự điền trường an toàn
+m2 0 2 merge
+a5 0 3 act:180 Xử lý xung đột, trùng lặp, bấm Lưu
+d4 1 4 dec
+a6 1 5 act Lưu sách vào danh mục (số lượng 0)
+f4 1 6 end
+c -> a4
+a4 -> m2
+m2 -> a5
+a5 -> d4
+d4 -> m2 L>L x=16 [còn việc bắt buộc]
+d4 -> a6 [đã xử lý đủ]
+a6 -> f4

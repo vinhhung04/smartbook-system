@@ -107,11 +107,75 @@ function buildManifest(sql) {
   };
 }
 
+// The books scripts/build-catalog-expansion.mjs adds (data/catalog-expansion-books.json), with the
+// same stable ids and SKUs it derives - so the simulation borrows the whole live catalog, not only
+// the enrichment dump (the 28 expansion titles had no loans at all before 2026-11-30).
+const EXPANSION_PATH = path.resolve(__dirname, '../../../../data/catalog-expansion-books.json');
+
+function expansionUuid(key) {
+  const hex = require('crypto').createHash('sha1').update(`smartbook-expansion:${key}`).digest('hex').slice(0, 32).split('');
+  hex[12] = '5';
+  hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  const h = hex.join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+
+function expansionKey(b) {
+  return b.isbn ? b.isbn : `tiki-${b.tiki_id}`;
+}
+
+function expansionBooks(list, known, knownIsbns) {
+  return list
+    // the expansion SQL skips a book whose ISBN is already in the catalog (Dế Mèn, Truyện Kiều ...)
+    .filter((b) => !(b.isbn && knownIsbns.has(b.isbn)))
+    // a title with no list price has unit_cost 0: nothing to buy or evaluate (analytics' synthetic world)
+    .filter((b) => b.list_price > 0)
+    .map((b) => {
+      const key = expansionKey(b);
+      return {
+        id: expansionUuid(`book:${key}`),
+        book_code: null,
+        title: b.title,
+        description: b.description || null,
+        page_count: b.page_count ?? null,
+        categories: [b.category_slug || 'chua-phan-loai'],
+        authors: b.authors || [],
+        variants: [{ id: expansionUuid(`variant:${key}`), sku: b.isbn ? `IMPORT-${b.isbn}` : `TIKI-${b.tiki_id}` }],
+      };
+    })
+    .filter((b) => !known.has(b.variants[0].sku));
+}
+
+/** ISBNs of the enrichment dump's variants (the expansion SQL never re-adds one of them). */
+function enrichmentIsbns(sql) {
+  return new Set(parseInserts(sql, 'book_variants').map((v) => v.isbn13).filter(Boolean));
+}
+
+/** unit_cost per expansion variant, as build-catalog-expansion.mjs writes it: 70 % of the list price. */
+function expansionUnitCosts(list) {
+  return new Map(list.filter((b) => b.list_price)
+    .map((b) => [expansionUuid(`variant:${expansionKey(b)}`), Math.round(b.list_price * 0.7)]));
+}
+
+function withExpansion(manifest, list, knownIsbns = new Set()) {
+  const known = new Set(manifest.books.flatMap((b) => b.variants.map((v) => v.sku)));
+  const books = [...manifest.books, ...expansionBooks(list, known, knownIsbns)]
+    .sort((x, y) => (x.book_code || x.id).localeCompare(y.book_code || y.id));
+  return { ...manifest, source: `${manifest.source} + data/catalog-expansion-books.json`, books };
+}
+
 if (require.main === module) {
-  const manifest = buildManifest(fs.readFileSync(SQL_PATH, 'utf8'));
+  const sql = fs.readFileSync(SQL_PATH, 'utf8');
+  let manifest = buildManifest(sql);
+  if (fs.existsSync(EXPANSION_PATH)) {
+    manifest = withExpansion(manifest, JSON.parse(fs.readFileSync(EXPANSION_PATH, 'utf8')), enrichmentIsbns(sql));
+  }
   fs.writeFileSync(OUT_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
   const variantCount = manifest.books.reduce((n, b) => n + b.variants.length, 0);
   console.log(`[catalog] ${manifest.books.length} books, ${variantCount} borrowable variants, ${manifest.categories.length} categories -> ${OUT_PATH}`);
 }
 
-module.exports = { buildManifest, parseInserts, splitValues, SQL_PATH };
+module.exports = {
+  buildManifest, parseInserts, splitValues, SQL_PATH, EXPANSION_PATH, withExpansion, expansionUuid, enrichmentIsbns,
+  expansionUnitCosts,
+};

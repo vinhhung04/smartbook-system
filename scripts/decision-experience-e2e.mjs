@@ -106,9 +106,9 @@ await conversation('budget session', [
     assert.equal(delayed.kind, 'condition'); // a delay is shown for its impact, never ranked as an option
     assert.equal(s.least_risk_scenario, null);
   }],
-  ['priority warehouse: funding what-if for Kho Ha Noi inside the manager\'s scope', ([, , , , , f]) => {
-    assert.equal(simArgs(f).priority_warehouse, 'Kho Ha Noi');
-    assert.ok(sim(f).scenarios.some((x) => x.priority_warehouse === 'Kho Ha Noi'));
+  ['priority warehouse: funding what-if for Kho Hà Nội inside the manager\'s scope', ([, , , , , f]) => {
+    assert.equal(simArgs(f).priority_warehouse, 'Kho Hà Nội');
+    assert.ok(sim(f).scenarios.some((x) => x.priority_warehouse === 'Kho Hà Nội'));
   }],
   ['no purchase order or draft was proposed on its own', (answers) => {
     assert.ok(answers.every((r) => !r.body?.pending_action));
@@ -140,9 +140,9 @@ await conversation('trend follow-ups', ['Lượt mượn tháng này thế nào?
   }],
 ]);
 
-await conversation('warehouse follow-up', ['Kho HCM Chinh có bao nhiêu sách dưới ngưỡng?', 'Còn kho Hà Nội?'], [
+await conversation('warehouse follow-up', ['Kho HCM Chính có bao nhiêu sách dưới ngưỡng?', 'Còn kho Hà Nội?'], [
   ['“còn kho Hà Nội?” re-asks the same question for Ha Noi', ([, b]) => {
-    assert.ok((b.body.tools_used || []).some((t) => t.name === 'get_warehouse_low_stock_items' && (t.arguments || {}).warehouse === 'Kho Ha Noi'));
+    assert.ok((b.body.tools_used || []).some((t) => t.name === 'get_warehouse_low_stock_items' && (t.arguments || {}).warehouse === 'Kho Hà Nội'));
   }],
 ]);
 

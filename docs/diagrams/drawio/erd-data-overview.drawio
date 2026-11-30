@@ -1,0 +1,151 @@
+<mxfile host="localhost">
+  <diagram id="wfa15gjx-40hc" name="Page-1">
+    <mxGraphModel dx="2178" dy="1096" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="auth" parent="1" style="swimlane;startSize=24;fillColor=#ffffff;strokeColor=#2F5597;fontColor=#1F2937;fontStyle=1;fontSize=12;fontFamily=Arial;rounded=1;arcSize=4;whiteSpace=wrap;html=1;" value="auth_db (Auth Service)" vertex="1">
+          <mxGeometry height="185" width="250" x="20" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" parent="auth" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;users&lt;/b&gt;" vertex="1">
+          <mxGeometry height="40" width="96" x="12" y="36" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" parent="auth" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;roles · permissions&lt;/b&gt;&lt;br&gt;user_roles · role_permissions" vertex="1">
+          <mxGeometry height="58" width="110" x="128" y="36" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" parent="auth" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;user_warehouse_scopes&lt;/b&gt;" vertex="1">
+          <mxGeometry height="40" width="120" x="12" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" parent="auth" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;email_otp_challenges&lt;/b&gt;" vertex="1">
+          <mxGeometry height="48" width="93" x="145" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="ai" parent="1" style="swimlane;startSize=24;fillColor=#ffffff;strokeColor=#2F5597;fontColor=#1F2937;fontStyle=1;fontSize=12;fontFamily=Arial;rounded=1;arcSize=4;whiteSpace=wrap;html=1;" value="ai_db (AI Service)" vertex="1">
+          <mxGeometry height="185" width="250" x="285" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" parent="ai" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Hội thoại&lt;/b&gt;: ai_conversations · ai_messages · ai_pending_actions" vertex="1">
+          <mxGeometry height="40" width="230" x="10" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="ai" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Tri thức&lt;/b&gt;: ai_documents · ai_document_chunks (vector)" vertex="1">
+          <mxGeometry height="56" width="112" x="10" y="82" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="ai" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;ai_cover_embeddings&lt;/b&gt; (vector ảnh bìa)" vertex="1">
+          <mxGeometry height="56" width="112" x="128" y="82" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="ai" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Đệm, hạn mức&lt;/b&gt;: ai_isbn_lookup_cache · ai_inference_leases" vertex="1">
+          <mxGeometry height="32" width="230" x="10" y="144" as="geometry" />
+        </mxCell>
+        <mxCell id="mon" parent="1" style="swimlane;startSize=24;fillColor=#ffffff;strokeColor=#2F5597;fontColor=#1F2937;fontStyle=1;fontSize=12;fontFamily=Arial;rounded=1;arcSize=4;whiteSpace=wrap;html=1;" value="monitoring_db (Monitoring)" vertex="1">
+          <mxGeometry height="185" width="230" x="550" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" parent="mon" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Sự cố&lt;/b&gt;: system_incidents · system_incident_events" vertex="1">
+          <mxGeometry height="40" width="210" x="10" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="m2" parent="mon" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Cảnh báo&lt;/b&gt;: alert_policies · alert_channel_configs · alert_deliveries" vertex="1">
+          <mxGeometry height="44" width="210" x="10" y="84" as="geometry" />
+        </mxCell>
+        <mxCell id="m3" parent="mon" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Thông báo&lt;/b&gt;: system_notifications" vertex="1">
+          <mxGeometry height="34" width="210" x="10" y="138" as="geometry" />
+        </mxCell>
+        <mxCell id="inv" parent="1" style="swimlane;startSize=24;fillColor=#ffffff;strokeColor=#2F5597;fontColor=#1F2937;fontStyle=1;fontSize=12;fontFamily=Arial;rounded=1;arcSize=4;whiteSpace=wrap;html=1;" value="inventory_db (Inventory Service)" vertex="1">
+          <mxGeometry height="300" width="470" x="20" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="i1" parent="inv" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Danh mục sách&lt;/b&gt;&lt;br&gt;books · book_variants (ấn bản)&lt;br&gt;authors · publishers · categories" vertex="1">
+          <mxGeometry height="64" width="210" x="12" y="36" as="geometry" />
+        </mxCell>
+        <mxCell id="i2" parent="inv" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Kho và tồn kho&lt;/b&gt;&lt;br&gt;warehouses · locations · stock_balances&lt;br&gt;stock_movements · stock_reservations" vertex="1">
+          <mxGeometry height="64" width="200" x="258" y="36" as="geometry" />
+        </mxCell>
+        <mxCell id="i3" parent="inv" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Mua hàng và nhận hàng&lt;/b&gt;&lt;br&gt;suppliers · purchase_requests · purchase_orders&lt;br&gt;supplier_delivery_invoices · goods_receipts" vertex="1">
+          <mxGeometry height="72" width="210" x="12" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="i4" parent="inv" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Xuất kho, chuyển kho, kiểm kê&lt;/b&gt;&lt;br&gt;outbound_orders · picking_tasks · packing_tasks&lt;br&gt;transfer_orders · stock_audits · staff_tasks" vertex="1">
+          <mxGeometry height="72" width="200" x="258" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="i5" parent="inv" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Đối soát metadata&lt;/b&gt;: metadata_reconciliation_drafts · duplicate_review_drafts" vertex="1">
+          <mxGeometry height="46" width="210" x="12" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="bor" parent="1" style="swimlane;startSize=24;fillColor=#ffffff;strokeColor=#2F5597;fontColor=#1F2937;fontStyle=1;fontSize=12;fontFamily=Arial;rounded=1;arcSize=4;whiteSpace=wrap;html=1;" value="borrow_db (Borrow Service)" vertex="1">
+          <mxGeometry height="300" width="205" x="575" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" parent="bor" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Bạn đọc, hội viên&lt;/b&gt;&lt;br&gt;customers · membership_plans · customer_memberships" vertex="1">
+          <mxGeometry height="50" width="181" x="12" y="36" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" parent="bor" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Lưu thông&lt;/b&gt;&lt;br&gt;loan_reservations · loan_transactions · loan_items · loan_renewals" vertex="1">
+          <mxGeometry height="56" width="181" x="12" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" parent="bor" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Phí phạt, thanh toán&lt;/b&gt;&lt;br&gt;fines · fine_payment_intents · fine_payments · customer_accounts" vertex="1">
+          <mxGeometry height="56" width="181" x="12" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" parent="bor" style="rounded=1;arcSize=8;fillColor=#E8F0FA;strokeColor=#2F5597;fontColor=#1F2937;fontSize=10;fontFamily=Arial;spacing=4;whiteSpace=wrap;html=1;" value="&lt;b&gt;Tương tác&lt;/b&gt;: book_reviews · book_wishlists · availability_alerts · customer_notifications" vertex="1">
+          <mxGeometry height="48" width="181" x="12" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" parent="1" style="text;align=left;verticalAlign=top;fontSize=9;fontFamily=Arial;fontColor=#1F2937;fillColor=#FFF8E1;strokeColor=#B7950B;spacing=6;whiteSpace=wrap;html=1;" value="Mũi tên liền: khóa ngoại trong cùng CSDL. Mũi tên nét đứt: tham chiếu logic giữa các service, không có khóa ngoại (ngoài các đường vẽ, các cột *_user_id ở inventory_db và ai_db tham chiếu users; customers gắn với users qua email). Mũi tên chấm cam: sự kiện RabbitMQ. Mỗi CSDL còn có integration_outbox/inbox và bảng nhật ký; Analytics Service không có CSDL riêng, đọc inventory_db và borrow_db bằng kết nối chỉ đọc." vertex="1">
+          <mxGeometry height="44" width="760" x="20" y="553" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="i1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#374151;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="i2" value="ấn bản">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="i3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#374151;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.25;entryY=1;html=1;" target="i2" value="nhập kho">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="i4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#374151;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.6;entryY=1;html=1;" target="i2" value="xuất, chuyển">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="b1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#374151;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="b2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#374151;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#374151;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1;exitY=0.4;entryX=0;entryY=0.4;html=1;" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#374151;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="a3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="x1" edge="1" parent="1" source="a3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#2F5597;dashed=1;endArrow=open;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;fontColor=#2F5597;exitX=0.5;exitY=1;entryX=0.45;entryY=0;html=1;" target="i2" value="warehouse_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="92" y="222" />
+              <mxPoint x="368" y="222" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="x2" edge="1" parent="1" source="c3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#2F5597;dashed=1;endArrow=open;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;fontColor=#2F5597;exitX=0.5;exitY=1;entryX=0.75;entryY=0;html=1;" target="i1" value="variant_id, book_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="469" y="234" />
+              <mxPoint x="190" y="234" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="x3" edge="1" parent="1" source="b2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#2F5597;dashed=1;endArrow=open;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;fontColor=#2F5597;exitX=0;exitY=0.4;entryX=1;entryY=0.15;html=1;" target="i2" value="variant_id,&lt;br&gt;warehouse_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="555" y="367" />
+              <mxPoint x="555" y="291" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="x4" edge="1" parent="1" source="b4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#2F5597;dashed=1;endArrow=open;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;fontColor=#2F5597;exitX=0;exitY=0.3;entryX=1;entryY=0.85;html=1;" target="i1" value="book_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="505" y="499" />
+              <mxPoint x="505" y="471" />
+              <mxPoint x="260" y="471" />
+              <mxPoint x="260" y="335" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="x5" edge="1" parent="1" source="i4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#B45309;dashed=1;dashPattern=1 3;strokeWidth=2;endArrow=block;endFill=1;fontSize=9;fontFamily=Arial;labelBackgroundColor=#ffffff;fontColor=#B45309;exitX=1;exitY=0.5;entryX=0;entryY=0.75;html=1;" target="b4" value="sự kiện tồn kho&lt;br&gt;(RabbitMQ)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="530" y="421" />
+              <mxPoint x="530" y="521" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

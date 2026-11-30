@@ -73,18 +73,31 @@ const INSERT_ORDER = [
   'loan_renewals', 'fines', 'fine_payments', 'book_wishlists', 'book_reviews', 'availability_alerts',
 ];
 
+async function liveVariantSkus(url) {
+  const { PrismaClient } = require('@prisma/client');
+  const inventory = new PrismaClient({ datasources: { db: { url } } });
+  try {
+    const rows = await inventory.$queryRawUnsafe(
+      'SELECT v.sku FROM book_variants v JOIN books b ON b.id = v.book_id WHERE v.is_active AND b.is_active');
+    return new Set(rows.map((r) => r.sku));
+  } finally {
+    await inventory.$disconnect();
+  }
+}
+
 async function remapFromInventory(catalog, url) {
   const { PrismaClient } = require('@prisma/client');
   const inventory = new PrismaClient({ datasources: { db: { url } } });
   try {
     const variants = await inventory.$queryRawUnsafe('SELECT id::text AS id, sku FROM book_variants');
     const books = await inventory.$queryRawUnsafe('SELECT id::text AS id, book_code FROM books');
-    const warehouses = await inventory.$queryRawUnsafe("SELECT id::text AS id FROM warehouses WHERE is_active ORDER BY code");
+    const warehouses = await inventory.$queryRawUnsafe("SELECT id::text AS id, code FROM warehouses WHERE is_active ORDER BY code");
     return remapCatalog(catalog, {
       variantIdBySku: new Map(variants.map((v) => [v.sku, v.id])),
       bookIdByCode: new Map(books.filter((b) => b.book_code).map((b) => [b.book_code, b.id])),
       liveBookIds: new Set(books.map((b) => b.id)),
       warehouseIds: warehouses.map((w) => w.id),
+      warehouseCodes: warehouses.map((w) => w.code),
     });
   } finally {
     await inventory.$disconnect();
@@ -124,7 +137,17 @@ async function main(argv = process.argv.slice(2)) {
 async function run({ dryRun, skipEvaluation, seed, setPrisma }) {
   let prisma = null;
   let plans;
-  const catalog = buildCatalog(seed);
+  // The AI rebalancing demo's titles (REBALANCE_DEMO_SKUS, see scripts/demo/refresh-demo-data.mjs) are
+  // never borrowed here: the demo needs them with no open loan and no stock at its warehouses.
+  const demoSkus = new Set((process.env.REBALANCE_DEMO_SKUS || '').split(',').map((s) => s.trim()).filter(Boolean));
+  const manifest = require('./catalog-manifest.json');
+  // Only titles still in the live catalog: a loan on a removed title is closed again by
+  // scripts/close-removed-title-loans.mjs, which filled the staff activity feed with
+  // CLOSE_REMOVED_TITLE_LINES rows after every refresh (2026-11-30).
+  const liveSkus = !dryRun && process.env.INVENTORY_DATABASE_URL ? await liveVariantSkus(process.env.INVENTORY_DATABASE_URL) : null;
+  const keep = (b) => !b.variants.some((v) => demoSkus.has(v.sku)) && (!liveSkus || b.variants.every((v) => liveSkus.has(v.sku)));
+  const catalog = buildCatalog(seed, { ...manifest, books: manifest.books.filter(keep) });
+  if (liveSkus) console.log(`[simulation] catalog: ${catalog.books.length} of ${manifest.books.length} manifest titles are live and lendable`);
 
   if (!dryRun) {
     const { PrismaClient } = require('@prisma/client');
@@ -138,7 +161,7 @@ async function run({ dryRun, skipEvaluation, seed, setPrisma }) {
     }
   }
 
-  console.log(`[simulation] seed=${seed} customers=${DEFAULTS.customerCount} months=${DEFAULTS.months} end=${DEFAULTS.end.toISOString()}${dryRun ? ' (dry run)' : ''}`);
+  console.log(`[simulation] seed=${seed} customers=${DEFAULTS.customerCount} months=${DEFAULTS.months} start=${DEFAULTS.start ? DEFAULTS.start.toISOString() : "end-months"} end=${DEFAULTS.end.toISOString()}${dryRun ? ' (dry run)' : ''}`);
   const t0 = Date.now();
   const dataset = generateDataset({ seed, customerCount: DEFAULTS.customerCount, months: DEFAULTS.months, end: DEFAULTS.end, plans, catalog });
   console.log(`[simulation] generated in ${Date.now() - t0} ms:`, JSON.stringify(Object.fromEntries(Object.entries(dataset.tables).map(([k, v]) => [k, v.length]))));

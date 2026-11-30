@@ -3,13 +3,11 @@ import { Archive, PackagePlus, RefreshCw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { WarehouseFilter } from '@/components/analytics/warehouse-filter';
+import { useWarehouseFilter } from '@/hooks/useWarehouseFilter';
 import {
   analyticsService,
-  type LateReturnRiskItem,
-  type ReservationNoShowRiskItem,
   type RiskModelData,
-  type WeedingSuggestionsData,
-  type ReorderSuggestionsData,
 } from '@/services/analytics';
 import { getApiErrorMessage } from '@/services/api';
 import { hasPermission } from '@/services/http-clients';
@@ -26,12 +24,70 @@ import { RiskWorkspace, type RiskDomainConfig } from '@/components/reorder-intel
 import { LATE_RETURN, NO_SHOW } from '@/components/reorder-intelligence/risk-domains';
 import type { PurchaseOrderPrefill } from './purchase-order-form';
 
+function useWarehouseAnalysis<T>(
+  warehouseId: string,
+  fetchData: (warehouseId?: string) => Promise<T>,
+  errorMessage: string,
+  enabled = true,
+  notifyError = false,
+) {
+  const latestRequest = useRef(0);
+  const [result, setResult] = useState<{
+    warehouseId: string;
+    data: T | null;
+    loading: boolean;
+    error: string | null;
+  } | null>(null);
+
+  const reload = useCallback(async () => {
+    const request = ++latestRequest.current;
+    setResult((previous) => ({
+      warehouseId,
+      data: previous?.warehouseId === warehouseId ? previous.data : null,
+      loading: true,
+      error: null,
+    }));
+    try {
+      const data = await fetchData(warehouseId || undefined);
+      if (request === latestRequest.current) setResult({ warehouseId, data, loading: false, error: null });
+    } catch (err) {
+      if (request !== latestRequest.current) return;
+      const error = getApiErrorMessage(err, errorMessage);
+      setResult((previous) => ({
+        warehouseId,
+        data: previous?.warehouseId === warehouseId ? previous.data : null,
+        loading: false,
+        error,
+      }));
+      if (notifyError) toast.error(error);
+    }
+  }, [warehouseId, fetchData, errorMessage, notifyError]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const scheduled = window.setTimeout(reload, 0);
+    return () => {
+      window.clearTimeout(scheduled);
+      latestRequest.current += 1;
+    };
+  }, [enabled, reload]);
+
+  // The previous warehouse's results must disappear as soon as the selection changes.
+  const current = enabled && result?.warehouseId === warehouseId ? result : null;
+  return { data: current?.data ?? null, loading: current?.loading ?? enabled, error: current?.error ?? null, reload };
+}
+
+const fetchWeeding = (warehouseId?: string) => analyticsService.getWeedingSuggestions({ warehouseId, days: 180, limit: 50 });
+const fetchLateReturn = (warehouseId?: string) => analyticsService.getLateReturnRisk({ warehouseId, limit: 100 });
+const fetchNoShow = (warehouseId?: string) => analyticsService.getReservationNoShowRisk({ warehouseId, limit: 100 });
+
 export function ReorderSuggestionsPage() {
   const navigate = useNavigate();
   const canCreatePo = canAccess(authService.getCurrentUser(), ROUTE_ACCESS.purchaseWrite);
   // Borrow-domain risk models are gated by analytics.borrow.read; accounts without it get 403.
   const canViewBorrowRisk = hasPermission('analytics.borrow.read');
   const [searchParams] = useSearchParams();
+  const { warehouses, warehouseId, setWarehouseId } = useWarehouseFilter(analyticsService.getWarehouseOptions);
   // /dashboard's AI risk block links straight to a risk tab with ?tab=.
   const [activeTab, setActiveTab] = useState<DomainId>(() => {
     const requested = searchParams.get('tab');
@@ -41,101 +97,25 @@ export function ReorderSuggestionsPage() {
   const [days, setDays] = useState(30);
   const [limit, setLimit] = useState(20);
   const [budgetVnd, setBudgetVnd] = useState<number | ''>('');
-  const [data, setData] = useState<ReorderSuggestionsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [weeding, setWeeding] = useState<WeedingSuggestionsData | null>(null);
-  const [weedingLoading, setWeedingLoading] = useState(true);
-  const [weedingError, setWeedingError] = useState<string | null>(null);
-
-  const [lateReturn, setLateReturn] = useState<RiskModelData<LateReturnRiskItem> | null>(null);
-  const [lateReturnLoading, setLateReturnLoading] = useState(true);
-  const [lateReturnError, setLateReturnError] = useState<string | null>(null);
-
-  const [noShow, setNoShow] = useState<RiskModelData<ReservationNoShowRiskItem> | null>(null);
-  const [noShowLoading, setNoShowLoading] = useState(true);
-  const [noShowError, setNoShowError] = useState<string | null>(null);
-
-  // Only the latest request may update the page: changing the budget, period or
-  // limit while an analysis is running must not let the older answer land last.
-  const latestRequest = useRef(0);
-  const loadData = useCallback(async () => {
-    const request = ++latestRequest.current;
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await analyticsService.getReorderSuggestions({
-        days,
-        priority: 'ALL',
-        limit,
-        budgetVnd: budgetVnd === '' ? undefined : budgetVnd,
-      });
-      if (request === latestRequest.current) setData(response);
-    } catch (err) {
-      if (request !== latestRequest.current) return;
-      const message = getApiErrorMessage(err, 'Không thể tải gợi ý nhập thêm sách');
-      setError(message);
-      toast.error(message);
-    } finally {
-      if (request === latestRequest.current) setLoading(false);
-    }
-  }, [days, limit, budgetVnd]);
-
-  const loadWeedingSuggestions = useCallback(async () => {
-    try {
-      setWeedingLoading(true);
-      setWeedingError(null);
-      const response = await analyticsService.getWeedingSuggestions({ days: 180, limit: 50 });
-      setWeeding(response);
-    } catch (err) {
-      setWeedingError(getApiErrorMessage(err, 'Không thể tải danh sách sách nên thanh lý'));
-    } finally {
-      setWeedingLoading(false);
-    }
-  }, []);
-
-  const loadLateReturnRisk = useCallback(async () => {
-    try {
-      setLateReturnLoading(true);
-      setLateReturnError(null);
-      const response = await analyticsService.getLateReturnRisk({ limit: 100 });
-      setLateReturn(response);
-    } catch (err) {
-      setLateReturnError(getApiErrorMessage(err, 'Không thể tải dữ liệu rủi ro trả trễ'));
-    } finally {
-      setLateReturnLoading(false);
-    }
-  }, []);
-
-  const loadNoShowRisk = useCallback(async () => {
-    try {
-      setNoShowLoading(true);
-      setNoShowError(null);
-      const response = await analyticsService.getReservationNoShowRisk({ limit: 100 });
-      setNoShow(response);
-    } catch (err) {
-      setNoShowError(getApiErrorMessage(err, 'Không thể tải dữ liệu rủi ro bỏ lỡ đặt chỗ'));
-    } finally {
-      setNoShowLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
-
-  useEffect(() => {
-    void loadWeedingSuggestions();
-  }, [loadWeedingSuggestions]);
-
-  useEffect(() => {
-    if (canViewBorrowRisk) void loadLateReturnRisk();
-  }, [canViewBorrowRisk, loadLateReturnRisk]);
-
-  useEffect(() => {
-    if (canViewBorrowRisk) void loadNoShowRisk();
-  }, [canViewBorrowRisk, loadNoShowRisk]);
+  const fetchReorder = useCallback((id?: string) => analyticsService.getReorderSuggestions({
+    warehouseId: id,
+    days,
+    priority: 'ALL',
+    limit,
+    budgetVnd: budgetVnd === '' ? undefined : budgetVnd,
+  }), [days, limit, budgetVnd]);
+  const { data, loading, error, reload: loadData } = useWarehouseAnalysis(
+    warehouseId, fetchReorder, 'Không thể tải gợi ý nhập thêm sách', true, true,
+  );
+  const { data: weeding, loading: weedingLoading, error: weedingError, reload: loadWeedingSuggestions } = useWarehouseAnalysis(
+    warehouseId, fetchWeeding, 'Không thể tải danh sách sách nên thanh lý',
+  );
+  const { data: lateReturn, loading: lateReturnLoading, error: lateReturnError, reload: loadLateReturnRisk } = useWarehouseAnalysis(
+    warehouseId, fetchLateReturn, 'Không thể tải dữ liệu rủi ro trả trễ', canViewBorrowRisk,
+  );
+  const { data: noShow, loading: noShowLoading, error: noShowError, reload: loadNoShowRisk } = useWarehouseAnalysis(
+    warehouseId, fetchNoShow, 'Không thể tải dữ liệu rủi ro bỏ lỡ đặt chỗ', canViewBorrowRisk,
+  );
 
   const urgency = useMemo(
     () => countByUrgency(Array.isArray(data?.items) ? data.items : [], data?.range.leadTimeDays ?? 14),
@@ -284,6 +264,7 @@ export function ReorderSuggestionsPage() {
               Làm mới
             </Button>
           </div>
+          <WarehouseFilter warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} showSingle />
           <p className="text-[12px] text-muted-foreground" aria-live="polite">
             {activeLoading ? 'Đang cập nhật…' : activeGeneratedAt ? `Cập nhật ${formatDateTime(activeGeneratedAt)}` : ' '}
           </p>
@@ -298,6 +279,7 @@ export function ReorderSuggestionsPage() {
           <div ref={panelRef} id={panelId(activeTab)} role="tabpanel" aria-labelledby={tabId(activeTab)} tabIndex={-1} className="min-w-0 outline-none">
         {activeTab === 'reorder' && (
           <ReorderWorkspace
+            key={warehouseId}
             data={data}
             loading={loading}
             error={error}

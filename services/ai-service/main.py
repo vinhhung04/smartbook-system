@@ -4797,6 +4797,8 @@ async def _finalize_assistant_turn(
     # every check below - no business tool is called again.
     sheet = copilot_verification.build_sheet(collected_data, explanation, visualizations[0])
     answer, label_issues = copilot_faithfulness.strip_internal_labels(answer)
+    if copilot_rebalance_decision.results(collected_data):
+        answer = copilot_rebalance_decision.reader_text(answer)  # before the checks read it
     # The few-shot example's invented figures, copied into the answer (audit E-5).
     example_grounding = f"{json.dumps(collected_data, ensure_ascii=False, default=str)}\n{grounded_context}\n{message_text}"
     answer, _copied = copilot_response.strip_example_copies(answer, plan, example_grounding)
@@ -4896,6 +4898,8 @@ async def _finalize_assistant_turn(
             answer = RAW_JSON_REFUSAL
         answer, more_labels = copilot_faithfulness.strip_internal_labels(answer)
         label_issues += more_labels
+        if copilot_rebalance_decision.results(collected_data):
+            answer = copilot_rebalance_decision.reader_text(answer)
         answer, _copied = copilot_response.strip_example_copies(answer, plan, example_grounding)
         answer = copilot_response.enforce_brief(answer, plan)
         # the retried text is checked from scratch: every layer, every rule
@@ -4918,13 +4922,22 @@ async def _finalize_assistant_turn(
             retry_discarded = True
     permission_wrong = copilot_rebalance_decision.answer_issues(answer, collected_data)
     if permission_wrong:
-        # still wrong after the one retry: the sentence goes, the rest stays; a
-        # removed recommendation is replaced by the plan's own
+        # still wrong after the one retry: a wrong option figure is replaced by that option's
+        # own figures; any other sentence goes, the rest stays; a removed recommendation is
+        # replaced by the plan's own
         lead = (copilot_rebalance_decision.recommendation_sentence(collected_data)
-                if copilot_rebalance_decision.option_issues(" ".join(permission_wrong), collected_data) else None)
+                if copilot_rebalance_decision.option_issues(" ".join(permission_wrong), collected_data)
+                and not copilot_rebalance_decision.names_best(answer, collected_data) else None)
+        fixes = {**copilot_rebalance_decision.option_figure_replacements(answer, collected_data),
+                 **copilot_rebalance_decision.reason_replacements(answer, collected_data)}
+        for wrong_line, right_line in fixes.items():
+            answer = answer.replace(wrong_line, right_line)
+        permission_wrong = [s for s in permission_wrong if s not in fixes]
         answer = copilot_rebalance_decision.strip_sentences(answer, permission_wrong)
         if lead:
             answer = f"{lead}\n\n{answer}"
+    if copilot_rebalance_decision.results(collected_data):
+        answer = copilot_rebalance_decision.reader_text(answer)
     faith_status = "retried_passed" if retried else ("repaired" if label_issues or repairs else "passed")
     blocked = False
     withdrawn: list = []
@@ -4963,6 +4976,20 @@ async def _finalize_assistant_turn(
     copilot_verification.log_outcome(verification)
     if explanation is not None:
         explanation["language_flags"] = language_flags
+    written = copilot_rebalance_decision.system_answer(plan, collected_data) if answered_normally else None
+    if written:
+        # a rebalancing diagnosis / comparison is a list of the plan's own figures: the system
+        # writes it, so it can never disagree with the cards (see system_answer)
+        answer, withdrawn = written, []
+        # the checks above read the model's draft: only sentences still shown keep their flags (live 2026-11-29:
+        # "gọi một phương án là tối ưu" stayed on a system-written answer that never says it)
+        kept = copilot_verification.Report([c for c in report.claims if c.text and c.text in written], report.sheet)
+        verification = copilot_verification.summarize(
+            kept, copilot_verification.status_of(kept, repaired=False, fallback=False), repaired=[], retried=retried,
+            started=faith_started, semantic=semantic_info)
+        shown_issues = [i for i in semantic if i.phrase and i.phrase in written]
+        faithfulness = copilot_faithfulness.summarize(shown_issues, "warning" if shown_issues else "passed", retried,
+                                                      faith_started)
 
     pending_action_data = None
     if answered_normally and verification["safe_to_act"]:
@@ -4989,6 +5016,10 @@ async def _finalize_assistant_turn(
                              if re.search(_DRAFT_CONTRADICTIONS, s, re.IGNORECASE)])
         if note:  # the reply was written before the draft existed (see agent_planner.draft_note)
             answer = f"{answer.rstrip()}\n\n{note}"
+    if grounding_warning:
+        # the warning was computed on an earlier text (a draft reply is replaced by the draft
+        # itself, wrong lines are rewritten or dropped): it must describe the text shown
+        grounding_warning = _grounding_check(answer, collected_data, message_text, grounded_context, grounded_values)
 
     extras = copilot_response.build_extras(plan, collected_data, user_ctx, warehouses, now=viz_now, question=message_text,
                                            answer=answer, explanation=explanation, visualizations=visualizations)

@@ -18,6 +18,7 @@ COPY services/${SERVICE} services/${SERVICE}
 # Analytics evaluation tests share deterministic catalog/simulation helpers.
 COPY services/borrow-service/prisma/simulation services/borrow-service/prisma/simulation
 COPY data/smartbook_catalog_enrichment_seed.sql data/smartbook_catalog_enrichment_seed.sql
+COPY data/catalog-expansion-books.json data/catalog-expansion-books.json
 COPY data/smartbook_sample_seed.sql data/smartbook_sample_seed.sql
 WORKDIR /workspace/services/${SERVICE}
 RUN if [ -f prisma/schema.prisma ]; then pnpm exec prisma generate; fi

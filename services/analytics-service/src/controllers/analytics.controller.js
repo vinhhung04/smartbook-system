@@ -1,8 +1,10 @@
 const { inventoryPool, borrowPool, query, queryOne } = require('../lib/db');
 const { BORROW_TRENDS_SQL, borrowTrendsParams } = require('../lib/borrow-trends-query');
 const { inScope, canReadWarehouseScope } = require('../middlewares/warehouse-scope.middleware');
+const { canReadBorrowDesk } = require('../middlewares/auth.middleware');
 const {
   createHttpError,
+  parseDate,
   parseDateRange,
   parseGranularity,
   parseLimit,
@@ -128,6 +130,18 @@ function parseReorderDateRanges(queryParams) {
 function scopeParam(req) {
   return req.warehouseScope ? [...req.warehouseScope] : null;
 }
+
+const getWarehouseOptions = asyncHandler(async (req, res) => {
+  const data = await query(
+    inventoryPool,
+    `SELECT id::text AS id, code, name
+     FROM warehouses
+     WHERE ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
+     ORDER BY code, id`,
+    [scopeParam(req)],
+  );
+  res.json({ data });
+});
 
 // Borrow-domain figures (loans, reservations, fines) need analytics.borrow.read,
 // like /overdue-summary: a MANAGER does not hold it. A service-key
@@ -298,6 +312,110 @@ const getBorrowTrends = asyncHandler(async (req, res) => {
       reservations: number(row.reservations),
     })),
   });
+});
+
+// Half-open intervals keep midnight records in exactly one period. The same
+// warehouse and business-date filters are used by the circulation lists.
+const getBorrowReport = asyncHandler(async (req, res) => {
+  const from = parseDate(req.query.from, 'from');
+  const to = parseDate(req.query.to, 'to') || new Date();
+  const previousFrom = parseDate(req.query.previousFrom, 'previousFrom');
+  if ((from && from >= to) || (previousFrom && (!from || previousFrom >= from))) {
+    throw createHttpError(400, 'Khoảng thời gian báo cáo không hợp lệ');
+  }
+  const scope = scopeParam(req);
+  const allDeskWarehouses = !req.query.warehouseId && Boolean(canReadBorrowDesk(req.user));
+  const params = [from, to, previousFrom, scope];
+  const [loans, fines, top] = await Promise.all([
+    query(borrowPool, `
+      SELECT lt.borrow_date >= COALESCE($1::timestamptz, '-infinity') AS current,
+             to_char(lt.borrow_date AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day,
+             COUNT(*) AS total,
+             COUNT(*) FILTER (WHERE lt.status IN ('RETURNED', 'RETURNED_LATE')) AS returned,
+             COUNT(*) FILTER (WHERE lt.status = 'OVERDUE') AS overdue
+      FROM loan_transactions lt
+      WHERE ($4::uuid[] IS NULL OR lt.warehouse_id = ANY($4::uuid[]))
+        AND lt.borrow_date >= COALESCE($3::timestamptz, $1::timestamptz, '-infinity')
+        AND lt.borrow_date < $2::timestamptz
+      GROUP BY 1, 2
+      ORDER BY 2
+    `, params),
+    query(borrowPool, `
+      WITH scoped_fines AS (
+        SELECT f.id, f.status, f.amount, f.waived_amount,
+               f.issued_at >= COALESCE($1::timestamptz, '-infinity') AS current
+        FROM fines f
+        LEFT JOIN loan_items li ON li.id = f.loan_item_id
+        LEFT JOIN loan_transactions lt ON lt.id = li.loan_id
+        WHERE ($4::uuid[] IS NULL OR lt.warehouse_id = ANY($4::uuid[])
+               OR ($5::boolean AND f.loan_item_id IS NULL))
+          AND f.issued_at >= COALESCE($3::timestamptz, $1::timestamptz, '-infinity')
+          AND f.issued_at < $2::timestamptz
+      ), balances AS (
+        SELECT f.id, f.status, f.amount, f.current,
+               GREATEST(f.amount - COALESCE(f.waived_amount, 0) - COALESCE(SUM(p.amount), 0), 0) AS outstanding
+        FROM scoped_fines f LEFT JOIN fine_payments p ON p.fine_id = f.id
+        GROUP BY f.id, f.status, f.amount, f.waived_amount, f.current
+      )
+      SELECT current, status, COUNT(*) AS count, SUM(amount) AS amount,
+             SUM(outstanding) AS outstanding, SUM(amount - outstanding) AS settled
+      FROM balances
+      GROUP BY current, status
+    `, [...params, allDeskWarehouses]),
+    query(borrowPool, `
+      SELECT li.variant_id::text AS variant_id, COUNT(*) AS borrow_count
+      FROM loan_items li JOIN loan_transactions lt ON lt.id = li.loan_id
+      WHERE lt.borrow_date >= COALESCE($1::timestamptz, '-infinity')
+        AND lt.borrow_date < $2::timestamptz
+        AND ($3::uuid[] IS NULL OR lt.warehouse_id = ANY($3::uuid[]))
+      GROUP BY li.variant_id
+      ORDER BY COUNT(*) DESC, li.variant_id
+      LIMIT 24
+    `, [from, to, scope]),
+  ]);
+  const titles = await getTitlesByVariantIds(top.map((row) => row.variant_id));
+  const summarize = (isCurrent) => {
+    const totals = { total: 0, returned: 0, overdue: 0, fineAmount: 0, settledAmount: 0, outstanding: 0 };
+    for (const row of loans.filter((row) => row.current === isCurrent)) {
+      totals.total += number(row.total);
+      totals.returned += number(row.returned);
+      totals.overdue += number(row.overdue);
+    }
+    for (const row of fines.filter((row) => row.current === isCurrent)) {
+      totals.fineAmount += number(row.amount);
+      totals.settledAmount += number(row.settled);
+      totals.outstanding += number(row.outstanding);
+    }
+    return totals;
+  };
+  res.json({ data: {
+    current: summarize(true),
+    previous: previousFrom ? summarize(false) : null,
+    trend: loans.filter((row) => row.current).map((row) => ({ day: row.day, count: number(row.total) })),
+    fines: fines.filter((row) => row.current).map((row) => ({ status: row.status, count: number(row.count), amount: number(row.amount) })),
+    top: top.filter((row) => titles.has(row.variant_id)).slice(0, 8)
+      .map((row) => ({ key: row.variant_id, title: titles.get(row.variant_id), count: number(row.borrow_count) })),
+  } });
+});
+
+const getStockFlowReport = asyncHandler(async (req, res) => {
+  const from = parseDate(req.query.from, 'from');
+  const to = parseDate(req.query.to, 'to') || new Date();
+  if (from && from >= to) throw createHttpError(400, 'Khoảng thời gian báo cáo không hợp lệ');
+  const rows = await query(inventoryPool, `
+    SELECT to_char(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day,
+           COUNT(*) AS count,
+           SUM(quantity) FILTER (WHERE movement_type = 'RETURN'
+             OR (movement_type = 'INBOUND' AND from_location_id IS NULL)) AS inbound,
+           SUM(quantity) FILTER (WHERE movement_type IN ('OUTBOUND', 'BORROW')) AS outbound
+    FROM stock_movements
+    WHERE created_at >= COALESCE($1::timestamptz, '-infinity') AND created_at < $2::timestamptz
+      AND ($3::uuid[] IS NULL OR warehouse_id = ANY($3::uuid[]))
+    GROUP BY 1 ORDER BY 1
+  `, [from, to, scopeParam(req)]);
+  res.json({ data: rows.map((row) => ({
+    day: row.day, count: number(row.count), inbound: number(row.inbound), outbound: number(row.outbound),
+  })) });
 });
 
 const getTopBooks = asyncHandler(async (req, res) => {
@@ -1932,9 +2050,12 @@ const getReservationFunnel = asyncHandler(async (req, res) => {
 module.exports = {
   getDashboardKpis,
   getBorrowTrends,
+  getBorrowReport,
+  getStockFlowReport,
   getTopBooks,
   getOverdueSummary,
   getFineSummary,
+  getWarehouseOptions,
   getWarehouseStockRisk,
   getWarehouseStockItems,
   getReorderSuggestions,

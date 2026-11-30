@@ -166,7 +166,7 @@ WHERE v.is_active AND v.cover_image_url IS NOT NULL AND v.sku NOT IN (SELECT sku
 
 -- One posted manual receipt per site carries the opening stock.
 INSERT INTO goods_receipts (id, receipt_number, warehouse_id, source_type, status, received_at, note)
-SELECT md5('smartbook-expansion:receipt:' || w.code)::uuid, 'GR-OPEN-' || w.code, w.id, 'MANUAL', 'POSTED', '2026-10-19 08:00:00+07', 'Tồn kho mở đầu khi bổ sung danh mục và mạng lưới chi nhánh (dữ liệu demo).'
+SELECT md5('smartbook-expansion:receipt:' || w.code)::uuid, 'GR-OPEN-' || w.code, w.id, 'MANUAL', 'POSTED', '2026-01-02 08:00:00+07', 'Tồn kho mở đầu khi bổ sung danh mục và mạng lưới chi nhánh (dữ liệu demo).'
 FROM warehouses w WHERE w.code IN (SELECT DISTINCT site_code FROM sb_open_stock)
 ON CONFLICT DO NOTHING;
 
@@ -186,9 +186,9 @@ ON CONFLICT DO NOTHING;
 
 -- Ledger first; balances only grow by what this run actually posted.
 WITH posted AS (
-  INSERT INTO stock_movements (movement_number, movement_type, movement_status, warehouse_id, variant_id, to_location_id, quantity, unit_cost, reason_code, source_service, reference_type, reference_id, idempotency_key, metadata)
+  INSERT INTO stock_movements (movement_number, movement_type, movement_status, warehouse_id, variant_id, to_location_id, quantity, unit_cost, reason_code, source_service, reference_type, reference_id, idempotency_key, metadata, created_at)
   SELECT 'MOV-OPEN-' || upper(substr(md5(site_code || ':' || sku), 1, 12)), 'INBOUND', 'POSTED', warehouse_id, variant_id, location_id, qty, unit_cost, 'OPENING_STOCK', 'inventory-service', 'GOODS_RECEIPT', receipt_id,
-         'expansion-open:' || site_code || ':' || sku, jsonb_build_object('goods_receipt_item_id', line_id, 'movement_bucket', 'PUTAWAY')
+         'expansion-open:' || site_code || ':' || sku, jsonb_build_object('goods_receipt_item_id', line_id, 'movement_bucket', 'PUTAWAY'), '2026-01-02 08:00:00+07'
   FROM sb_open_lines
   ON CONFLICT DO NOTHING
   RETURNING warehouse_id, variant_id, to_location_id, quantity
@@ -199,6 +199,11 @@ ON CONFLICT (variant_id, location_id) DO UPDATE
   SET on_hand_qty = stock_balances.on_hand_qty + EXCLUDED.on_hand_qty,
       available_qty = stock_balances.available_qty + EXCLUDED.available_qty,
       updated_at = now();
+
+-- The opening stock predates the simulated year of activity (scripts/demo/refresh-demo-data.mjs),
+-- also for receipts an earlier version of this seed dated 2026-10-19.
+UPDATE goods_receipts SET received_at = '2026-01-02 08:00:00+07' WHERE receipt_number LIKE 'GR-OPEN-%' AND received_at > '2026-01-02 08:00:00+07';
+UPDATE stock_movements SET created_at = '2026-01-02 08:00:00+07' WHERE movement_number LIKE 'MOV-OPEN-%' AND created_at > '2026-01-02 08:00:00+07';
 
 COMMIT;
 `);

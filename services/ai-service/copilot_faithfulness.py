@@ -301,13 +301,20 @@ def _unsupported_causal(sentences: list[str], ctx: Context) -> list[Issue]:
 
 
 _OPTIMAL = re.compile(r"\b(toi uu nhat|phuong an toi uu|lua chon toi uu|tot nhat|hieu qua nhat|la toi uu|sang suot nhat)\b")
+# "tốt nhất về nghiệp vụ" is the rebalancing engine's ranked label, not a claim (live 2026-11-29)
+_ENGINE_LABEL = re.compile(r"\btot nhat ve nghiep vu\b")
+
+
+def without_engine_label(n: str) -> str:
+    """The normalized text with the engine label blanked out, positions kept."""
+    return _ENGINE_LABEL.sub(lambda m: " " * len(m.group()), n)
 
 
 def _unsupported_recommendation(sentences: list[str], ctx: Context) -> list[Issue]:
     out = []
     for s in sentences:
         n = normalize_text(s)
-        m = _OPTIMAL.search(n)
+        m = _OPTIMAL.search(without_engine_label(n))
         if not m or _negated(n, m.start()) or re.search(r"\b(khong co (phuong an|kich ban|lua chon) nao)\b", n):
             continue
         if ctx.ranked_best and any(name in n for name in ctx.ranked_best):

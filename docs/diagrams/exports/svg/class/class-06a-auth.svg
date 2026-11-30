@@ -1,0 +1,110 @@
+<svg viewBox="0 0 872 980" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="class-06a-auth-title class-06a-auth-desc">
+<title id="class-06a-auth-title">Sơ đồ lớp: xác thực và phân quyền</title>
+<desc id="class-06a-auth-desc">Sơ đồ lớp: xác thực và phân quyền, 13 lớp, 12 quan hệ.</desc>
+<defs>
+<marker id="class-06a-auth-open" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><polyline points="0 0, 9 4, 0 8" fill="none" stroke="#000000" stroke-width="1.1"/></marker>
+<marker id="class-06a-auth-diamond" markerWidth="14" markerHeight="8" refX="1" refY="4" orient="auto" markerUnits="userSpaceOnUse"><polygon points="1 4, 7 1, 13 4, 7 7" fill="#000000"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<path d="M 312 120 L 384 120" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 168 216 L 168 280" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 312 200 L 400 200 L 400 280" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 312 160 L 632 160 L 632 72 L 664 72" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 296 216 L 296 256 L 680 256 L 680 280" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 296 440 L 296 392 L 680 392 L 680 360" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 312 504 L 384 504" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 664 96 L 648 96 L 648 664 L 664 664" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 312 856 L 360 856 L 360 536 L 384 536" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 312 880 L 632 880 L 632 504 L 664 504" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 168 584 L 168 648" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<path d="M 312 568 L 400 568 L 400 648" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<rect x="32" y="32" width="280" height="184" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="32" width="280" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="172.0" y="52.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="172.0" y="69.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">AuthController</text>
+<text x="40" y="97" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">register()</text>
+<text x="40" y="114" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">login()</text>
+<text x="40" y="131" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">verifyLoginOtp()</text>
+<text x="40" y="148" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">verifyEmailOtp()</text>
+<text x="40" y="165" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">refresh()</text>
+<text x="40" y="182" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">logout()</text>
+<text x="40" y="199" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">changePassword()</text>
+<rect x="384" y="32" width="208" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="384" y="32" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="488.0" y="52.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="488.0" y="69.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">EmailOtpService</text>
+<text x="392" y="97" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">issue()</text>
+<text x="392" y="114" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">resend()</text>
+<text x="392" y="131" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">verify()</text>
+<rect x="664" y="32" width="176" height="80" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="664" y="32" width="176" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="752.0" y="52.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«repository»</text>
+<text x="752.0" y="69.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">OtpStore</text>
+<text x="672" y="97" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createPrismaOtpStore()</text>
+<rect x="32" y="280" width="280" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="280" width="280" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="172.0" y="300.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="172.0" y="317.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">EmailSender</text>
+<text x="40" y="345" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">deliverEmail()</text>
+<text x="40" y="362" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">isEmailConfigured()</text>
+<rect x="384" y="280" width="208" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="384" y="280" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="488.0" y="300.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="488.0" y="317.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">RefreshTokenService</text>
+<text x="392" y="345" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createRefreshTokenService()</text>
+<text x="392" y="362" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">hashToken()</text>
+<rect x="664" y="280" width="176" height="80" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="664" y="280" width="176" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="752.0" y="300.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="752.0" y="317.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">TokenRevocation</text>
+<text x="672" y="345" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">blacklistToken()</text>
+<rect x="32" y="440" width="280" height="144" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="440" width="280" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="172.0" y="460.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="172.0" y="477.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">IamController</text>
+<text x="40" y="505" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">listUsers()</text>
+<text x="40" y="522" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createUser()</text>
+<text x="40" y="539" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">updateUser()</text>
+<text x="40" y="556" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createRole()</text>
+<text x="40" y="573" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">updateRolePermissions()</text>
+<rect x="384" y="440" width="208" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="384" y="440" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="488.0" y="460.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«service»</text>
+<text x="488.0" y="477.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">WarehouseAssignment</text>
+<text x="392" y="505" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">planScopeUpdate()</text>
+<text x="392" y="522" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">assertCanManageTarget()</text>
+<text x="392" y="539" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">visibleRowsFor()</text>
+<rect x="664" y="440" width="176" height="80" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="664" y="440" width="176" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="752.0" y="460.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«entity»</text>
+<text x="752.0" y="477.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">UserWarehouseScope</text>
+<text x="672" y="505" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">access_level</text>
+<rect x="32" y="840" width="280" height="80" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="840" width="280" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="172.0" y="860.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«controller»</text>
+<text x="172.0" y="877.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">WarehouseAssignment Controller</text>
+<text x="40" y="905" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">createWarehouseAssignmentController()</text>
+<rect x="32" y="648" width="280" height="128" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="32" y="648" width="280" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="172.0" y="668.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«entity»</text>
+<text x="172.0" y="685.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">User</text>
+<text x="40" y="713" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">username</text>
+<text x="40" y="730" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">email</text>
+<text x="40" y="747" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">password_hash</text>
+<text x="40" y="764" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">status</text>
+<rect x="384" y="648" width="208" height="96" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="384" y="648" width="208" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="488.0" y="668.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«entity»</text>
+<text x="488.0" y="685.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Role</text>
+<text x="392" y="713" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">code</text>
+<text x="392" y="730" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">name</text>
+<rect x="664" y="648" width="176" height="112" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+<rect x="664" y="648" width="176" height="48" fill="#E8E8E8" stroke="#000000" stroke-width="1.2"/>
+<text x="752.0" y="668.0" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">«entity»</text>
+<text x="752.0" y="685.0" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">EmailOtpChallenge</text>
+<text x="672" y="713" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">code_hash</text>
+<text x="672" y="730" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">attempts</text>
+<text x="672" y="747" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">expires_at</text>
+<path d="M 32 958 H 68" fill="none" stroke="#000000" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#class-06a-auth-open)"/>
+<text x="76" y="962" fill="#000000" font-size="12" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">Phụ thuộc (sử dụng)</text>
+</svg>

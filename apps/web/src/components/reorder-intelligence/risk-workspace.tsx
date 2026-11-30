@@ -248,7 +248,7 @@ export function RiskWorkspace({ config, data, rows, loading, error, onRetry }: {
           ) : visible.length === 0 ? (
             <StateMessage icon={Layers} title="Không có trường hợp nào trong nhóm này" />
           ) : wide ? (
-            <div role="region" aria-label={`Bảng ${config.title.toLowerCase()}`} tabIndex={0} className="max-h-[min(72vh,760px)] overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+            <div role="region" aria-label={`Bảng ${config.title.toLowerCase()}`} tabIndex={0} className="relative max-h-[min(72vh,760px)] overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
               <table className="w-full min-w-[820px] border-separate border-spacing-0 text-left text-[13px]">
                 <caption className="sr-only">{config.title}, xếp theo điểm rủi ro giảm dần. Mở từng dòng để xem các yếu tố ảnh hưởng.</caption>
                 <thead className="sticky top-0 z-10 whitespace-nowrap text-[12px] font-semibold text-muted-foreground">

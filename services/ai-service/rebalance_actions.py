@@ -66,6 +66,10 @@ def build_payload(data: dict, args: dict) -> dict | None:
     } for p in best.get("purchases") or [] if p.get("permission") != "EXECUTABLE"]
     if not option or option.get("transfer_lines", 0) + option.get("purchase_lines", 0) == 0:
         return None
+    requested = args.get("transfer_quantity")
+    if requested is not None and (option.get("purchases")
+            or sum(t["quantity"] for t in option.get("transfers") or [] if t.get("permission") == "EXECUTABLE") != requested):
+        return None
     groups: dict[tuple, dict] = {}
     for t in option.get("transfers") or []:
         if t.get("permission") != "EXECUTABLE":
@@ -85,6 +89,7 @@ def build_payload(data: dict, args: dict) -> dict | None:
         purchases = purchases[:max(0, MAX_LINES - sum(len(g["lines"]) for g in transfers))]
     return {
         "option": code,
+        "option_label": option.get("label") or copilot_tools._REBALANCE_OPTION_VI.get(code),
         "option_metrics": {k: option.get(k) for k in (
             "total_shortage_qty", "transfer_qty", "purchase_qty", "remaining_shortage_qty", "shortage_covered_pct",
             "purchase_cost_vnd", "remaining_budget_vnd", "risk_level")},
@@ -125,6 +130,9 @@ async def plan_draft(plan, user_ctx, auth_header: str | None, conversation_id: s
     data, _destinations = await copilot_tools.fetch_rebalancing_plan(auth_header, **args)
     if not isinstance(data, dict) or data.get("error"):
         return None, "Chưa tạo được bản nháp vì không đọc lại được kế hoạch từ hệ thống."
+    exact = data.get("exact_transfer")
+    if exact and not exact["feasible"]:
+        return None, "Chưa tạo bản nháp vì số bản yêu cầu vượt quá số có thể điều chuyển theo dữ liệu hiện tại."
     payload = build_payload(data, args)
     if payload is None:
         return None, ("Không có hành động nào bạn tự thực hiện được trong phương án này; các việc cần Manager khác "
@@ -306,8 +314,11 @@ def draft_answer(payload: dict) -> str:
     and the card below it can never show different lines or totals."""
     m = payload.get("option_metrics") or {}
     cost = f"{int(m.get('purchase_cost_vnd') or 0):,}".replace(",", ".")
-    lines = [f"Tôi đã chuẩn bị bản nháp theo phương án bạn tự thực hiện được ({payload.get('option')}): đáp ứng "
-             f"{m.get('shortage_covered_pct')}% thiếu hụt, chi phí mua mới khoảng {cost} ₫."]
+    # live 2026-11-29: "(HYBRID): đáp ứng 91.7%" next to cards reading "91,7%"
+    pct = f"{m.get('shortage_covered_pct')}".replace(".", ",")
+    lines = [f"Tôi đã chuẩn bị bản nháp theo phương án bạn tự thực hiện được "
+             f"({payload.get('option_label') or payload.get('option')}): đáp ứng {pct}% số thiếu, chi phí mua mới "
+             f"khoảng {cost} ₫."]
     for g in payload.get("transfers") or []:
         qty = sum(line["quantity"] for line in g["lines"])
         lines.append(f"- Yêu cầu điều chuyển {g.get('from_warehouse')} → {g.get('to_warehouse')}: "

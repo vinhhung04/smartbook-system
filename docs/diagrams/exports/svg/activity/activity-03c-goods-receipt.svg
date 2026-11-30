@@ -1,0 +1,74 @@
+<svg viewBox="0 0 808 1033.39" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="activity-03c-goods-receipt-title activity-03c-goods-receipt-desc">
+<title id="activity-03c-goods-receipt-title">Hình 3.3c Nhập kho, xử lý chênh lệch và xếp kệ</title>
+<desc id="activity-03c-goods-receipt-desc">Sơ đồ hoạt động UML có làn: Nhân viên kho, Quản lý, Hệ thống, Nhà cung cấp.</desc>
+<defs>
+<marker id="activity-03c-goods-receipt-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#000000"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="36.0" y="38.7" width="736.0" height="956.0" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<rect x="36.0" y="38.7" width="736.0" height="40" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<line x1="220.0" y1="38.7" x2="220.0" y2="994.7" stroke="#000000" stroke-width="1"/>
+<line x1="404.0" y1="38.7" x2="404.0" y2="994.7" stroke="#000000" stroke-width="1"/>
+<line x1="588.0" y1="38.7" x2="588.0" y2="994.7" stroke="#000000" stroke-width="1"/>
+<text x="128.0" y="63.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Nhân viên kho</text>
+<text x="312.0" y="63.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Quản lý</text>
+<text x="496.0" y="63.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Hệ thống</text>
+<text x="680.0" y="63.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Nhà cung cấp</text>
+<path d="M 680.0 124.7 L 680.0 130.7 Q 680.0 136.7 674.0 136.7 L 320.0 136.7 Q 312.0 136.7 312.0 142.7 L 312.0 148.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 312.0 176.7 L 312.0 200.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 312.0 250.7 L 312.0 256.7 Q 312.0 262.7 306.0 262.7 L 136.0 262.7 Q 128.0 262.7 128.0 268.7 L 128.0 274.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 128.0 324.7 L 128.0 330.7 Q 128.0 336.7 134.0 336.7 L 304.0 336.7 Q 312.0 336.7 312.0 342.7 L 312.0 348.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 312.0 380.7 L 312.0 386.7 Q 312.0 392.7 318.0 392.7 L 488.0 392.7 Q 496.0 392.7 496.0 398.7 L 496.0 404.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 496.0 454.7 L 496.0 478.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 496.0 506.7 L 496.0 530.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 510.0 492.7 L 574.0 492.7 Q 582.0 492.7 582.0 500.7 L 582.0 610.7 Q 582.0 618.7 574.0 618.7 L 510.0 618.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 496.0 580.7 L 496.0 604.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 496.0 632.7 L 496.0 667.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 510.0 681.7 L 608.0 681.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 752.0 681.7 L 760.0 681.7 Q 768.0 681.7 768.0 673.7 L 768.0 170.7 Q 768.0 162.7 760.0 162.7 L 326.0 162.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 496.0 695.7 L 496.0 730.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 496.0 780.7 L 496.0 786.7 Q 496.0 792.7 490.0 792.7 L 136.0 792.7 Q 128.0 792.7 128.0 798.7 L 128.0 804.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 128.0 854.7 L 128.0 860.7 Q 128.0 866.7 134.0 866.7 L 488.0 866.7 Q 496.0 866.7 496.0 872.7 L 496.0 878.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<path d="M 496.0 928.7 L 496.0 952.7" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-03c-goods-receipt-arrow)"/>
+<rect x="395.0" y="508.7" width="96.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="398.0" y="521.7" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[có chênh lệch]</text>
+<rect x="514.0" y="472.7" width="44.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="517.0" y="485.7" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[khớp]</text>
+<rect x="514.0" y="661.7" width="60.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="517.0" y="674.7" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[còn đợt]</text>
+<rect x="501.0" y="697.7" width="76.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="504.0" y="710.7" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[đã giao đủ]</text>
+<circle cx="680.0" cy="110.69500000000005" r="14" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<text x="680.0" y="115.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">B</text>
+<polygon points="312.0,148.69500000000005 326.0,162.69500000000005 312.0,176.69500000000005 298.0,162.69500000000005" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="226.0" y="200.69500000000005" width="172.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="312.0" y="221.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Liên kết sách, lập phiếu</text>
+<text x="312.0" y="239.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">nhập, giao kiểm đếm</text>
+<rect x="42.0" y="274.69500000000005" width="172.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="128.0" y="295.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Kiểm đếm số giao, hỏng,</text>
+<text x="128.0" y="313.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">từ chối</text>
+<rect x="244.0" y="348.69500000000005" width="136.0" height="32.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="312.0" y="369.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Ghi sổ phiếu nhập</text>
+<rect x="410.0" y="404.69500000000005" width="172.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="425.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Cộng tồn, ghi biến động,</text>
+<text x="496.0" y="443.69500000000005" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">cập nhật đơn</text>
+<polygon points="496.0,478.69500000000005 510.0,492.69500000000005 496.0,506.69500000000005 482.0,492.69500000000005" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="422.0" y="530.695" width="148.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="551.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Lập biên bản chênh</text>
+<text x="496.0" y="569.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">lệch</text>
+<polygon points="496.0,604.695 510.0,618.695 496.0,632.695 482.0,618.695" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<polygon points="496.0,667.695 510.0,681.695 496.0,695.695 482.0,681.695" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="608.0" y="656.695" width="144.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="680.0" y="677.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Lập phiếu giao đợt</text>
+<text x="680.0" y="695.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">tiếp theo</text>
+<rect x="410.0" y="730.695" width="172.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="751.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Đưa hàng vào danh sách</text>
+<text x="496.0" y="769.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">chờ xếp kệ</text>
+<rect x="42.0" y="804.695" width="172.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="128.0" y="825.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Quét vị trí và sách, xác</text>
+<text x="128.0" y="843.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">nhận xếp kệ</text>
+<rect x="416.0" y="878.695" width="160.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="496.0" y="899.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Cập nhật tồn theo vị</text>
+<text x="496.0" y="917.695" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">trí</text>
+<circle cx="496.0" cy="963.695" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.4"/><circle cx="496.0" cy="963.695" r="6.5" fill="#000000"/>
+</svg>

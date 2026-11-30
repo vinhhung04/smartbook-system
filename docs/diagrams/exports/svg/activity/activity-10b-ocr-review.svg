@@ -1,0 +1,40 @@
+<svg viewBox="0 0 808 523.07" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="activity-10b-ocr-review-title activity-10b-ocr-review-desc">
+<title id="activity-10b-ocr-review-title">Hình 3.10b Đối chiếu, duyệt và lưu sách</title>
+<desc id="activity-10b-ocr-review-desc">Sơ đồ hoạt động UML có làn: Quản lý, Hệ thống, Dịch vụ AI.</desc>
+<defs>
+<marker id="activity-10b-ocr-review-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#000000"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="36.0" y="23.5" width="736.0" height="476.0" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<rect x="36.0" y="23.5" width="736.0" height="40" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<line x1="246.3" y1="23.5" x2="246.3" y2="499.5" stroke="#000000" stroke-width="1"/>
+<line x1="456.6" y1="23.5" x2="456.6" y2="499.5" stroke="#000000" stroke-width="1"/>
+<text x="141.14285714285714" y="48.535000000000025" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Quản lý</text>
+<text x="351.42857142857144" y="48.535000000000025" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Hệ thống</text>
+<text x="614.2857142857142" y="48.535000000000025" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">Dịch vụ AI</text>
+<path d="M 614.0 109.5 L 614.0 115.5 Q 614.0 121.5 608.0 121.5 L 359.0 121.5 Q 351.0 121.5 351.0 127.5 L 351.0 133.5" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-10b-ocr-review-arrow)"/>
+<path d="M 351.0 183.5 L 351.0 189.5 Q 351.0 195.5 345.0 195.5 L 149.0 195.5 Q 141.0 195.5 141.0 201.5 L 141.0 207.5" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-10b-ocr-review-arrow)"/>
+<path d="M 141.0 235.5 L 141.0 259.5" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-10b-ocr-review-arrow)"/>
+<path d="M 141.0 309.5 L 141.0 315.5 Q 141.0 321.5 147.0 321.5 L 343.0 321.5 Q 351.0 321.5 351.0 327.5 L 351.0 333.5" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-10b-ocr-review-arrow)"/>
+<path d="M 337.0 347.5 L 48.0 347.5 Q 40.0 347.5 40.0 339.5 L 40.0 229.5 Q 40.0 221.5 48.0 221.5 L 127.0 221.5" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-10b-ocr-review-arrow)"/>
+<path d="M 351.0 361.5 L 351.0 385.5" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-10b-ocr-review-arrow)"/>
+<path d="M 351.0 435.5 L 351.0 459.5" fill="none" stroke="#000000" stroke-width="1.2" marker-end="url(#activity-10b-ocr-review-arrow)"/>
+<rect x="213.0" y="327.5" width="120.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="216.0" y="340.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[còn việc bắt buộc]</text>
+<rect x="356.0" y="363.5" width="80.0" height="18.0" rx="2" fill="#ffffff"/>
+<text x="359.0" y="376.5" fill="#000000" font-size="13" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="start">[đã xử lý đủ]</text>
+<circle cx="614.0" cy="95.53500000000003" r="14" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<text x="614.0" y="100.53500000000003" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle" font-weight="700">A</text>
+<rect x="263.0" y="133.53500000000003" width="176.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="351.0" y="154.53500000000003" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Gán trạng thái, tự điền</text>
+<text x="351.0" y="172.53500000000003" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">trường an toàn</text>
+<polygon points="141.0,207.53500000000003 155.0,221.53500000000003 141.0,235.53500000000003 127.0,221.53500000000003" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="59.0" y="259.535" width="164.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="141.0" y="280.535" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Xử lý xung đột, trùng</text>
+<text x="141.0" y="298.535" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">lặp, bấm Lưu</text>
+<polygon points="351.0,333.535 365.0,347.535 351.0,361.535 337.0,347.535" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+<rect x="253.0" y="385.535" width="196.0" height="50.0" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+<text x="351.0" y="406.535" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">Lưu sách vào danh mục (số</text>
+<text x="351.0" y="424.535" fill="#000000" font-size="14" font-family="Arial, 'Helvetica Neue', Helvetica, sans-serif" text-anchor="middle">lượng 0)</text>
+<circle cx="351.0" cy="470.535" r="11" fill="#ffffff" stroke="#000000" stroke-width="1.4"/><circle cx="351.0" cy="470.535" r="6.5" fill="#000000"/>
+</svg>

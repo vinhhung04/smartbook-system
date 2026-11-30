@@ -95,6 +95,42 @@ class SemanticDatasetTests(unittest.TestCase):
 
 
 class ConversationTests(unittest.TestCase):
+    def test_source_retention_and_exact_quantity_are_distinct_scenarios(self):
+        plans, state = converse([
+            'Điều chuyển cuốn "Dune" từ Đà Nẵng về TP.HCM có khả thi không?',
+            'Đà Nẵng nên giữ lại bao nhiêu bản của cuốn này sau khi chuyển?',
+            'Nếu chỉ muốn chuyển đúng 1 bản của cuốn này từ Đà Nẵng về TP.HCM thì có an toàn không?',
+            'Tạo bản nháp cho phương án đang chọn',
+        ])
+        initial, retention, exact, draft = plans
+        destination = initial.required_tools[-1]["args"]["destination_warehouses"]
+        self.assertEqual(retention.required_tools[-1]["args"]["destination_warehouses"], destination)
+        self.assertEqual(retention.entities["rebalance"]["retention"], True)
+        self.assertEqual(exact.required_tools[-1]["args"]["transfer_quantity"], 1)
+        self.assertEqual(draft.required_tools[-1]["args"], exact.required_tools[-1]["args"])
+        self.assertTrue(draft.style.get("rebalance_draft"))
+        self.assertEqual(len(state["rebalance"]["scenarios"]), 2)
+        self.assertNotIn("transfer_quantity", state["rebalance"]["scenarios"][0]["whatif"])
+        original = cp.build_plan("Quay lại phương án ban đầu", state, WAREHOUSES, NOW)
+        self.assertNotIn("transfer_quantity", original.required_tools[-1]["args"])
+
+    def test_short_quantity_followup_uses_the_previously_calculated_route(self):
+        plan = cp.build_plan('Có thể chuyển cuốn "Dune" về TP.HCM không?', None, WAREHOUSES, NOW)
+        source = next(w for w in WAREHOUSES if w["name"] == "Kho Da Nang")
+        result = {TOOL: {
+            "scope": [{"warehouse_id": source["id"], "warehouse": source["name"]}],
+            "options": {"TRANSFER_ONLY": {"transfers_by_source": [{"warehouse_id": source["id"]}]}},
+            "recommendation": {"best_business_option": "TRANSFER_ONLY"},
+        }}
+        state = cp.next_state(plan, result)
+        followup = cp.build_plan("Vậy chỉ một bản thôi?", state, WAREHOUSES, NOW)
+        args = followup.required_tools[-1]["args"]
+        self.assertEqual(args["transfer_source_warehouse"], source["name"])
+        self.assertEqual(args["transfer_quantity"], 1)
+        invalid = cp.build_plan("Tạo bản nháp chuyển đúng 1,5 bản", state, WAREHOUSES, NOW)
+        self.assertTrue(invalid.clarification_needed)
+        self.assertEqual(invalid.required_tools, [])
+
     def _run(self, name):
         steps = DATASET["conversations"][name]
         plans, state = converse([s["q"] for s in steps])
@@ -152,3 +188,93 @@ class SafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OneBookPlanTests(unittest.TestCase):
+    """The cover-photo demo: a book named (main.py appends `(sách "…")` to an image
+    turn) scopes the plan to that book; follow-ups keep it; "tất cả / sách nào" drops it;
+    "phương án ngân sách ban đầu" restores the scenario's own book (2026-11-26)."""
+    T = 'Sứ Mệnh Hail Mary - Project Hail Mary'
+
+    def _book_args(self, plan):
+        calls = [c["args"] for c in plan.required_tools if c["name"] == TOOL]
+        return [a.get("book_title") for a in calls]
+
+    def test_book_scope_is_kept_then_dropped_then_restored(self):
+        plans, _ = converse([
+            f'Phương án bổ sung cho sách này về kho TP.HCM là gì? Nên điều chuyển hay mua mới? (sách "{self.T}")',
+            "Tối ưu phương án tốt nhất với ngân sách 2 triệu đồng.",
+            "Nếu ngân sách giảm 20% thì sao?",
+            "Hãy phân tích tồn kho của tất cả các kho tôi được xem. Kho nào thiếu những sách nào?",
+            "Tôi đồng ý với phương án ngân sách ban đầu. Hãy tạo bản nháp cho những việc tôi đủ quyền.",
+        ])
+        self.assertEqual(self._book_args(plans[0]), [self.T])
+        self.assertEqual(self._book_args(plans[1]), [self.T])
+        self.assertTrue(all(b == self.T for b in self._book_args(plans[2])))  # both what-if sides
+        self.assertEqual(self._book_args(plans[3]), [None])
+        self.assertEqual(self._book_args(plans[4]), [self.T])  # the 2 M scenario was this book's
+
+    def test_no_book_named_means_every_book(self):
+        plans, _ = converse(["Tìm cơ hội điều chuyển sách về kho TP.HCM."])
+        self.assertEqual(self._book_args(plans[0]), [None])
+
+
+class NaturalPhrasingTests(unittest.TestCase):
+    """Live 2026-11-29, cover-photo demo asked in everyday words."""
+    T = '7 Thói Quen Hiệu Quả - Bìa Cứng (Tái Bản 2022)'
+    START = f'Kho HCM đang thiếu cuốn này, nên chuyển từ kho khác qua hay mua thêm? (sách "{T}")'
+
+    def _reb(self, plan):
+        return (plan.entities or {}).get("rebalance") or {}
+
+    def test_why_not_hanoi_keeps_hcm_as_destination(self):
+        for q in ("Hà Nội còn sách mà sao không dùng?", "Sao không lấy mấy cuốn ở Hà Nội về luôn?"):
+            plans, _ = converse([self.START, q, "Tạo bản nháp giúp mình"])
+            for p in plans[1:]:
+                self.assertEqual([w["name"] for w in self._reb(p)["destinations"]], ["Kho HCM Chinh"], q)
+            self.assertEqual(self._reb(plans[1])["primary"], "DECISION_EXPLANATION", q)
+
+    def test_casual_draft_wording_is_a_draft(self):
+        for q in ("Ok, làm theo phương án 200 nghìn lúc nãy, lên nháp giúp mình nha", "Lên nháp giúp mình nhé",
+                  "Chốt phương án 200k đi", "Làm theo phương án đó giúp mình"):
+            plans, _ = converse([self.START, "Mình chỉ có khoảng 200 nghìn để mua thêm thì nên làm sao?", q])
+            self.assertEqual(self._reb(plans[-1])["primary"], "CREATE_DRAFT", q)
+        for q in ("Nhập hàng từ Đà Nẵng về HCM được không?", "Nếu ngân sách tăng lên thì đề xuất gì?"):
+            self.assertNotIn("CREATE_DRAFT", cp.rebalance_focus(cp.normalize_query(q), q), q)
+
+    def test_book_budget_or_draft_turn_without_rebalancing_talk_is_that_books_plan(self):
+        # photo with the default question first, so no rebalancing talk yet
+        first = f'Đây là sách gì? Tình hình tồn kho và lượt mượn của sách này thế nào? (sách "{self.T}")'
+        for q in ("Có 200k thôi thì sao", "Chốt phương án 200k đi", "Tạo bản nháp giúp mình"):
+            plans, _ = converse([first, f'{q} (sách "{self.T}")'])
+            calls = [c["args"] for c in plans[-1].required_tools if c["name"] == TOOL]
+            self.assertTrue(calls and calls[-1].get("book_title") == self.T, q)
+        plans, _ = converse([first])
+        self.assertNotEqual(plans[0].intent, "INVENTORY_REBALANCING_QUERY")
+
+    def test_hint_guess_does_not_pull_a_why_follow_up_out_of_the_talk(self):
+        # the semantic hint read "sao không dùng" as aging stock (live 2026-11-29)
+        plans, state = converse([self.START])
+        plan = cp.build_plan("Hà Nội còn sách mà sao không dùng?", state, WAREHOUSES, NOW,
+                             hint=cp.SemanticHint(capabilities=[cp.AGING]))
+        self.assertEqual(plan.intent, "INVENTORY_REBALANCING_QUERY")
+        self.assertEqual([w["name"] for w in self._reb(plan)["destinations"]], ["Kho HCM Chinh"])
+        self.assertEqual([t["name"] for t in plan.required_tools], [TOOL])  # no aging-stock table
+
+    def test_a_named_amount_is_a_budget_turn(self):
+        plans, _ = converse([self.START, "Mình chỉ có khoảng 200 nghìn để mua thêm thì nên làm sao?"])
+        self.assertIn("BUDGET_OPTIMIZATION", self._reb(plans[-1])["focus"])
+        self.assertEqual(self._reb(plans[-1])["budget_vnd"], 200000)
+
+    def test_why_not_hanoi_before_any_rebalancing_talk_is_about_sources(self):
+        first = f'Đây là sách gì? Sách này còn bao nhiêu bản, ở kho nào? (sách "{self.T}")'
+        plans, state = converse([first])
+        plan = cp.build_plan(f'Hà Nội còn sách mà sao không dùng? (sách "{self.T}")', state, WAREHOUSES, NOW,
+                             hint=cp.SemanticHint(capabilities=[cp.AGING]))
+        self.assertEqual(plan.intent, "INVENTORY_REBALANCING_QUERY")
+        self.assertEqual(self._reb(plan)["destinations"], [])  # analytics picks the user's own short warehouses
+        self.assertEqual([w["name"] for w in self._reb(plan)["sources"]], ["Kho Ha Noi"])
+        self.assertEqual([t["name"] for t in plan.required_tools], [TOOL])
+        # "why is HCM short of this book" keeps HCM as the place to supply
+        plan = cp.build_plan(f'Tại sao kho HCM thiếu cuốn này? (sách "{self.T}")', state, WAREHOUSES, NOW)
+        self.assertNotIn("Kho HCM Chinh", [w["name"] for w in self._reb(plan).get("sources") or []])

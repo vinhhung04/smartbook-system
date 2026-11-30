@@ -494,6 +494,7 @@ export interface AiRebalanceWarehouse {
   shortage_qty: number;
   surplus_variants: number;
   surplus_qty: number;
+  available_qty?: number | null;
   forecast_demand_qty: number;
   incoming_qty: number;
   outgoing_qty: number;
@@ -519,6 +520,8 @@ export interface AiRebalanceDecision {
   scope_unavailable?: boolean;
   focus?: string[];
   conclusion?: string | null;
+  /** The plan covers this one book only (cover photo / named title); absent = every book. */
+  book?: { id: string; title: string } | null;
   notice?: string | null;
   scope?: Array<{ warehouse_id: string; warehouse: string; access: string }>;
   diagnosis?: {
@@ -536,6 +539,7 @@ export interface AiRebalanceDecision {
   transfers?: AiRebalanceTransfer[];
   purchases?: AiRebalancePurchase[];
   budget_vnd?: number | null;
+  exact_transfer?: { requested_quantity: number; feasible_quantity: number; feasible: boolean } | null;
   what_if?: Record<string, unknown>;
   comparison?: {
     base: AiRebalanceSide; current: AiRebalanceSide; diff: Record<string, number | null>;

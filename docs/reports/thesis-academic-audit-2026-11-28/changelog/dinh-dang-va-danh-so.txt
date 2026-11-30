@@ -1,0 +1,101 @@
+chapter headings found: 8
+captions found: 259
+labels renumbered: 79
+  Bảng 3.13 -> 3.15
+  Bảng 3.14 -> 3.16
+  Bảng 3.15 -> 3.17
+  Bảng 3.16 -> 3.18
+  Bảng 3.17 -> 3.19
+  Bảng 3.18 -> 3.20
+  Bảng 3.19 -> 3.21
+  Bảng 3.20 -> 3.22
+  Bảng 3.21 -> 3.23
+  Bảng 3.22 -> 3.24
+  Bảng 3.23 -> 3.25
+  Bảng 3.24 -> 3.26
+  Bảng 3.25 -> 3.27
+  Bảng 3.26 -> 3.28
+  Bảng 3.27 -> 3.29
+  Bảng 3.28 -> 3.30
+  Bảng 3.29 -> 3.31
+  Bảng 3.30 -> 3.32
+  Bảng 3.31 -> 3.33
+  Bảng 3.32 -> 3.34
+  Bảng 3.33 -> 3.35
+  Bảng 3.34 -> 3.36
+  Bảng 3.35 -> 3.37
+  Bảng 3.36 -> 3.38
+  Bảng 3.37 -> 3.39
+  Bảng 3.38 -> 3.40
+  Bảng 3.39 -> 3.41
+  Bảng 3.40 -> 3.42
+  Bảng 3.41 -> 3.43
+  Bảng 3.42 -> 3.44
+  Bảng 3.43 -> 3.45
+  Bảng 3.44 -> 3.46
+  Bảng 3.45 -> 3.47
+  Bảng 3.46 -> 3.48
+  Bảng 3.47 -> 3.49
+  Bảng 3.48 -> 3.50
+  Bảng 3.49 -> 3.51
+  Bảng 3.50 -> 3.52
+  Bảng 3.51 -> 3.53
+  Bảng 3.52 -> 3.54
+  Bảng 3.53 -> 3.56
+  Bảng 3.54 -> 3.57
+  Bảng 3.55 -> 3.58
+  Bảng 3.56 -> 3.59
+  Bảng 3.57 -> 3.60
+  Bảng 3.58 -> 3.61
+  Bảng 3.59 -> 3.62
+  Bảng 3.60 -> 3.63
+  Bảng 3.61 -> 3.64
+  Bảng 3.62 -> 3.65
+  Bảng 3.63 -> 3.66
+  Bảng 3.64 -> 3.67
+  Bảng 3.65 -> 3.69
+  Bảng 3.66 -> 3.70
+  Bảng 3.67 -> 3.71
+  Bảng 3.68 -> 3.72
+  Bảng 3.69 -> 3.73
+  Bảng 3.70 -> 3.13
+  Bảng 3.71 -> 3.14
+  Bảng 3.72 -> 3.55
+  Bảng 3.73 -> 3.68
+  Bảng 7.N1 -> 7.2
+  Bảng 7.N2 -> 7.3
+  Bảng 7.2 -> 7.4
+  Bảng 7.3 -> 7.5
+  Bảng 7.4 -> 7.6
+  Bảng 7.5 -> 7.7
+  Bảng 7.6 -> 7.8
+  Bảng 7.7 -> 7.9
+  Bảng 7.8 -> 7.10
+  Bảng 7.9 -> 7.11
+  Bảng 7.10 -> 7.12
+  Bảng 7.11 -> 7.13
+  Bảng 7.12 -> 7.14
+  Bảng 7.13 -> 7.15
+  Bảng 7.14 -> 7.26
+  Bảng 7.15 -> 7.27
+  Bảng 7.26 -> 7.28
+  Bảng 7.27 -> 7.29
+section remaps: 29
+references remapped: 168 (cross-run fallbacks: 0 )
+captions converted to SEQ: 252
+replaced list: DANH MỤC HÌNH ẢNH
+replaced list: DANH MỤC BẢNG BIỂU
+back-matter title: TÀI LIỆU THAM KHẢO
+back-matter title: PHỤ LỤC A. HƯỚNG DẪN CÀI ĐẶT
+back-matter title: PHỤ LỤC B. DANH SÁCH API
+back-matter title: PHỤ LỤC C. PHÂN CÔNG CÔNG VIỆC
+main TOC instr -> TOC \h \u \z \t "Heading 1,1,Heading 2,2,Heading 3,3,SB Back Heading,1"
+moved sectPr out of list paragraph: Mở rộng nghiệp vụ: nền hiện có là danh mục sách in -> before TÀI LIỆU THAM KHẢO
+last section header/footer -> rId171 rId172
+stray font attributes fixed: 78
+duplicate bookmark ids renumbered: 0
+entries now: 51 (added 10)
+text nodes changed: 51
+unresolved placeholders: 0
+old->new: 4->5, 5->6, 6->7, 7->9, 8->10, 9->11, 10->12, 11->13, 12->14, 13->16, 14->17, 15->18, 16->20, 17->21, 18->23, 19->24, 20->25, 21->27, 22->28, 23->29, 24->30, 25->32, 26->33, 27->34, 28->35, 29->36, 30->37, 31->38, 32->39, 33->40, 34->41, 35->42, 36->44, 37->45, 38->46, 39->47, 40->50, 41->51
+new keys: brier1950=[4], croston1972=[8], guo2017=[15], jarvelin2002=[19], kaplan1958=[22], rfc2104=[26], rfc9700=[31], sarwar2001=[43], syntetos2005=[48], teunter2011=[49]

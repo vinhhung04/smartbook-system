@@ -124,6 +124,41 @@ test('FULL + READ + FULL: reads three warehouses, transfer from READ HN is colla
   assert.equal(data.data_quality.transfer_cost, 'UNAVAILABLE');
 });
 
+test('bookIds limits the plan to that book; a malformed id is refused', async () => {
+  const B1 = 'b1b1b1b1-0000-4000-8000-000000000001';
+  const B2 = 'b2b2b2b2-0000-4000-8000-000000000002';
+  fixture.variants = [{ variant_id: 'v1', book_id: B1, title: 'Sách A', unit_cost: 80000 },
+    { variant_id: 'v2', book_id: B2, title: 'Sách B', unit_cost: 50000 }];
+  fixture.stock.push({ warehouse_id: HCM, variant_id: 'v2', available_qty: 0, on_hand_qty: 0, reserved_qty: 0,
+    borrowed_qty: 0, reorder_point: 0, safety_stock_qty: 4 });
+  const all = await call('demo', { destinationWarehouseId: HCM });
+  assert.equal(all.data.options.HYBRID.total_shortage_qty, 10); // A 6 + B 4
+  const one = await call('demo', { destinationWarehouseId: HCM, bookIds: B2 });
+  assert.equal(one.status, 200);
+  assert.equal(one.data.options.HYBRID.total_shortage_qty, 4);
+  assert.deepEqual(one.data.parameters.book_ids, [B2]);
+  assert.ok(one.data.shortages.every((s) => s.variant_id === 'v2'));
+  assert.equal((await call('demo', { bookIds: 'not-a-uuid' })).status, 400);
+});
+
+test('exact transfer uses the chosen source and checks its read and write scope', async () => {
+  fixture.variants[0].book_id = 'b1b1b1b1-0000-4000-8000-000000000001';
+  const exact = { destinationWarehouseId: HCM, bookIds: fixture.variants[0].book_id, transferQuantity: '1' };
+  const dn = await call('demo', { ...exact, transferSourceId: DN });
+  assert.equal(dn.status, 200);
+  assert.deepEqual(dn.data.options.TRANSFER_ONLY.transfers.map((t) => [t.from_warehouse_id, t.quantity]), [[DN, 1]]);
+  assert.equal(dn.data.recommendation.executable_option, 'TRANSFER_ONLY');
+  const hn = await call('demo', { ...exact, transferSourceId: HN });
+  assert.equal(hn.data.options.TRANSFER_ONLY.transfer_qty, 1);
+  assert.equal(hn.data.recommendation.executable_option, null);
+  assert.equal((await call('demo', { ...exact, transferSourceId: CT })).status, 403);
+  assert.equal((await call('demo', { ...exact, transferSourceId: HCM })).status, 400);
+  assert.equal((await call('demo', { ...exact, transferQuantity: '1.5', transferSourceId: DN })).status, 400);
+  const excluded = await call('demo', { ...exact, transferSourceId: DN, onlySourceIds: HN });
+  assert.equal(excluded.data.exact_transfer.feasible, false);
+  assert.deepEqual(excluded.data.options, {});
+});
+
 test('single-warehouse manager: only that warehouse, purchases only', async () => {
   const { data } = await call('single', { budgetVnd: '1000000' });
   assert.deepEqual(data.scope.warehouses.map((w) => w.code), ['WH-HCM-01']);

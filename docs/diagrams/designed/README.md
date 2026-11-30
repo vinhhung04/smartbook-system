@@ -85,3 +85,82 @@ Use case và hoạt động không có kiểu sẵn trong Diagram Design (giới
 | 4.3, 4.4 | Toàn bộ khái niệm và quan hệ, chia 3 + 2 phần | Mỗi phần lặp lại khái niệm nối giữa các phần |
 | 4.7–4.22 (tuần tự) | Giữ nguyên số bước của ảnh gốc | Tên participant tách tên + nhãn kỹ thuật; payload dài đặt ở ghi chú |
 | 4.24–4.36 (ERD) | Bảng, PK, FK, UK lấy từ schema hiện tại | Bảng tham chiếu vẽ nét đứt chỉ có `# id`; tối đa 8 cột hiển thị, còn lại ghi "+ n cột khác" |
+
+## Sơ đồ tuần tự theo ký hiệu Actor / Boundary / Control / Entity (28/11/2026, demo29)
+
+73 ảnh của Hình 2.2, 2.4 và 3.11–3.57 được vẽ lại từ `../source/sequence/report-uml.seq`:
+
+```bash
+python scripts/diagrams/diagram-design/seq_report.py <báo-cáo-demo28.docx> <báo-cáo-mới.docx>
+```
+
+Script ánh xạ theo tên `word/media/imageN.png` của demo28, nên chỉ chạy trên demo28 hoặc bản sau giữ nguyên tên ảnh (kiểm tra lại nếu Word đã lưu lại file). Script chặn tác nhân nối thẳng tới đối tượng điều khiển hoặc thực thể.
+
+| Trong demo28 | Trong demo29 | Lý do |
+|---|---|---|
+| Lifeline ghi tên kỹ thuật (`Web UI apps/web`, `Auth Service`, `PostgreSQL auth_db`, `Redis`, `RabbitMQ`, `OpenRouter`) | Ký hiệu UML + tên tiếng Việt (Giao diện, Dịch vụ xác thực, Dữ liệu xác thực, Bộ nhớ đệm, Hàng đợi thông điệp, Dịch vụ mô hình ngôn ngữ) | Chuẩn hóa BCE |
+| Endpoint, tên bảng, mã HTTP, mã trạng thái trên thông điệp | Động từ nghiệp vụ tiếng Việt; endpoint chính ở Phụ lục B | Yêu cầu dùng tiếng Việt nghiệp vụ |
+| Tác nhân gọi thẳng API Gateway hoặc service, tác nhân đọc thẳng dữ liệu | Thêm đối tượng biên "Giao diện" (và thông điệp tương ứng) | Quy tắc BCE |
+| Số bước: 3.17b 15–22, 3.18 1–11 / 12–20, 3.37b 11–15, 3.46 1–11 / 12–21, 3.48 1–11 / 12–19, 3.49 1–10 / 11–18, 3.50 1–11 / 12–17 | 15–24, 1–16 / 17–30, 11–16, 1–12 / 13–27, 1–15 / 16–25, 1–14 / 15–25, 1–15 / 16–24 | Do thêm thông điệp qua giao diện; chú thích hình và danh mục hình đã cập nhật |
+| Hình 2.4, 3.27, 3.47, 3.51 | Thêm thông điệp qua giao diện, đánh số lại | Như trên |
+| "bạn đọc" trong một số thông điệp | "khách hàng" | Khớp tên tác nhân |
+
+Nội dung được chép từ ảnh của demo28, chưa đối chiếu lại với mã nguồn trong đợt này. `check-fidelity.py` chỉ hỗ trợ nguồn Mermaid nên không chạy được.
+
+## Sơ đồ hoạt động UML có làn, trắng đen (28/11/2026, demo30)
+
+Hình 3.2–3.10 vẽ lại từ `../source/activity/report-activity.act` thành 20 phần (`activity-NNx-*`; các tệp `*-dd` cũ giữ nguyên).
+
+```bash
+python scripts/diagrams/diagram-design/activity_report.py                          # kiểm tra + HTML/SVG/PNG
+python scripts/diagrams/diagram-design/activity_report.py --docx demo29.docx moi.docx  # sau đó cần ghi lại số trang
+```
+
+Số trang demo30 được ghi thẳng vào XML (chỉ nhờ Word đọc trang của từng bookmark). **Không** cập nhật trường bằng Word trên danh mục hình và danh mục bảng: hai danh mục này là trường `TOC` theo heading nhưng nội dung gõ tay, Word sẽ dựng lại thành mục lục và làm mất danh mục.
+
+Bộ vẽ dừng nếu vi phạm: bậc vào/ra theo UML (hành động chỉ một đường vào, một đường ra), mọi nhánh quyết định có điều kiện, đường đi qua khối, đường chồng nhau, nhãn đè khối/đường, khối lệch làn, hình cao quá trang A4 khi rộng 15,5 cm.
+
+| Hình | demo29 | demo30 (đối chiếu mã nguồn) |
+|---|---|---|
+| Chung | Quyết định hình lục giác, có/không; nhiều đường quay lui cắm thẳng vào hành động; không fork/join; màu | Hình thoi quyết định + điều kiện `[...]`, hình thoi hợp nhất, fork/join, nút nối A/B giữa các phần; trắng đen; mã trạng thái tiếng Anh bỏ khỏi nhãn |
+| 3.2 | Không có hủy, mã sai, lỗi ghi phiếu | Thêm giải phóng tồn khi ghi phiếu lỗi, kệ sai, hủy hoặc quá hạn, mã nhận sai |
+| 3.3 | Không có từ chối yêu cầu mua, đơn đặt hàng | Thêm hai nhánh từ chối; tách 3 phần |
+| 3.4 | "Thiếu trường hoặc xung đột → nhà sách" (luồng theo trường, mặc định tắt) | Tra hai vòng như mặc định: hỏi lần lượt đến khi nhận diện, rồi hỏi song song; mã sai/không tìm thấy → nhập tay |
+| 3.5 | Mô hình chọn công cụ; sinh lại rồi trả lời | Kế hoạch theo luật, hỏi làm rõ, công cụ song song, mô hình có thể gọi thêm; lỗi mô hình; thay câu trả lời khi còn mâu thuẫn; hủy/hết hạn/thất bại hành động |
+| 3.6 | Mã sai thì "gửi lại mã" | Tách sai còn lượt / xin mã mới; thêm lỗi tạo hồ sơ, khóa tài khoản, hết lượt |
+| 3.7 | Từ chối kết thúc không hủy phiếu | Thêm hủy phiếu, đóng gói và điều kiện xuất; tách 3 phần |
+| 3.8 | Chênh lệch xử lý trước khi xếp kệ | Mã cho xếp kệ hàng đạt song song với xử lý chênh lệch (fork/join); câu mô tả trong Word đã sửa |
+| 3.9 | Chỉ duyệt hoặc đếm lại | Thêm hủy phiếu và xung đột với sách đang giữ khi duyệt |
+| 3.10 | Chỉ đọc ISBN rồi gán trạng thái | Thêm thiếu quyền, không đọc được; tra ISBN song song với mô hình kiểm tra thứ hai |
+
+Chưa vẽ: đăng nhập bằng tài khoản chưa xác minh thư (chuyển sang xác minh), tra cứu theo trường (cờ tắt), câu trả lời dựng sẵn không gọi mô hình.
+
+## Mô hình miền tổng quát (28/11/2026, demo31)
+
+Hình 4.3 mới trên trang ngang, bố cục một cột cho mỗi nhóm nghiệp vụ. Nguồn: `../drawio/domain-system-overview.drawio` (sinh bởi `scripts/diagrams/diagram-design/domain_overview.py`, xuất bằng draw.io MCP; PNG kết xuất từ SVG rồi chuyển thang xám). Hình 4.3 trở đi của demo30 tăng thêm một số.
+
+25 lớp, 29 quan hệ, không đường nào cắt nhau. Để tránh rối, không vẽ: Thể loại, Nhà xuất bản, Bản nháp metadata, Phạm vi kho (thể hiện bằng quan hệ "được phân công"), Ví khách hàng, Thanh toán phạt, Hóa đơn, Phiếu giao hàng, Biên bản chênh lệch, Phiếu kiểm kê, Phiếu chuyển kho, Phiếu xuất kho, Tin nhắn, Tài liệu tri thức, Kênh và Lượt gửi cảnh báo; quan hệ Khách hàng – Phí phạt và Phiếu mượn – Kho cũng không vẽ. Phần lớn các lớp này có ở Hình 4.4, 4.5 và các sơ đồ ERD.
+
+## demo32: mô hình miền trắng đen đầy đủ và sơ đồ lớp (28/11/2026)
+
+Nguồn: `../source/class/report-domain.uml`, `../source/class/report-class.uml`; bộ vẽ `scripts/diagrams/diagram-design/uml_grid.py` (đặt lớp theo lưới, tự đi dây, dừng nếu không đi được đường hoặc không đặt được nhãn).
+
+```bash
+python scripts/diagrams/diagram-design/uml_grid.py docs/diagrams/source/class/report-domain.uml domain
+python scripts/diagrams/diagram-design/uml_grid.py docs/diagrams/source/class/report-class.uml class
+```
+
+- Hình 4.3 trên trang **dọc**, thu nhỏ còn rộng 15,5 cm (thay trang ngang của demo31).
+- Hình 4.4, 4.5: 5 ảnh màu cũ thay bằng 9 hình trắng đen.
+- Mới: mục 4.4 "Sơ đồ lớp" với Hình 4.6 (6 phần). Hình 4.6 trở đi của demo31 và mục 4.4 trở đi tăng thêm một số.
+
+| Mô hình miền cũ so với lược đồ | Đã xử lý |
+|---|---|
+| Thiếu: kiểm kê, chuyển kho và hồ sơ chênh lệch, lấy hàng, công việc nhân viên, sự cố kho, trả hàng NCC, bản sửa đổi đơn, đơn vị tồn, cảnh báo tồn | Thêm |
+| Thiếu: phạm vi kho, mã OTP, tài liệu tri thức, ví, sổ ví, tiền cọc, giao dịch VNPay và nạp ví, đánh giá, yêu thích, đăng ký báo có sách, nhóm tác phẩm, hồ sơ trùng lặp, nhà cung cấp theo ấn bản | Thêm |
+| Thiếu: toàn bộ phân hệ giám sát | Thêm Hình 4.5(e) |
+| Sai: Cuốn mượn – Phí phạt ghi bội số 1 (cột `loan_item_id` được để trống) | `0..1` |
+| Sai: Người dùng – Hội thoại, Hành động vẽ nét liền dù khác service; thiếu Hội thoại – Hành động | Nét đứt; thêm quan hệ |
+| "Bạn đọc (Customer)" khác tên tác nhân ở sơ đồ khác | "Khách hàng" |
+
+Không vẽ (bảng kỹ thuật hoặc không có mã dùng): outbox, inbox, nhật ký kiểm toán, bộ đếm sinh số, token, bộ nhớ đệm, `payment_methods`, `smart_receiving_*`.

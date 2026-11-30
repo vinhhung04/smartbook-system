@@ -58,6 +58,32 @@ test('incoming stock at the destination lowers what it needs', () => {
   assert.equal(shortageQty(line(HCM, 'v1', { available: 1, incoming: 5, demand: 6, safety: 2 })), 2);
 });
 
+test('exact transfer keeps the original shortage and never substitutes a partial move', () => {
+  const lines = [
+    line(DN, 'v1', { available: 12, safety: 2 }),
+    line(HCM, 'v1', { demand: 9 }),
+  ];
+  const options = { accessible: DEMO, capabilities: MANAGER, destinationIds: new Set([HCM]) };
+  const one = buildRebalancingPlan(lines, { ...options, transferQuantity: 1 });
+  const exact = one.options.TRANSFER_ONLY;
+  assert.deepEqual(Object.keys(one.options), ['TRANSFER_ONLY']);
+  assert.equal(exact.transfer_qty, 1);
+  assert.equal(exact.remaining_shortage_qty, 8);
+  assert.equal(exact.transfers[0].source_available_after, 11);
+  assert.equal(exact.transfers[0].source_protected_qty, 2);
+  assert.equal(one.recommendation.executable_option, 'TRANSFER_ONLY');
+  const tooMany = buildRebalancingPlan(lines, { ...options, transferQuantity: 10 });
+  assert.deepEqual(tooMany.options, {});
+  assert.equal(tooMany.exact_transfer.feasible_quantity, 9);
+  assert.equal(tooMany.recommendation.executable_option, null);
+  const readOnlySource = buildRebalancingPlan(
+    [line(HN, 'v1', { available: 12, safety: 2 }), lines[1]],
+    { ...options, transferQuantity: 1 },
+  );
+  assert.equal(readOnlySource.options.TRANSFER_ONLY.transfer_qty, 1);
+  assert.equal(readOnlySource.recommendation.executable_option, null);
+});
+
 test('one source never serves more than its surplus across destinations (HIGH first)', () => {
   const lines = [
     line(HN, 'v1', { available: 10, demand: 3, safety: 2 }), // surplus 5

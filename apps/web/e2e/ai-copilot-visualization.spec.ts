@@ -135,6 +135,46 @@ async function ask(page: Page, question: string) {
 }
 
 test.describe('AI copilot visualizations', () => {
+  test('a long conversation scrolls inside the chat and keeps the composer visible', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await stubAssistant(page, []);
+    const conversation = { conversation_id: 'e2e-scroll', title: 'Hội thoại dài', status: 'ACTIVE', updated_at: AS_OF };
+    await page.route('**/assistant/conversations', (route) => route.fulfill({ json: { items: [conversation] } }));
+    await page.route('**/assistant/conversations/e2e-scroll', (route) => route.fulfill({
+      json: {
+        conversation,
+        messages: Array.from({ length: 32 }, (_, index) => ({
+          role: index % 2 === 0 ? 'user' : 'assistant',
+          content: index % 2 === 0 ? `Câu hỏi ${index}` : `Câu trả lời ${index}`,
+          created_at: AS_OF,
+        })),
+      },
+    }));
+
+    await openAssistant(page);
+    await page.getByRole('button', { name: /^Hội thoại dài/ }).click();
+    await expect(page.getByText('Câu trả lời 31', { exact: true })).toBeAttached();
+    const chat = page.locator('[data-assistant-scroll]');
+    const composer = page.getByLabel('Câu hỏi cho trợ lý AI');
+
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await expect.poll(() => chat.evaluate((element) => {
+        const main = element.closest('main')!;
+        return {
+          outerOverflow: main.scrollHeight - main.clientHeight,
+          conversationCanScroll: element.scrollHeight > element.clientHeight,
+        };
+      })).toEqual({ outerOverflow: 0, conversationCanScroll: true });
+      await chat.hover();
+      await page.mouse.wheel(0, -100_000);
+      await expect.poll(() => chat.evaluate((element) => element.scrollTop)).toBe(0);
+      await expect(composer).toBeInViewport();
+      await page.getByRole('button', { name: 'Tin nhắn mới nhất' }).click();
+      await expect(page.getByText('Câu trả lời 31', { exact: true })).toBeInViewport();
+    }
+  });
+
   test('trend answer: KPI, line chart with tooltip, series toggle, chart/table switch, expand', async ({ page }) => {
     await stubAssistant(page, [KPI, LINE, INVALID]);
     await openAssistant(page);
