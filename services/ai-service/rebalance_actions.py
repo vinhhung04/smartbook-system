@@ -66,6 +66,10 @@ def build_payload(data: dict, args: dict) -> dict | None:
     } for p in best.get("purchases") or [] if p.get("permission") != "EXECUTABLE"]
     if not option or option.get("transfer_lines", 0) + option.get("purchase_lines", 0) == 0:
         return None
+    requested = args.get("transfer_quantity")
+    if requested is not None and (option.get("purchases")
+            or sum(t["quantity"] for t in option.get("transfers") or [] if t.get("permission") == "EXECUTABLE") != requested):
+        return None
     groups: dict[tuple, dict] = {}
     for t in option.get("transfers") or []:
         if t.get("permission") != "EXECUTABLE":
@@ -126,6 +130,9 @@ async def plan_draft(plan, user_ctx, auth_header: str | None, conversation_id: s
     data, _destinations = await copilot_tools.fetch_rebalancing_plan(auth_header, **args)
     if not isinstance(data, dict) or data.get("error"):
         return None, "Chưa tạo được bản nháp vì không đọc lại được kế hoạch từ hệ thống."
+    exact = data.get("exact_transfer")
+    if exact and not exact["feasible"]:
+        return None, "Chưa tạo bản nháp vì số bản yêu cầu vượt quá số có thể điều chuyển theo dữ liệu hiện tại."
     payload = build_payload(data, args)
     if payload is None:
         return None, ("Không có hành động nào bạn tự thực hiện được trong phương án này; các việc cần Manager khác "

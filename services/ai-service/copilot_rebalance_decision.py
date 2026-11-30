@@ -75,6 +75,9 @@ def build(plan, collected: dict, verification: dict | None = None) -> dict | Non
         return {"kind": "rebalance", "error": current.get("error"),
                 "permission_denied": bool(current.get("permission_denied")),
                 "scope_unavailable": bool(current.get("scope_unavailable"))}
+    exact = current.get("exact_transfer")
+    if exact and not exact["feasible"]:
+        return {"kind": "rebalance", "exact_transfer": exact}
     rec = current.get("recommendation") or {}
     options = current.get("options") or {}
     best, executable = rec.get("best_business_option"), rec.get("executable_option")
@@ -119,6 +122,7 @@ def build(plan, collected: dict, verification: dict | None = None) -> dict | Non
         "top_surpluses": current.get("top_surpluses") or [],
         "budget_vnd": current.get("budget_vnd"),
         "what_if": current.get("what_if") or {},
+        "exact_transfer": exact,
         "comparison": _comparison(base, current) if base else None,
         "assumptions": current.get("assumptions") or [],
         "data_quality": current.get("data_quality") or {},
@@ -712,10 +716,56 @@ def _transfer_lines(best: dict, dest: str) -> list[str]:
     return lines
 
 
+def _exact_unavailable(exact: dict) -> str:
+    return (f"Chưa thể chuyển đủ **{_n(exact['requested_quantity'])} bản** theo tuyến đã chọn. Với mức cần giữ "
+            f"ở kho nguồn và số đang thiếu ở kho đích, hệ thống tính được tối đa **{_n(exact['feasible_quantity'])} bản**.")
+
+
+def transfer_scenario_answer(plan, collected: dict) -> str | None:
+    reb = (getattr(plan, "entities", None) or {}).get("rebalance") or {}
+    current = _current(collected)
+    exact = current.get("exact_transfer")
+    if current.get("error") and (reb.get("retention") or (reb.get("whatif") or {}).get("transfer_quantity")):
+        return current["error"]
+    if exact and not exact["feasible"]:
+        return _exact_unavailable(exact)
+    option = _best(current)
+    transfers = option.get("transfers") or []
+    if reb.get("retention"):
+        sources = {s.get("id") for s in reb.get("sources") or []}
+        rows = [t for t in transfers if not sources or t.get("from_warehouse_id") in sources]
+        if not rows:
+            return "Phương án đang chọn không có dòng điều chuyển từ kho nguồn được hỏi."
+        return "\n".join(
+            f"- **{t['from_warehouse']}** cần giữ ít nhất **{_n(t['source_protected_qty'])} bản** "
+            f"cuốn {t['title']}. Sau khi chuyển **{_n(t['quantity'])} bản** về {t['to_warehouse']}, "
+            f"kho nguồn còn **{_n(t['source_available_after'])} bản**."
+            for t in rows
+        )
+    if exact and transfers:
+        first = transfers[0]
+        book = (current.get("book") or {}).get("title") or first["title"]
+        lines = [f"Có thể chuyển **đúng {_n(exact['requested_quantity'])} bản** cuốn **{book}** "
+                 f"từ **{first['from_warehouse']}** về **{first['to_warehouse']}** theo mức tồn cần giữ."]
+        if len(transfers) == 1:
+            lines.append(f"Kho nguồn còn **{_n(first['source_available_after'])} bản** "
+                         f"và cần giữ tối thiểu **{_n(first['source_protected_qty'])} bản**.")
+        else:
+            lines.extend(_transfer_lines(option, first["to_warehouse"]))
+        lines.append(f"Kho đích còn thiếu **{_n(option['remaining_shortage_qty'])} bản** sau khi chuyển.")
+        if not current.get("recommendation", {}).get("executable_option"):
+            lines.append(f"Để tạo yêu cầu, {_PERMISSION.get(first['permission'], 'cần người có quyền điều chuyển')}.")
+        return "\n".join(lines)
+    return None
+
+
 def system_answer(plan, collected: dict) -> str | None:
     """The reply to a diagnosis / transfer question or an option comparison, written from
     the plan; None for any other turn (budget, what-if, draft, confirm, explanation: the
     model's text, which the checks above still guard)."""
+    scenario_answer = transfer_scenario_answer(plan, collected)
+    if scenario_answer:
+        return scenario_answer
     reb = (getattr(plan, "entities", None) or {}).get("rebalance") or {}
     focus = set(reb.get("focus") or [])
     found = results(collected)

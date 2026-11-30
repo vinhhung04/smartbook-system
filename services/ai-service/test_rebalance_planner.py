@@ -95,6 +95,42 @@ class SemanticDatasetTests(unittest.TestCase):
 
 
 class ConversationTests(unittest.TestCase):
+    def test_source_retention_and_exact_quantity_are_distinct_scenarios(self):
+        plans, state = converse([
+            'Điều chuyển cuốn "Dune" từ Đà Nẵng về TP.HCM có khả thi không?',
+            'Đà Nẵng nên giữ lại bao nhiêu bản của cuốn này sau khi chuyển?',
+            'Nếu chỉ muốn chuyển đúng 1 bản của cuốn này từ Đà Nẵng về TP.HCM thì có an toàn không?',
+            'Tạo bản nháp cho phương án đang chọn',
+        ])
+        initial, retention, exact, draft = plans
+        destination = initial.required_tools[-1]["args"]["destination_warehouses"]
+        self.assertEqual(retention.required_tools[-1]["args"]["destination_warehouses"], destination)
+        self.assertEqual(retention.entities["rebalance"]["retention"], True)
+        self.assertEqual(exact.required_tools[-1]["args"]["transfer_quantity"], 1)
+        self.assertEqual(draft.required_tools[-1]["args"], exact.required_tools[-1]["args"])
+        self.assertTrue(draft.style.get("rebalance_draft"))
+        self.assertEqual(len(state["rebalance"]["scenarios"]), 2)
+        self.assertNotIn("transfer_quantity", state["rebalance"]["scenarios"][0]["whatif"])
+        original = cp.build_plan("Quay lại phương án ban đầu", state, WAREHOUSES, NOW)
+        self.assertNotIn("transfer_quantity", original.required_tools[-1]["args"])
+
+    def test_short_quantity_followup_uses_the_previously_calculated_route(self):
+        plan = cp.build_plan('Có thể chuyển cuốn "Dune" về TP.HCM không?', None, WAREHOUSES, NOW)
+        source = next(w for w in WAREHOUSES if w["name"] == "Kho Da Nang")
+        result = {TOOL: {
+            "scope": [{"warehouse_id": source["id"], "warehouse": source["name"]}],
+            "options": {"TRANSFER_ONLY": {"transfers_by_source": [{"warehouse_id": source["id"]}]}},
+            "recommendation": {"best_business_option": "TRANSFER_ONLY"},
+        }}
+        state = cp.next_state(plan, result)
+        followup = cp.build_plan("Vậy chỉ một bản thôi?", state, WAREHOUSES, NOW)
+        args = followup.required_tools[-1]["args"]
+        self.assertEqual(args["transfer_source_warehouse"], source["name"])
+        self.assertEqual(args["transfer_quantity"], 1)
+        invalid = cp.build_plan("Tạo bản nháp chuyển đúng 1,5 bản", state, WAREHOUSES, NOW)
+        self.assertTrue(invalid.clarification_needed)
+        self.assertEqual(invalid.required_tools, [])
+
     def _run(self, name):
         steps = DATASET["conversations"][name]
         plans, state = converse([s["q"] for s in steps])

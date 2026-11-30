@@ -55,6 +55,18 @@ def _plan_data():
 
 
 class PayloadTests(unittest.TestCase):
+    def test_exact_draft_refuses_substitutions_and_uses_the_requested_quantity(self):
+        args = {"transfer_quantity": 1}
+        data = _plan_data()
+        option = data["options"]["HYBRID_EXECUTABLE"]
+        self.assertIsNone(rebalance_actions.build_payload(data, args))
+        option.update(purchases=[], purchase_lines=0)
+        self.assertIsNone(rebalance_actions.build_payload(data, args))
+        option["transfers"][0]["quantity"] = 1
+        payload = rebalance_actions.build_payload(data, args)
+        self.assertEqual(payload["transfers"][0]["lines"][0]["quantity"], 1)
+        self.assertEqual(payload["purchases"], [])
+
     def test_only_executable_lines_are_drafted(self):
         payload = rebalance_actions.build_payload(_plan_data(), {"destination_warehouses": ["Kho HCM"]})
         self.assertEqual(payload["option"], "HYBRID_EXECUTABLE")

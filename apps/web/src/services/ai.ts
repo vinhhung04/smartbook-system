@@ -539,6 +539,7 @@ export interface AiRebalanceDecision {
   transfers?: AiRebalanceTransfer[];
   purchases?: AiRebalancePurchase[];
   budget_vnd?: number | null;
+  exact_transfer?: { requested_quantity: number; feasible_quantity: number; feasible: boolean } | null;
   what_if?: Record<string, unknown>;
   comparison?: {
     base: AiRebalanceSide; current: AiRebalanceSide; diff: Record<string, number | null>;

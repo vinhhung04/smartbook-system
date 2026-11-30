@@ -950,6 +950,13 @@ _REB_ALL_BOOKS = _R(r"\b(tat ca|toan bo|cac dau sach|nhung dau sach|nhung sach|s
 _REB_ORIGINAL = _R(r"\b(ban dau|luc dau|dau tien|goc|ngay tu dau)\b")
 _REB_PREVIOUS = _R(r"\b(phuong an|kich ban|ngan sach|lan)\b.{0,12}\b(truoc|truoc do|luc nay|vua roi|cu)\b|\bquay lai\b")
 _REB_CROSS = _R(r"\bso (sanh )?voi\b.{0,20}\b(phuong an|kich ban|ngan sach|lan)\b")
+_REB_RETENTION = _R(r"\b(?:giu lai|(?:can|nen|phai) giu)\b|\bcon (?:lai )?bao nhieu\b.{0,45}\b(?:sau khi chuyen|o kho nguon)\b")
+_REB_COPY_NUMBERS = {"mot": 1, "hai": 2, "ba": 3, "bon": 4, "tu": 4, "nam": 5,
+                     "sau": 6, "bay": 7, "tam": 8, "chin": 9, "muoi": 10}
+_REB_COUNT = rf"([+\-]?\s*\d+(?:[.,]\d+)*|{'|'.join(_REB_COPY_NUMBERS)})\s+(?:ban|cuon|quyen)\b"
+_REB_EXACT_COPIES = _R(r"\b(?:dieu )?chuyen\s+(?:(?:dung|chinh xac|thu|chi)\s+)*" + _REB_COUNT)
+_REB_ONLY_COPIES = _R(r"^(?:neu |vay |thi )?(?:(?:chi|dung|chinh xac)\s+)?" + _REB_COUNT
+                     + r"\s*(?:thoi\b|thi sao\b|duoc khong\b|\?|$)")
 _REB_DEST_AFTER = _R(r"\b(?:ve|sang|den|cho|ho tro|bu cho|tai)\s+(?:kho\s+|chi nhanh\s+)?([a-z0-9]+(?: [a-z0-9]+)?)")
 _REB_ANALYSIS = {
     "CONFIRM_ACTION": DECISION, "CREATE_DRAFT": DECISION, "WHAT_IF": WHAT_IF, "BUDGET_OPTIMIZATION": DECISION,
@@ -987,6 +994,13 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         return None
     prev = state.get("rebalance") or {}
     in_topic = REBALANCE in (state.get("capabilities") or []) and bool(prev)
+    copy_counts = _REB_EXACT_COPIES.findall(text)
+    m = _REB_DEST_AFTER.search(text)
+    found = resolve_warehouses(f"kho {m.group(1)}", warehouses)["warehouses"] if m else []
+    if REBALANCE not in caps and (named or found) and (copy_counts or _R(r"\bchuyen (?:cuon|quyen|sach)\b").search(text)):
+        caps = [*caps, REBALANCE]
+    if not copy_counts and in_topic:
+        copy_counts = _REB_ONLY_COPIES.findall(text)
     if _SURPLUS_WORD.search(message) and not re.search(r"(?i)số dư", message) and REBALANCE not in caps \
             and re.search(r"\b(kho|sach|hang|ton)\b", text):
         caps = [*caps, REBALANCE]
@@ -1005,10 +1019,13 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     # A follow-up stays in the rebalancing talk only when it asks for nothing
     # else ("tiền phạt chưa thu?" mid-talk is a fines question).
     followup = in_topic and not other and bool(
-        caps or budgets or budget_pct is not None or budget_delta is not None or _REB_FOLLOWUP.search(text) or named)
+        caps or budgets or budget_pct is not None or budget_delta is not None or _REB_FOLLOWUP.search(text)
+        or named or copy_counts)
     if REBALANCE not in caps and not followup:
         return None
     caps = [REBALANCE, *[c for c in caps if c != REBALANCE]]
+    retention = bool(in_topic and _REB_RETENTION.search(text))
+    quantities = {int(n) if n.isdecimal() and len(n) <= 16 else _REB_COPY_NUMBERS.get(n) for n in copy_counts}
     focus = rebalance_focus(text, message)
     if (budget_pct is not None or (budget_delta is not None and in_topic)) and "WHAT_IF" not in focus:
         focus = sorted([*focus, "WHAT_IF"], key=REB_FOCUS.index)
@@ -1023,8 +1040,11 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     dests = [w for w in named if w not in sources]
     # "Kho Đà Nẵng san sẻ sách cho HCM": the warehouse after "về / cho / sang"
     # is the one supplied; any other warehouse named is a source.
-    m = _REB_DEST_AFTER.search(text)
-    found = resolve_warehouses(f"kho {m.group(1)}", warehouses)["warehouses"] if m else []
+    previous_destination_ids = {w["id"] for w in prev.get("destinations") or []}
+    if retention and len(named) == 1 and (not found or (previous_destination_ids
+            and named[0]["id"] not in previous_destination_ids)):
+        # A question about stock held back names the supplying warehouse.
+        sources, dests, found = named, [], []
     if len(found) == 1:
         sources = [*sources, *[w for w in named if w["id"] != found[0]["id"] and w not in sources]]
         dests = found
@@ -1099,7 +1119,7 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         compare_with = referenced or (scenarios[-2] if len(scenarios) >= 2 else None)
         referenced = None
     selected = referenced
-    if compare_with is None and selected is None and in_topic and scenarios and "WHAT_IF" in focus:
+    if compare_with is None and selected is None and in_topic and scenarios and "WHAT_IF" in focus and not quantities:
         # A what-if is answered against the scenario it changes, so the
         # difference (old vs new) is computed from two real results.
         compare_with = next((s for s in scenarios if s.get("id") == prev.get("selected_scenario_id")), scenarios[-1])
@@ -1181,6 +1201,38 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         book = prev["book"]
         carried.append("book")
 
+    if in_topic and not selected and book != prev.get("book"):
+        merged.pop("transfer_quantity", None)
+        merged.pop("transfer_source_warehouse", None)
+    if not sources and in_topic:
+        memory = selected if selected is not None else prev
+        sources = _still_visible(memory.get("sources"), warehouses)
+    if quantities and not selected:
+        quantity = next(iter(quantities))
+        if len(quantities) != 1 or quantity is None or not 1 <= quantity <= 2**53 - 1:
+            plan.clarification_question = "Bạn muốn điều chuyển chính xác bao nhiêu bản? Hãy nêu một số nguyên dương."
+        else:
+            merged["transfer_quantity"] = quantity
+            merged.pop("transfer_source_warehouse", None)
+    if "transfer_quantity" in merged and primary != "CONFIRM_ACTION":
+        source = merged.get("transfer_source_warehouse")
+        if source is None or (named and sources and not retention and not selected):
+            source = sources[0]["name"] if len(sources) == 1 else None
+        if not book:
+            plan.clarification_question = "Bạn muốn điều chuyển đầu sách nào?"
+        elif len(dests) != 1:
+            plan.clarification_question = "Bạn muốn điều chuyển về kho nào?"
+        elif source not in visible_names or source == dests[0]["name"]:
+            plan.clarification_question = "Bạn muốn lấy sách từ kho nguồn nào?"
+        else:
+            merged["transfer_source_warehouse"] = source
+    if plan.clarification_question:
+        plan.clarification_needed = True
+        plan.requested_analysis = CLARIFICATION
+        plan.carried_over = carried
+        plan.assumptions = assumptions
+        return plan
+
     def call(dest_list: list[dict], amount, conditions: dict) -> dict:
         args: dict = {}
         if dest_list:
@@ -1237,6 +1289,9 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
         "rebalance": {
             "focus": focus, "primary": primary,
             "destinations": dests, "sources": sources, "budget_vnd": budget, "whatif": merged, "book": book,
+            "retention": retention,
+            "has_baseline": any(s.get("book") == book and not (s.get("whatif") or {}).get("transfer_quantity")
+                                for s in scenarios),
             "scenario_ref": selected.get("id") if selected else None,
             "compare_scenario": compare_with.get("id") if compare_with else None,
         },
@@ -1960,15 +2015,26 @@ def _rebalance_state(plan: QueryPlan, collected_data: dict, previous: dict) -> d
     budget = reb.get("budget_vnd")
     whatif = reb.get("whatif") or {}
     book = reb.get("book")
+    rec = result.get("recommendation") or {}
+    option = (result.get("options") or {}).get(rec.get("best_business_option")) or {}
+    source_ids = {t.get("warehouse_id") for t in option.get("transfers_by_source") or []}
+    scope = result.get("scope") or []
+    sources = [{"id": w["warehouse_id"], "name": w["warehouse"]} for w in scope
+               if w.get("warehouse_id") in source_ids and w.get("warehouse")]
+    if not sources:
+        sources = reb.get("sources") or []
+    if not dests:
+        dests = [{"id": w["warehouse_id"], "name": w["warehouse_name"], "code": w.get("warehouse_code")}
+                 for w in result.get("destinations") or [] if w.get("warehouse_id") and w.get("warehouse_name")]
+        ids = sorted(d["id"] for d in dests)
     same = next((s for s in scenarios if s.get("budget_vnd") == budget and sorted(s.get("destination_ids") or []) == ids
                  and (s.get("whatif") or {}) == whatif and s.get("book") == book), None)
-    rec = result.get("recommendation") or {}
     if same is None:
         same = {"id": (scenarios[-1]["id"] + 1) if scenarios else 1, "budget_vnd": budget, "destinations": dests,
-                "destination_ids": ids, "whatif": whatif, "book": book, "best_option": rec.get("best_business_option"),
+                "destination_ids": ids, "sources": sources, "whatif": whatif, "book": book, "best_option": rec.get("best_business_option"),
                 "executable_option": rec.get("executable_option")}
         scenarios = (scenarios + [same])[-MAX_SCENARIOS:]
-    return {"destinations": dests, "budget_vnd": budget, "whatif": whatif, "book": book, "scenarios": scenarios,
+    return {"destinations": dests, "sources": sources, "budget_vnd": budget, "whatif": whatif, "book": book, "scenarios": scenarios,
             "selected_scenario_id": same["id"],
             "focus": reb.get("focus")}
 
