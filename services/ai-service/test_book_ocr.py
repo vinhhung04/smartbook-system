@@ -276,7 +276,9 @@ class ExtractionTests(BookOcrTestCase):
         self.assertEqual(result["metadata"]["copyrightYear"], 1990)
         self.assertIsNone(result["metadata"]["publishedYear"])
         self.assertIn("ONLY_PRINT_YEAR_FOUND", result["warnings"])
-        self.assertEqual(result["proposals"]["publishedDate"]["status"], "MISSING")
+        proposal = result["proposals"]["publishedDate"]  # offered to the reviewer, never filled on its own
+        self.assertEqual((proposal["status"], proposal["value"], proposal["safeToApply"]), ("REVIEW_REQUIRED", "2021", False))
+        self.assertIn("FROM_PRINT_YEAR", proposal["reasons"])
 
     def test_model_timeout(self):
         with self.assertRaises(BookOcrError) as ctx:
@@ -855,6 +857,35 @@ class ValidationUnitTests(unittest.TestCase):
         self.assertIn("UNGROUNDED", out["fields"]["title"].observations[0].issues)
         self.assertIn("UNGROUNDED", out["fields"]["subtitle"].observations[0].issues)
         self.assertIn("INVALID_FORMAT", out["fields"]["publisher"].observations[0].issues)
+
+    def test_volume_title_is_grounded_by_the_printed_number(self):
+        def issues(value, observed):
+            out = validate_extraction(model_answer(title=[obs("front_cover", value, observed)]), ["front_cover"])
+            return out["fields"]["title"].observations[0].issues
+
+        # Covers often print only the number; "Tập N" is the catalogue form the prompt asks for.
+        self.assertEqual(issues("Hồ sơ tâm lí tội phạm - Tập 4", "HỒ SƠ TÂM LÍ TỘI PHẠM 4"), [])
+        self.assertEqual(issues("Zookiz - Tập 5", "ZOOKIZ TẬP 05"), [])
+        # A volume number that is not printed, or a name that is not printed, is still rejected.
+        self.assertIn("UNGROUNDED", issues("Hồ sơ tâm lí tội phạm - Tập 7", "HỒ SƠ TÂM LÍ TỘI PHẠM 4"))
+        self.assertIn("UNGROUNDED", issues("Hồ sơ tội phạm - Tập 4", "HỒ SƠ TÂM LÍ TỘI PHẠM 4"))
+
+    def test_cover_that_shortens_the_copyright_title_is_not_a_conflict(self):
+        def title(cover, page):
+            out = validate_extraction(model_answer(title=[obs("front_cover", cover, cover), obs("copyright_page", page, page)]),
+                                      ["front_cover", "copyright_page"])
+            return out["fields"]["title"]
+
+        short = title("HERE U ARE - Tập 4", "Here U Are - tập 4 (18+)")
+        self.assertEqual((short.status, short.value), ("REVIEW_REQUIRED", "Here U Are - tập 4 (18+)"))
+        # Another volume, or a cover saying more than the copyright page, stays a conflict.
+        self.assertEqual(title("Here U Are - Tập 1", "Here U Are - Tập 11").status, "CONFLICTED")
+        self.assertEqual(title("Mắt biếc bản đặc biệt", "Mắt biếc").status, "CONFLICTED")
+
+    def test_roman_volume_grounds_the_catalogue_form(self):
+        out = validate_extraction(model_answer(title=[obs("front_cover", "Thế giới của Sophie - Tập 2",
+                                                          "THẾ GIỚI của SOPHIE II. TRIẾT HỌC")]), ["front_cover"])
+        self.assertEqual(out["fields"]["title"].status, "EXTRACTED")
 
     def test_hedge_values_are_not_observations(self):
         out = validate_extraction(model_answer(title=[obs("front_cover", "Không rõ")]), ["front_cover"])

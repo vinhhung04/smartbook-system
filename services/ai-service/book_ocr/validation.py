@@ -58,9 +58,16 @@ _COPYRIGHT = re.compile(r"©|\(c\)|copyright|bản quyền", re.I)
 _REGISTRATION = re.compile(r"đkxb|cxbiph|qđxb|quyết định xuất bản|xác nhận đăng ký", re.I)
 _ISBN_LIKE = re.compile(r"[0-9][0-9Xx\s-]{8,20}[0-9Xx]")
 _SEGMENTS = re.compile(r"[\n;|•]+")
+_VOLUME = re.compile(r"(.+) tập (\d{1,3})")  # on a `words()` string
+_ROMAN = re.compile(r"(?<!\w)[IVX]{1,5}(?!\w)")  # upper case only: "vi" is a Vietnamese word
 
 # Values with these issues are not used at all; the rest only force review.
 WARNING_ISSUES = {"ROLE_UNCONFIRMED", "ISBN_UNLABELLED"}
+
+
+def _roman(numeral: str) -> int:
+    values = [{"I": 1, "V": 5, "X": 10}[c] for c in numeral]
+    return sum(-v if v < max(values[i + 1:], default=0) else v for i, v in enumerate(values))
 
 
 def _segment(observed: str, item: str) -> str:
@@ -103,7 +110,13 @@ def _grounding_issues(field: str, raw, normalized, observed: str | None) -> list
     if field == "coverPrice":
         digits = re.sub(r"\D", "", str(normalized))
         return [] if digits and digits in re.sub(r"\D", "", observed) else ["UNGROUNDED"]
-    return [] if f" {words(str(normalized))} " in text else ["UNGROUNDED"]
+    wanted = words(str(normalized))
+    volume = _VOLUME.fullmatch(wanted) if field == "title" else None
+    if volume:  # "Tập N" is the catalogue form; the cover may print the bare number or "T.N"
+        printed = {int(n) for n in re.findall(r"\d+", observed)} | {_roman(n) for n in _ROMAN.findall(observed)}
+        if f" {volume[1]} " in text and int(volume[2]) in printed:
+            return []
+    return [] if f" {wanted} " in text else ["UNGROUNDED"]
 
 
 def _role_issues(field: str, normalized, observed: str | None) -> list[str]:
@@ -232,6 +245,16 @@ def barcode_observation(barcode: str | None) -> tuple[Observation | None, dict |
                   "reason": isbn_issue(digits), "kind": code_kind(digits)}
 
 
+def _full_title(valid: list[Observation]) -> list[Observation] | None:
+    """The copyright-page readings, when every other photo's title only uses words they contain."""
+    page = [o for o in valid if o.source == "copyright_page"]
+    for candidate in page:
+        have = set(words(str(candidate.normalizedValue)).split())
+        if all(set(words(str(o.normalizedValue)).split()) <= have for o in valid):
+            return [candidate]
+    return None
+
+
 def aggregate(field: str, observations: list[Observation]) -> FieldResult:
     if not observations:
         return FieldResult(field=field, status="MISSING")
@@ -246,10 +269,11 @@ def aggregate(field: str, observations: list[Observation]) -> FieldResult:
     if len(groups) > 1:
         keys = sorted(groups, key=len) if field in LIST_FIELDS else []
         nested = bool(keys) and all(keys[i] <= keys[i + 1] for i in range(len(keys) - 1))
-        if not nested:
+        full = _full_title(valid) if field == "title" else None
+        if not nested and full is None:
             return FieldResult(field=field, status="CONFLICTED", observations=observations,
                                sources=sorted({o.source for o in valid}), reasons=["SOURCES_DISAGREE"])
-        chosen = groups[keys[-1]]  # a cover often lists only the first author
+        chosen = full or groups[keys[-1]]  # a cover often lists only the first author / part of the title
         reasons.append("PARTIAL_AGREEMENT")
     else:
         chosen = next(iter(groups.values()))

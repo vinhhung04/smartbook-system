@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # v2: the answer template shows filled observation objects - with only empty
 # arrays, qwen3.7-flash answered bare strings (no source, no evidence).
-PROMPT_VERSION = "book-ocr-v2"
+PROMPT_VERSION = "book-ocr-v4"
 SCHEMA_VERSION = "book-ocr-scan-v1"
 
 FieldStatus = Literal["EXTRACTED", "CORROBORATED", "CONFLICTED", "MISSING", "INVALID",
