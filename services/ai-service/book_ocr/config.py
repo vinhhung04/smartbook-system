@@ -70,7 +70,7 @@ def load_settings() -> BookOcrSettings:
         max_image_edge=_int("BOOK_OCR_MAX_IMAGE_EDGE", 1600, 640, 3000),
         # Hard ceiling checked from the header BEFORE decoding (decompression bombs).
         max_pixels=_int("BOOK_OCR_MAX_PIXELS", 40_000_000, 1_000_000, 80_000_000),
-        lookup_timeout_seconds=_float("BOOK_OCR_LOOKUP_TIMEOUT_SECONDS", 35, 1, 90),
+        lookup_timeout_seconds=_float("BOOK_OCR_LOOKUP_TIMEOUT_SECONDS", 90, 1, 90),
         fallback_daily_budget_usd=_float("BOOK_OCR_FALLBACK_DAILY_BUDGET_USD", 0.5, 0, 100),
         max_concurrency=_int("BOOK_OCR_MAX_CONCURRENCY", 2, 1, 8),
         # Independent check of each reading by a SECOND vision model of another family,

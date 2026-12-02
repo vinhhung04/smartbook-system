@@ -414,12 +414,29 @@ class EanCrossLookupTests(BookOcrTestCase):
                             "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật", "authors": [], "conflictedFields": [],
                             "lowConfidenceFields": [], "crossLookup": self.cross("VERIFIED", isbn)})
         result, _ = scan({"back_cover": jpeg(), "front_cover": jpeg()}, answer, lookup=lookup, barcode=self.EAN)
-        self.assertEqual([c.args[0] for c in lookup.await_args_list], [isbn, self.EAN])
+        self.assertEqual(sorted(c.args[0] for c in lookup.await_args_list), sorted([isbn, self.EAN]))
         outcome = result["isbnLookup"]
         self.assertEqual((outcome["status"], outcome["isbn"], outcome["ean13"], outcome["editionMatches"]),
                          ("FOUND", isbn, self.EAN, True))
         self.assertEqual(result["proposals"]["title"]["lookupValue"], "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")
         self.assertNotIn("ISBN_LOOKUP_NOT_FOUND", result["warnings"])
+
+    def test_an_isbn_lookup_that_times_out_does_not_block_the_ean(self):
+        isbn = "9786043927436"
+        answer = model_answer(title=[obs("front_cover", "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")],
+                              isbn=[obs("back_cover", isbn, f"ISBN {isbn}")])
+
+        async def slow_isbn(code):
+            if code == isbn:
+                await asyncio.sleep(5)
+            return {"found": True, "isbn": self.EAN, "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật",
+                    "crossLookup": self.cross("VERIFIED", isbn)}
+
+        result, _ = scan({"back_cover": jpeg(), "front_cover": jpeg()}, answer, lookup=AsyncMock(side_effect=slow_isbn),
+                         barcode=self.EAN, cfg=settings(lookup_timeout_seconds=0.2))
+        outcome = result["isbnLookup"]
+        self.assertEqual((outcome["status"], outcome["isbn"], outcome["ean13"], outcome["editionMatches"]),
+                         ("FOUND", isbn, self.EAN, True))
 
     def test_ean_found_for_another_isbn_marks_a_different_edition(self):
         isbn = "9786043927436"
@@ -477,14 +494,18 @@ class EanCrossLookupTests(BookOcrTestCase):
         self.assertEqual(result["proposals"]["internalBarcode"]["status"], "CONFLICTED")
         self.assertEqual(result["isbnLookup"]["status"], "SKIPPED_NO_VALID_ISBN")  # which EAN? none is looked up
 
-    def test_an_isbn_read_from_the_photos_is_looked_up_by_isbn_not_ean(self):
-        # The EAN is only a fallback for an ISBN the sources do not know (see the test above).
+    def test_an_isbn_the_sources_know_wins_over_the_ean(self):
+        # The EAN is asked at the same time, but only used when the ISBN finds nothing.
         answer = model_answer(title=self.ANSWER["observations"]["title"],
                               isbn=[obs("copyright_page", ISBN, "ISBN " + ISBN)])
-        lookup = AsyncMock(return_value={"found": True, "isbn13": ISBN, "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật"})
-        scan({"back_cover": jpeg(), "copyright_page": jpeg(), "front_cover": jpeg()}, answer,
-             lookup=lookup, barcode=self.EAN)
-        lookup.assert_awaited_once_with(ISBN)
+        lookup = AsyncMock(side_effect=lambda code: {"found": True, "isbn13": ISBN, "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật"}
+                           if code == ISBN else {"found": True, "isbn": self.EAN, "title": "Sách khác"})
+        result, _ = scan({"back_cover": jpeg(), "copyright_page": jpeg(), "front_cover": jpeg()}, answer,
+                         lookup=lookup, barcode=self.EAN)
+        outcome = result["isbnLookup"]
+        self.assertEqual((outcome["status"], outcome["isbn"], outcome["ean13"], outcome["editionMatches"]),
+                         ("FOUND", ISBN, None, True))
+        self.assertEqual(outcome["lookup"]["title"], "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")
 
 
 class LookupReconciliationTests(BookOcrTestCase):

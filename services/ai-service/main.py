@@ -2329,6 +2329,8 @@ def _book_providers() -> list[isbn_rounds.BookProvider]:
         Provider("tiki", by_title=_tiki_by_title, **common),
         # Plain HTTP only - Cloudflare blocks it often; a 403 pauses it (isbn_rounds).
         Provider("fahasa", by_code=_fahasa_by_code, round1=True, accepts_raw_barcode=True,
+                 # Its web search returns other pages now and then: a missed barcode is asked once more.
+                 retry_barcode_miss=True,
                  **{**common, "timeout": max(BOOK_MARKETPLACE_TIMEOUT_SECONDS, 30.0), "retries": 0}),
         Provider("nhanam", by_code=bookstore_providers.code_search(bookstore_providers.NHANAM),
                  by_title=bookstore_providers.title_search(bookstore_providers.NHANAM),

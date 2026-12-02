@@ -245,7 +245,7 @@ Endpoint chỉ đọc: không ghi catalog, không tạo draft (draft và duplica
 | `BOOK_OCR_TIMEOUT_SECONDS` | `45` | Retry cùng model chỉ khi 429/5xx trả nhanh |
 | `BOOK_OCR_MAX_FILE_MB` / `BOOK_OCR_MAX_TOTAL_MB` | `8` / `8` | Tổng = trần 8 MB của gateway; web resize trước khi gửi |
 | `BOOK_OCR_MAX_IMAGE_EDGE` | `1600` | Đủ đọc chữ 6–7pt trang xuất bản khổ A5 chụp điện thoại. OCR 2.0 **giữ nguyên**: lần thử 1600/2048 px không có kết luận (ảnh smoke đều < 1600 px); đo lại bằng `--max-edge 1600,2048` khi có ảnh trang xuất bản thật |
-| `BOOK_OCR_LOOKUP_TIMEOUT_SECONDS` | `35` | Quá hạn ⇒ vẫn trả kết quả OCR, cảnh báo `ISBN_LOOKUP_TIMEOUT` |
+| `BOOK_OCR_LOOKUP_TIMEOUT_SECONDS` | `90` | Quá hạn ⇒ vẫn trả kết quả OCR, cảnh báo `ISBN_LOOKUP_TIMEOUT` |
 | `BOOK_OCR_MAX_CONCURRENCY` | `2` | Vượt ⇒ 429 `OCR_BUSY` ngay (không xếp hàng, bảo vệ RAM VPS) |
 | `BOOK_OCR_MAX_PIXELS` | `40000000` | Chặn ảnh khổng lồ trước khi decode |
 

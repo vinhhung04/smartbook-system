@@ -116,7 +116,7 @@ export interface BookOcrScanResult {
   isbnLookup: {
     status: 'FOUND' | 'NOT_FOUND' | 'SKIPPED_NO_VALID_ISBN' | 'SKIPPED_ISBN_CONFLICT' | 'TIMEOUT' | 'ERROR' | 'DISABLED';
     isbn: string | null;
-    /** Set when the lookup ran on the book's retail EAN-13: no ISBN was read, or (with `isbn`) the ISBN found nothing. */
+    /** Set when the lookup ran on the book's retail EAN-13: no ISBN was read, or (with `isbn`) the ISBN found nothing / timed out while the parallel EAN lookup found the book. */
     ean13?: string | null;
     editionMatches: boolean | null;
     lookup: LookupBookByIsbnResponse | null;
@@ -155,7 +155,7 @@ export const bookOcrService = {
     // OCR (one model call) + the ISBN lookup can take a while; the server bounds both.
     const response = await aiAPI.post('/book-metadata/scan-images', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120000,
+      timeout: 150000, // > OCR + BOOK_OCR_LOOKUP_TIMEOUT_SECONDS (90)
       signal: options.signal,
     });
     return response.data;

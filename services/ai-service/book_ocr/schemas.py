@@ -140,7 +140,8 @@ class IsbnLookupOutcome(BaseModel):
                     "TIMEOUT", "ERROR", "DISABLED"]
     isbn: str | None = None
     # Set when the lookup ran on the one retail EAN-13 the images / barcode show:
-    # no ISBN was read, or (with `isbn` also set) the read ISBN found nothing.
+    # no ISBN was read, or (with `isbn` also set) the read ISBN found nothing / timed out
+    # while the EAN, looked up in parallel, found the book.
     # Its ISBN, if any, comes from crossLookup.
     ean13: str | None = None
     editionMatches: bool | None = None
