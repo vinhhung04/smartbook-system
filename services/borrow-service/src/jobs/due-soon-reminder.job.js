@@ -30,7 +30,12 @@ async function fetchRiskRankedDueSoonItems() {
     throw new Error(`analytics-service responded ${response.status}`);
   }
   const body = await response.json();
-  return (body?.data?.items || []).map((item) => ({
+  // Without a trained model (too few labelled loans) analytics answers 200 with no items;
+  // that must not mean "nobody to remind", so the caller falls back to due-date order.
+  if (body?.data?.status !== 'OK') {
+    throw new Error(`risk model ${body?.data?.status || 'unavailable'}: ${body?.data?.reason || 'no status'}`);
+  }
+  return (body.data.items || []).map((item) => ({
     loan_item_id: item.loan_item_id,
     risk_score: item.risk_score,
     risk_band: item.risk_band,

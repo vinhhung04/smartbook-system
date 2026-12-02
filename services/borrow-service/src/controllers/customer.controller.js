@@ -24,7 +24,8 @@ function generateCustomerCode() {
 }
 
 function generateCardNumber(customerId) {
-  const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
+  // To the millisecond: a card renewed within the second it was issued used to repeat the number (500).
+  const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 17);
   const idPart = String(customerId || '').replace(/-/g, '').slice(0, 8).toUpperCase();
   return `CARD-${stamp}-${idPart}`;
 }
