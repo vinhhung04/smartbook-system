@@ -116,7 +116,7 @@ export interface BookOcrScanResult {
   isbnLookup: {
     status: 'FOUND' | 'NOT_FOUND' | 'SKIPPED_NO_VALID_ISBN' | 'SKIPPED_ISBN_CONFLICT' | 'TIMEOUT' | 'ERROR' | 'DISABLED';
     isbn: string | null;
-    /** Set when no ISBN was read and the lookup ran on the book's retail EAN-13. */
+    /** Set when the lookup ran on the book's retail EAN-13: no ISBN was read, or (with `isbn`) the ISBN found nothing. */
     ean13?: string | null;
     editionMatches: boolean | null;
     lookup: LookupBookByIsbnResponse | null;

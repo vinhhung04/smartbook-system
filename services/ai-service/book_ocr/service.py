@@ -108,6 +108,24 @@ def scanned_ean(other_codes: list[dict]) -> str | None:
     return eans.pop() if len(eans) == 1 else None
 
 
+async def _ean_fallback(isbn: str, ean: str, lookup_isbn: LookupFn, remaining: float) -> IsbnLookupOutcome | None:
+    """The EAN-13 record when the printed ISBN found nothing (None = still nothing). The edition is
+    known only when the record links an ISBN to the EAN; otherwise the printed title decides."""
+    if remaining < 1:
+        return None
+    try:
+        lookup = await asyncio.wait_for(lookup_isbn(ean), timeout=remaining)
+    except Exception as exc:  # noqa: BLE001 - timeout or error: keep the ISBN outcome
+        logger.warning("book_ocr ean fallback failed: %s", type(exc).__name__)
+        return None
+    if not isinstance(lookup, dict) or not lookup.get("found"):
+        return None
+    cross = lookup.get("crossLookup") or {}
+    linked = canonical_isbn(cross.get("value")) if cross.get("status") == "VERIFIED" else None
+    return IsbnLookupOutcome(status="FOUND", isbn=isbn, ean13=ean, lookup=lookup,
+                             editionMatches=linked == isbn if linked else None)
+
+
 async def _lookup(isbn_field: FieldResult, lookup_isbn: LookupFn | None, timeout: float,
                   ean: str | None = None) -> IsbnLookupOutcome:
     """Looks the book up by its ISBN; with no ISBN read, by its retail EAN-13
@@ -120,6 +138,7 @@ async def _lookup(isbn_field: FieldResult, lookup_isbn: LookupFn | None, timeout
     code, ids = (isbn, {"isbn": isbn}) if isbn else (ean, {"ean13": ean})
     if lookup_isbn is None:
         return IsbnLookupOutcome(status="DISABLED", **ids)
+    started = time.perf_counter()
     try:
         lookup = await asyncio.wait_for(lookup_isbn(code), timeout=timeout)
     except asyncio.TimeoutError:
@@ -127,6 +146,12 @@ async def _lookup(isbn_field: FieldResult, lookup_isbn: LookupFn | None, timeout
     except Exception as exc:  # noqa: BLE001 - the OCR result stays usable without it
         logger.warning("book_ocr isbn lookup failed: %s", type(exc).__name__)
         return IsbnLookupOutcome(status="ERROR", **ids)
+    if isbn and ean and ean != isbn and not (isinstance(lookup, dict) and lookup.get("found")):
+        # Sources often know a Vietnamese book only by its retail EAN-13, not its printed ISBN:
+        # try the barcode within what is left of the same time budget.
+        fallback = await _ean_fallback(isbn, ean, lookup_isbn, timeout - (time.perf_counter() - started))
+        if fallback:
+            return fallback
     if not isinstance(lookup, dict) or not lookup.get("found"):
         return IsbnLookupOutcome(status="NOT_FOUND", lookup=lookup if isinstance(lookup, dict) else None, **ids)
     if not isbn:
