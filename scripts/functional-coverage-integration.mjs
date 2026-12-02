@@ -46,7 +46,8 @@ async function check(name, fn) {
     console.log(`  ok   ${name}`);
   } catch (error) {
     results.push({ name, ok: false });
-    console.log(`  FAIL ${name}\n       ${String(error.message).split('\n')[0]}`);
+    const values = 'actual' in error ? ` (actual ${JSON.stringify(error.actual)}, expected ${JSON.stringify(error.expected)})` : '';
+    console.log(`  FAIL ${name}\n       ${String(error.message).split('\n')[0]}${values}`);
   }
 }
 
@@ -431,7 +432,11 @@ await check('a warehouse gets a receiving dock and a zone, and shelves and compa
 section('FR-37 duplicate check');
 await check('a known ISBN is an exact duplicate, a new title is new, and a decision changes nothing in the catalog', async () => {
   const before = (await api('GET', '/api/books?limit=500', { token: admin })).data;
-  const known = before.find((b) => b.id === book.id);
+  // Needs a valid ISBN-13 and an author; after other flows the stock fixture's book may lack
+  // either, and one seed book carries an ISBN with a wrong check digit (ignored as a code).
+  const complete = (b) => /^\d{13}$/.test(b.isbn || '') && isbn13For(b.isbn.slice(3, 12)) === b.isbn && b.author && !String(b.title).includes(RUN);
+  const known = [before.find((b) => b.id === book.id)].find((b) => b && complete(b)) || before.find(complete);
+  assert.ok(known, 'the catalog has a book with an ISBN and an author');
   const exact = await api('POST', '/api/duplicate-intelligence/check', { token: manager, body: { metadata: { title: known.title, isbn13: known.isbn, authors: known.author ? [known.author] : [] } } });
   assert.equal(exact.status, 201, JSON.stringify(exact.data));
   assert.equal(exact.data.data.classification, 'EXACT_DUPLICATE');
