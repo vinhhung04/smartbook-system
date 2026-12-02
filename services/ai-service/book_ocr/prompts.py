@@ -27,8 +27,16 @@ NGUYÊN TẮC BẮT BUỘC
 6. "authors" là tác giả / nguyên tác; người dịch -> "translators" (không lẫn hai vai trò). Người minh họa / họa sĩ KHÔNG phải tác giả: bỏ qua.
    "publisher" là nhà xuất bản (NXB ...); công ty liên kết/phát hành -> "distributor". "otherCodes" chỉ dành cho MÃ SỐ, không ghi tên người hay chữ.
 7. "description": đoạn giới thiệu nội dung in trên bìa sau, chép nguyên văn (tối đa 1200 ký tự), không tóm tắt; với trường này "observedText" để null.
-8. "subtitle" là tựa phụ tiếng Việt in kèm tên sách. Tên gốc tiếng nước ngoài của sách dịch, số tập ("Vol. 1", "Tập 2") không phải tựa phụ: bỏ qua.
+8. "subtitle" là tựa phụ tiếng Việt in kèm tên sách. Tên gốc tiếng nước ngoài của sách dịch và số tập không phải tựa phụ.
 9. "pageCount": chỉ khi ghi rõ số trang. "coverPrice": giá bìa đúng như in (ví dụ "89.000đ").
+10. "title" là tên sách tiếng Việt đầy đủ, kể cả tên riêng của bộ sách đi cùng (ví dụ "Frieren - Pháp sư tiễn táng").
+    KHÔNG kèm tên tác giả, loại sách ("Truyện tranh"), tên gốc tiếng nước ngoài hay dòng giới thiệu.
+    Nếu ảnh có in số tập của cuốn sách ("Tập 3", "Vol. 3", hoặc chỉ một con số tập đứng cạnh tên) thì "title" phải kết thúc bằng " - Tập N" (N đúng như in),
+    mọi observation của "title" đều ghi cùng dạng đó và "observedText" chép cả dòng chữ lẫn số tập, ví dụ value "Tên sách - Tập 3", observedText "TÊN SÁCH TẬP 3".
+11. KHỐI BIÊN MỤC: trang thông tin xuất bản thường có khung "Biên mục trên xuất bản phẩm" ghi dạng
+    "Tên sách : loại sách / Tác giả ; dịch giả. - ... - T.2. - ... : Nhà xuất bản, năm. - số trang ; ISBN".
+    Nếu thấy khung này, đọc nó TRƯỚC cho "title", "authors", "translators", số tập, "publicationYear", "pageCount" và chép đúng dòng đó vào "observedText".
+    Phần trước dấu ":" hoặc "/" là tên sách; "T.2" nghĩa là tập 2. Chữ trang trí trên bìa thường thiếu một phần tên.
 
 CHỈ trả về MỘT đối tượng JSON, không markdown. Mỗi phần tử trong mảng của "observations" PHẢI là object
 {{"source", "value", "observedText"}} - KHÔNG được là chuỗi trần. Trường không thấy thì để mảng rỗng [].

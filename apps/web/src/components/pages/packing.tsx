@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Camera as CameraIcon, ClipboardList, PackageCheck, QrCode, ScanLine, Video } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ClipboardList, PackageCheck, QrCode, ScanLine, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Button, EmptyState, LoadingSpinner, StatusBadge, WorkflowStepper, type WorkflowStep } from "@/components/ui";
 import { PageHeader } from "@/components/ui/page-header";
@@ -8,7 +8,7 @@ import { BarcodeScanModal } from "@/components/barcode-scan-modal";
 import { PackingCameraPanel } from "@/components/packing-camera-panel";
 import { getApiErrorMessage } from "@/services/api.ts";
 import { getApiErrorCode } from "@/services/http-clients";
-import { packingService, type PackingEvidence, type PackingTask } from "@/services/packing";
+import { packingService, type PackingTask } from "@/services/packing";
 import { usePackingCamera } from "@/hooks/usePackingCamera";
 import { usePackingRecordingSession } from "@/hooks/usePackingRecordingSession";
 import { useHardwareScanner } from "@/hooks/useHardwareScanner";
@@ -18,7 +18,7 @@ import { authService } from "@/services/auth";
 import { userService } from "@/services/user";
 import { canManageReceiving } from "@/lib/rbac";
 
-type ActivePackingTask = PackingTask & { id: string; task_number: string; packing_camera_evidence?: PackingEvidence[] };
+type ActivePackingTask = PackingTask & { id: string; task_number: string };
 
 // Configurable, not hardcoded — override per deployment via VITE_PACKING_RECORD_DELAY_SECONDS.
 const RECORD_DELAY_SECONDS = Number(import.meta.env.VITE_PACKING_RECORD_DELAY_SECONDS) || 15;
@@ -62,25 +62,6 @@ function ScanField({ id, label, placeholder, disabled, onScan }: { id: string; l
   );
 }
 
-function normalizeTitleForCompare(value: string): string {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-/** Book titles the AI read off the evidence photo that don't match any item expected in this order — a possible sign of a mixed-up order. */
-function findUnexpectedTitles(detectedTitles: string[], expectedTitles: string[]): string[] {
-  const normalizedExpected = expectedTitles.map(normalizeTitleForCompare).filter(Boolean);
-  return detectedTitles.filter((detected) => {
-    const normalizedDetected = normalizeTitleForCompare(detected);
-    if (normalizedDetected.length < 3) return false;
-    return !normalizedExpected.some((exp) => exp.includes(normalizedDetected) || normalizedDetected.includes(exp));
-  });
-}
-
 export function PackingPage() {
   // Camera is owned at the page level and persists for as long as /packing is open — it must
   // never mount/unmount per order. Recording is a separate, per-order "Packing Session".
@@ -116,62 +97,6 @@ export function PackingPage() {
   const items = useMemo(() => task?.packing_task_items || [], [task]);
   const allVerified = items.length > 0 && items.every((item) => item.status === "VERIFIED");
   const verifiedItemsCount = items.filter((item) => item.status === "VERIFIED").length;
-  const expectedTitles = useMemo(
-    () => items.map((item) => item.book_variants?.books?.title).filter((title): title is string => Boolean(title)),
-    [items],
-  );
-
-  const [photoEvidence, setPhotoEvidence] = useState<PackingEvidence[]>([]);
-  const [capturingPhoto, setCapturingPhoto] = useState(false);
-
-  useEffect(() => {
-    setPhotoEvidence((task?.packing_camera_evidence || []).filter((e) => e.evidence_type !== "VIDEO"));
-    // Reset only when switching to a different task, not on every task detail refresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task?.id]);
-
-  const handleCapturePhotoEvidence = useCallback(async () => {
-    if (!task?.id || !camera.videoRef.current || !camera.isLive) return;
-    setCapturingPhoto(true);
-    try {
-      const video = camera.videoRef.current;
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Không thể xử lý ảnh từ camera");
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-
-      const { evidence } = await packingService.uploadEvidence(task.id, "PHOTO", dataUrl);
-      setPhotoEvidence((current) => [...current, evidence]);
-
-      if (evidence.ai_verification_status === "MISMATCH") {
-        toast.warning(
-          `AI phát hiện lệch số lượng: đếm được ${evidence.ai_verification_result?.item_count ?? "?"} / mong đợi ${evidence.ai_verification_result?.expected_count ?? "?"}`,
-        );
-      } else if (evidence.ai_verification_status === "MATCH") {
-        toast.success("AI xác minh: số lượng khớp với đơn đóng gói.");
-      } else {
-        toast.info("Đã lưu ảnh xác minh (AI hiện không khả dụng).");
-      }
-
-      const unexpectedTitles = findUnexpectedTitles(
-        evidence.ai_verification_result?.detected_titles || [],
-        expectedTitles,
-      );
-      if (unexpectedTitles.length > 0) {
-        toast.warning(
-          `⚠️ AI phát hiện tên sách không có trong đơn này: ${unexpectedTitles.join(", ")} — kiểm tra có bị lẫn đơn khác không.`,
-        );
-      }
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, "Không thể chụp/tải ảnh xác minh"));
-    } finally {
-      setCapturingPhoto(false);
-    }
-  }, [task?.id, camera.videoRef, camera.isLive, expectedTitles]);
-
   const loadQueue = useCallback(async () => {
     setLoadingQueue(true);
     try {
@@ -693,17 +618,6 @@ export function PackingPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          loading={capturingPhoto}
-                          disabled={!camera.isLive || task.status === "COMPLETED"}
-                          onClick={() => void handleCapturePhotoEvidence()}
-                          title="Chụp ảnh sách đã đóng gói để AI xác minh số lượng"
-                        >
-                          <CameraIcon className="h-3.5 w-3.5" />
-                          Chụp ảnh xác minh
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
                           disabled={allVerified || completingCurrentTask || task.status === "COMPLETED"}
                           onClick={() => setIsManualScanOpen(true)}
                           title="Mở camera trong hộp thoại để quét mã sách"
@@ -722,52 +636,6 @@ export function PackingPage() {
                         onScan={handleAnyScannedCode}
                       />
                     </div>
-
-                    {photoEvidence.length > 0 ? (
-                      <div className="mb-3 flex flex-wrap gap-2.5">
-                        {photoEvidence.map((evidence) => {
-                          const unexpectedTitles = findUnexpectedTitles(
-                            evidence.ai_verification_result?.detected_titles || [],
-                            expectedTitles,
-                          );
-                          return (
-                            <span key={evidence.id} className="inline-flex flex-wrap items-center gap-1.5">
-                              <span
-                                title={
-                                  evidence.ai_verification_result
-                                    ? `Đếm được ${evidence.ai_verification_result.item_count} / mong đợi ${evidence.ai_verification_result.expected_count}`
-                                    : undefined
-                                }
-                                className={`inline-flex items-center gap-1 rounded-md border-2 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wide ${
-                                  evidence.ai_verification_status === "MATCH"
-                                    ? "border-emerald-500/70 text-emerald-600 dark:border-emerald-400/60 dark:text-emerald-400"
-                                    : evidence.ai_verification_status === "MISMATCH"
-                                      ? "border-[#C23B34]/70 text-[#C23B34] dark:border-[#e0655e]/70 dark:text-[#e0655e]"
-                                      : "border-muted-foreground/30 text-muted-foreground"
-                                }`}
-                              >
-                                <CameraIcon className="h-3 w-3" />
-                                {evidence.ai_verification_status === "MATCH"
-                                  ? "AI: Khớp"
-                                  : evidence.ai_verification_status === "MISMATCH"
-                                    ? evidence.ai_verification_result?.count_matches === true
-                                      ? "AI: Lệch tên sách"
-                                      : "AI: Lệch số lượng"
-                                    : "AI: Chưa xác minh"}
-                              </span>
-                              {unexpectedTitles.length > 0 && (
-                                <span
-                                  title={`AI phát hiện: ${unexpectedTitles.join(", ")}`}
-                                  className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:bg-orange-500/10 dark:text-orange-400"
-                                >
-                                  ⚠️ Nghi lẫn đơn
-                                </span>
-                              )}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    ) : null}
 
                     {items.length > 0 && (
                       <div className="mb-3 flex items-center gap-3">

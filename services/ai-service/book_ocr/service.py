@@ -108,10 +108,35 @@ def scanned_ean(other_codes: list[dict]) -> str | None:
     return eans.pop() if len(eans) == 1 else None
 
 
+def _found(lookup) -> bool:
+    return isinstance(lookup, dict) and bool(lookup.get("found"))
+
+
+async def _timed_lookup(lookup_isbn: LookupFn, code: str, timeout: float) -> tuple[str, dict | None]:
+    """("OK", record) | ("TIMEOUT", None) | ("ERROR", None) - never raises but on cancel."""
+    try:
+        return "OK", await asyncio.wait_for(lookup_isbn(code), timeout=timeout)
+    except asyncio.TimeoutError:
+        return "TIMEOUT", None
+    except Exception as exc:  # noqa: BLE001 - the OCR result stays usable without it
+        logger.warning("book_ocr lookup failed: %s", type(exc).__name__)
+        return "ERROR", None
+
+
+def _ean_outcome(isbn: str, ean: str, lookup: dict) -> IsbnLookupOutcome:
+    """The EAN-13 record standing in for a printed ISBN that found nothing. The edition is
+    known only when the record links an ISBN to the EAN; otherwise the printed title decides."""
+    cross = lookup.get("crossLookup") or {}
+    linked = canonical_isbn(cross.get("value")) if cross.get("status") == "VERIFIED" else None
+    return IsbnLookupOutcome(status="FOUND", isbn=isbn, ean13=ean, lookup=lookup,
+                             editionMatches=linked == isbn if linked else None)
+
+
 async def _lookup(isbn_field: FieldResult, lookup_isbn: LookupFn | None, timeout: float,
                   ean: str | None = None) -> IsbnLookupOutcome:
     """Looks the book up by its ISBN; with no ISBN read, by its retail EAN-13
-    (the lookup links an ISBN to it only from records that state both codes)."""
+    (the lookup links an ISBN to it only from records that state both codes).
+    With both, the two run in parallel and the EAN is used only if the ISBN finds nothing."""
     if isbn_field.status == "CONFLICTED":
         return IsbnLookupOutcome(status="SKIPPED_ISBN_CONFLICT")
     isbn = canonical_isbn(_usable(isbn_field))
@@ -120,14 +145,23 @@ async def _lookup(isbn_field: FieldResult, lookup_isbn: LookupFn | None, timeout
     code, ids = (isbn, {"isbn": isbn}) if isbn else (ean, {"ean13": ean})
     if lookup_isbn is None:
         return IsbnLookupOutcome(status="DISABLED", **ids)
+    isbn_task = asyncio.ensure_future(_timed_lookup(lookup_isbn, code, timeout))
+    # Sources often know a Vietnamese book only by its retail EAN-13, not its printed ISBN: ask for
+    # the barcode at the same time, so a slow or empty ISBN lookup never keeps it from running.
+    ean_task = (asyncio.ensure_future(_timed_lookup(lookup_isbn, ean, timeout))
+                if isbn and ean and ean != isbn else None)
     try:
-        lookup = await asyncio.wait_for(lookup_isbn(code), timeout=timeout)
-    except asyncio.TimeoutError:
-        return IsbnLookupOutcome(status="TIMEOUT", **ids)
-    except Exception as exc:  # noqa: BLE001 - the OCR result stays usable without it
-        logger.warning("book_ocr isbn lookup failed: %s", type(exc).__name__)
-        return IsbnLookupOutcome(status="ERROR", **ids)
-    if not isinstance(lookup, dict) or not lookup.get("found"):
+        state, lookup = await isbn_task
+        if ean_task and not _found(lookup):
+            _, ean_lookup = await ean_task
+            if _found(ean_lookup):
+                return _ean_outcome(isbn, ean, ean_lookup)
+    finally:
+        if ean_task and not ean_task.done():
+            ean_task.cancel()  # the ISBN found the book (or we were cancelled)
+    if state != "OK":
+        return IsbnLookupOutcome(status=state, **ids)
+    if not _found(lookup):
         return IsbnLookupOutcome(status="NOT_FOUND", lookup=lookup if isinstance(lookup, dict) else None, **ids)
     if not isbn:
         return IsbnLookupOutcome(status="FOUND", lookup=lookup, **ids)  # the edition is checked by its title

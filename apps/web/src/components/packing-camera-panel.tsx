@@ -137,7 +137,7 @@ export function PackingCameraPanel({
 
       <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
         Camera luôn bật khi ở màn hình Packing để giám sát và hỗ trợ quét — chỉ ghi hình khi có đơn đang xử lý,
-        mỗi đơn một video riêng. Dùng nút "Chụp ảnh xác minh" để AI đếm số lượng sách trong ảnh và so khớp với đơn đóng gói.
+        mỗi đơn một video riêng.
       </p>
     </div>
   );

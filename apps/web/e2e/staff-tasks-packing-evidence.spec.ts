@@ -90,6 +90,7 @@ test('packing: scan all books, complete, back to the queue, manager replays the 
   await scan(page, 'packing-invoice-scan', outboundNumber);
   await expect(page.getByText(`Đã tải đơn ${outboundNumber}`)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Quay lại danh sách' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Chụp ảnh xác minh' })).toHaveCount(0);
 
   const items = sql(`
     SELECT v.sku, pi.expected_qty - pi.scanned_qty FROM packing_task_items pi

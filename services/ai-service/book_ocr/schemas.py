@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # v2: the answer template shows filled observation objects - with only empty
 # arrays, qwen3.7-flash answered bare strings (no source, no evidence).
-PROMPT_VERSION = "book-ocr-v2"
+PROMPT_VERSION = "book-ocr-v4"
 SCHEMA_VERSION = "book-ocr-scan-v1"
 
 FieldStatus = Literal["EXTRACTED", "CORROBORATED", "CONFLICTED", "MISSING", "INVALID",
@@ -139,8 +139,10 @@ class IsbnLookupOutcome(BaseModel):
     status: Literal["FOUND", "NOT_FOUND", "SKIPPED_NO_VALID_ISBN", "SKIPPED_ISBN_CONFLICT",
                     "TIMEOUT", "ERROR", "DISABLED"]
     isbn: str | None = None
-    # Set when no ISBN was read and the lookup ran on the one retail EAN-13 the
-    # images / barcode show instead (its ISBN, if any, comes from crossLookup).
+    # Set when the lookup ran on the one retail EAN-13 the images / barcode show:
+    # no ISBN was read, or (with `isbn` also set) the read ISBN found nothing / timed out
+    # while the EAN, looked up in parallel, found the book.
+    # Its ISBN, if any, comes from crossLookup.
     ean13: str | None = None
     editionMatches: bool | None = None
     lookup: dict | None = None

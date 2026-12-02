@@ -115,7 +115,9 @@ class BookProvider:
     """One book source. `by_code`/`by_title` return metadata dicts in the
     common lookup shape plus `identifiers` (codes printed on the record) and
     `sourceUrl`. `round1` = may identify a book (its code search is exact and
-    verifiable). `disabled_reason` set -> never called, reported as DISABLED."""
+    verifiable). `disabled_reason` set -> never called, reported as DISABLED.
+    `retry_barcode_miss` = in Round 1, ask once more when a raw barcode (not an ISBN)
+    comes back NOT_FOUND / MISMATCH - for a source whose search itself flakes."""
     name: str
     by_code: CodeSearch | None = None
     by_title: TitleSearch | None = None
@@ -125,6 +127,7 @@ class BookProvider:
     retries: int = 1
     disabled_reason: str | None = None
     user_agent: str | None = None
+    retry_barcode_miss: bool = False
 
 
 def _now() -> str:
@@ -267,6 +270,10 @@ async def run_round1(providers: list[BookProvider], code: str, targets: set[str]
             progress.source_started(1, provider.name, "code")
             call = await call_with_retry(provider, lambda client, p=provider: p.by_code(client, code))
             data, outcome = _code_result(provider, call, 1, targets)
+            if not data and provider.retry_barcode_miss and not valid_isbn and outcome["status"] in ("NOT_FOUND", "MISMATCH"):
+                call = await call_with_retry(provider, lambda client, p=provider: p.by_code(client, code))
+                data, outcome = _code_result(provider, call, 1, targets)
+                outcome["retriedAfter"] = "MISS"
             record(outcome)
             if data:
                 identity, identity_data = provider.name, data

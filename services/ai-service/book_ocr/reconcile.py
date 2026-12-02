@@ -280,6 +280,14 @@ def build_proposals(fields: dict[str, FieldResult], lookup: dict | None, edition
                                              reasons=reasons + lookup_reasons)
             continue
 
+        printed = fields.get("printYear") if form_field == "publishedDate" else None
+        if printed and printed.value:
+            year = form_text(printed.value)
+            proposals[form_field] = Proposal(
+                **{**base, "ocrValue": year, "options": [ProposalOption(source="images", value=year)]}, value=year,
+                status="REVIEW_REQUIRED", source="images", reasons=reasons + ["FROM_PRINT_YEAR"])
+            continue
+
         proposals[form_field] = Proposal(**base, status="INVALID" if ocr_status == "INVALID" else "MISSING",
                                          reasons=reasons)
     cross = (lookup or {}).get("crossLookup") or {}

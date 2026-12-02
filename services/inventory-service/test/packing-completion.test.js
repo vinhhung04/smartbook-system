@@ -5,6 +5,23 @@ const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
 
+test('packing keeps the protected video route and removes the JSON evidence route', async () => {
+  const app = express();
+  app.use('/api/packing', require('../src/routes/packing.routes'));
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/api/packing/tasks/11111111-1111-4111-8111-111111111111/evidence`;
+    const photo = await fetch(base, { method: 'POST' });
+    assert.equal(photo.status, 404);
+    const video = await fetch(`${base}/video`, { method: 'POST' });
+    assert.equal(video.status, 403);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test('markPackingTaskCompleted completes and audits once, returns null when already completed', async () => {
   const { markPackingTaskCompleted } = require('../src/services/packing.service');
   let completed = false;

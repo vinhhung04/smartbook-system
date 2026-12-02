@@ -26,9 +26,9 @@ CATALOG_PATHS = {
     "/enrich-book-metadata", "/enrich-book-after-isbn", "/enrich-book-after-isbn/stream",
     "/metadata-intelligence/extract", "/metadata-intelligence/extract/stream", "/book-metadata/scan-images",
 }
-WAREHOUSE_PATHS = {"/verify-packing-photo", "/explain-storage-suggestion"}
-IMAGE_PATHS = {"/verify-packing-photo", "/find-book-by-cover", "/vision/identify"}
-INTERNAL_PATHS = {"/verify-packing-photo", "/explain-storage-suggestion"}
+WAREHOUSE_PATHS = {"/explain-storage-suggestion"}
+IMAGE_PATHS = {"/find-book-by-cover", "/vision/identify"}
+INTERNAL_PATHS = {"/explain-storage-suggestion"}
 BODY_LIMIT = 16 * 1024 * 1024
 MULTIPART_OVERHEAD = 64 * 1024
 

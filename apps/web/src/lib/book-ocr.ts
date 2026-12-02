@@ -213,6 +213,7 @@ const CODE_LABELS: Record<string, string> = {
   ISBN_UNLABELLED: 'ISBN không có nhãn "ISBN"',
   SOURCES_DISAGREE: 'các ảnh ghi khác nhau',
   PARTIAL_AGREEMENT: 'các ảnh chỉ khớp một phần',
+  FROM_PRINT_YEAR: 'lấy từ năm in / nộp lưu chiểu, cần kiểm tra',
   DIACRITICS_DIFFER: 'các ảnh khác nhau về dấu tiếng Việt (vd. "tiễn" / "tiến") — hãy so với sách và chọn đúng',
   SINGLE_SOURCE: 'chỉ đọc được từ một ảnh, chưa có nguồn thứ hai đối chiếu — so với sách rồi bấm áp dụng',
   BARCODE_UNCONFIRMED: 'chỉ có mã vạch do trình duyệt giải mã; ảnh không cho thấy ISBN này — cần kiểm tra',

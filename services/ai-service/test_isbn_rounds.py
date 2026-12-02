@@ -59,6 +59,21 @@ class Round1Tests(NoBackoff):
         a.assert_awaited_once()
         c.assert_not_awaited()
 
+    async def test_a_flaky_source_is_asked_once_more_for_a_missed_barcode(self):
+        ean = "8934974165958"
+        flaky = AsyncMock(side_effect=[record(code="8934974178637"), record(code=ean)])
+        result = await run_round1([provider("fahasa", flaky, round1=True, accepts_raw_barcode=True,
+                                            retry_barcode_miss=True)], ean, {ean}, False)
+        self.assertEqual(result["identity"], "fahasa")
+        self.assertEqual(flaky.await_count, 2)
+        self.assertEqual(result["outcomes"][0]["retriedAfter"], "MISS")
+        # An ISBN, or a source without the flag, is asked only once.
+        for valid_isbn, flag in ((True, True), (False, False)):
+            once = by_code_returning(None)
+            await run_round1([provider("s", once, round1=True, accepts_raw_barcode=True, retry_barcode_miss=flag)],
+                             ean, {ean}, valid_isbn)
+            once.assert_awaited_once()
+
     async def test_no_source_matches(self):
         result = await run_round1([provider("a", by_code_returning(None), round1=True)], ISBN, TARGETS, True)
         self.assertIsNone(result["identity"])
