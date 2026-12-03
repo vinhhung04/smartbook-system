@@ -484,7 +484,7 @@ services:
       - RAG_RETRIEVAL_TIMEOUT_SECONDS=${RAG_RETRIEVAL_TIMEOUT_SECONDS:-8}
       - CHAT_LLM_TIMEOUT_SECONDS=${CHAT_LLM_TIMEOUT_SECONDS:-12}
       # OpenRouter — the sole inference backend this service depends on: text,
-      # tool-calling, NLU, vision/OCR (cover search, packing verification) and
+      # tool-calling, NLU, vision/OCR (cover search) and
       # embeddings all go through it. No Ollama, no GPU, no local chat/vision model.
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
@@ -561,9 +561,6 @@ services:
       - COVER_SEARCH_MIN_CONFIDENCE=${COVER_SEARCH_MIN_CONFIDENCE:-0.5}
       - COVER_SEARCH_VISUAL_WEIGHT=${COVER_SEARCH_VISUAL_WEIGHT:-0.6}
       - COVER_SEARCH_RESULT_LIMIT=${COVER_SEARCH_RESULT_LIMIT:-5}
-      # Packing-photo verification (OpenRouter vision) - see packing-evidence-ai.service.js
-      - PACKING_VISION_MAX_TOKENS=${PACKING_VISION_MAX_TOKENS:-200}
-      - PACKING_VISION_TIMEOUT_SECONDS=${PACKING_VISION_TIMEOUT_SECONDS:-15}
       # Multi-image book OCR for AI Import (/book-metadata/scan-images, book_ocr/config.py).
       # The fallback model is opt-in: empty means only OPENROUTER_BOOK_OCR_MODEL is ever called.
       - BOOK_OCR_ENABLED=${BOOK_OCR_ENABLED:-true}
@@ -576,12 +573,12 @@ services:
       - BOOK_OCR_MAX_FILE_MB=${BOOK_OCR_MAX_FILE_MB:-8}
       - BOOK_OCR_MAX_TOTAL_MB=${BOOK_OCR_MAX_TOTAL_MB:-8}
       - BOOK_OCR_MAX_IMAGE_EDGE=${BOOK_OCR_MAX_IMAGE_EDGE:-1600}
-      - BOOK_OCR_LOOKUP_TIMEOUT_SECONDS=${BOOK_OCR_LOOKUP_TIMEOUT_SECONDS:-35}
+      - BOOK_OCR_LOOKUP_TIMEOUT_SECONDS=${BOOK_OCR_LOOKUP_TIMEOUT_SECONDS:-90}
       - BOOK_OCR_MAX_CONCURRENCY=${BOOK_OCR_MAX_CONCURRENCY:-2}
       # Independent re-read by a second model of another family (empty = off).
       - BOOK_OCR_VISUAL_VERIFICATION_ENABLED=${BOOK_OCR_VISUAL_VERIFICATION_ENABLED:-true}
       - OPENROUTER_BOOK_OCR_VERIFY_MODEL=${OPENROUTER_BOOK_OCR_VERIFY_MODEL-google/gemini-3.1-flash-lite}
-      - BOOK_OCR_VERIFY_MAX_TOKENS=${BOOK_OCR_VERIFY_MAX_TOKENS:-4000}
+      - BOOK_OCR_VERIFY_MAX_TOKENS=${BOOK_OCR_VERIFY_MAX_TOKENS:-6000}
       - BOOK_OCR_VERIFY_DAILY_BUDGET_USD=${BOOK_OCR_VERIFY_DAILY_BUDGET_USD:-0.5}
       # "Thu thu AI truc dem" — autonomous nightly briefing agent (nightly_briefing.py)
       - ENABLE_NIGHTLY_BRIEFING=${ENABLE_NIGHTLY_BRIEFING:-true}

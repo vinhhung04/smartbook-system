@@ -286,7 +286,9 @@ export function OcrReviewPanel({
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[14.5px] font-semibold text-foreground"><FileSearch className="h-4 w-4 text-primary" aria-hidden="true" /> Kết quả đọc ảnh</h3>
           <p className="mt-1 text-[12.5px] text-muted-foreground">
-            Tra cứu ISBN{result.isbnLookup.isbn ? ` ${result.isbnLookup.isbn}` : ""}: {LOOKUP_STATUS_TEXT[result.isbnLookup.status]}
+            {result.isbnLookup.isbn && result.isbnLookup.ean13
+              ? `ISBN ${result.isbnLookup.isbn} không có trong nguồn; tra tiếp bằng mã vạch EAN ${result.isbnLookup.ean13}: ${LOOKUP_STATUS_TEXT[result.isbnLookup.status]}`
+              : `Tra cứu ISBN${result.isbnLookup.isbn ? ` ${result.isbnLookup.isbn}` : ""}: ${LOOKUP_STATUS_TEXT[result.isbnLookup.status]}`}
           </p>
         </div>
         <button type="button" onClick={onDismiss} aria-label="Đóng kết quả OCR" className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">

@@ -2,7 +2,6 @@ import { inventoryAPI } from './http-clients';
 
 export type PackingTaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NOT_STARTED';
 export type PackingItemStatus = 'PENDING' | 'VERIFIED' | 'MISMATCH';
-export type PackingEvidenceType = 'PHOTO' | 'VIDEO' | 'LIVE_SNAPSHOT';
 
 export interface PackingTaskItem {
   id: string;
@@ -36,25 +35,11 @@ export interface PackingTask {
   packing_task_items?: PackingTaskItem[];
 }
 
-export type PackingEvidenceAiStatus = 'MATCH' | 'MISMATCH' | 'UNAVAILABLE';
-
-export interface PackingEvidenceAiResult {
-  item_count: number;
-  expected_count: number;
-  detected_titles: string[];
-  /** Titles read off the photo that match no book in the order (absent on results saved before this check). */
-  unexpected_titles?: string[];
-  count_matches?: boolean;
-  checked_at: string;
-}
-
 export interface PackingEvidence {
   id: string;
-  evidence_type: PackingEvidenceType;
+  evidence_type: 'VIDEO';
   captured_at: string;
   captured_by_user_id: string;
-  ai_verification_status?: PackingEvidenceAiStatus | null;
-  ai_verification_result?: PackingEvidenceAiResult | null;
 }
 
 export interface PackingEvidenceSession {
@@ -111,15 +96,6 @@ export const packingService = {
       scan_result: 'MATCH';
       all_items_verified: boolean;
     };
-  },
-
-  uploadEvidence: async (taskId: string, evidenceType: PackingEvidenceType, storageRef: string, metadata?: Record<string, unknown>) => {
-    const response = await inventoryAPI.post(`/api/packing/tasks/${taskId}/evidence`, {
-      evidence_type: evidenceType,
-      storage_ref: storageRef,
-      metadata,
-    });
-    return response.data as { evidence: PackingEvidence };
   },
 
   /** Multipart upload for the continuous packing-session recording — real file on disk,

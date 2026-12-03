@@ -28,6 +28,8 @@
   "security-phase5-integration.mjs",
   "copilot-3-2-security-integration.mjs",
   "email-otp-integration.mjs",
+  "password-flows-integration.mjs",
+  "functional-coverage-integration.mjs",
   "outbox-durability-integration.mjs",
   "gateway-consumer-durability-integration.mjs",
   "return-loan-partial-failure-audit.mjs",

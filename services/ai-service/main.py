@@ -1,7 +1,7 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 import httpx
 import os
 import json
@@ -83,7 +83,6 @@ from types import SimpleNamespace
 from ai_core.lifecycle import AiServiceLifecycle, AiLifecycleMiddleware
 from ai_core.observability import RequestIdMiddleware
 from ai_core.inference_boundary import InferenceBoundaryMiddleware
-import image_input
 from ai_core.policy import get_user_context, is_admin, can_confirm_action, require_can_confirm_action, require_verified_session
 from user_personal_context import build_user_personal_context, get_primary_role
 from agent_executor import execute_agent_action
@@ -110,7 +109,7 @@ from assistant_loop import (
     retry_once_if_ungrounded,
     seed_fast_path,
 )
-from llm_provider import get_openrouter_provider, VisionResponseError, TEXT_MODEL, ASSISTANT_MODEL, VISION_MODEL
+from llm_provider import get_openrouter_provider, TEXT_MODEL, ASSISTANT_MODEL, VISION_MODEL
 from metadata_intelligence.capture import capture as capture_metadata_source
 from tool_context import render_tool_result as _compact_tool_result
 import copilot_explain
@@ -479,12 +478,6 @@ def _extract_json(raw: str) -> dict:
     return {"title": raw.strip(), "author": None, "isbn": None, "publisher": None}
 
 
-async def _validate_and_read_image(file: UploadFile) -> bytes:
-    raw = await image_input.read_upload(file)
-    image_input.validate(raw)
-    return image_input.normalize(raw)
-
-
 @app.get('/ready')
 async def ready():
     state = lifecycle_state.current
@@ -511,59 +504,6 @@ async def health():
         # which prompt text is answering (ai_core.prompts): changes with every prompt edit
         "prompt_versions": ai_prompts.versions(),
     }
-
-
-PACKING_VISION_MAX_TOKENS = int(os.getenv("PACKING_VISION_MAX_TOKENS", "200"))
-# Kept below the inventory-service caller's own 20s AbortSignal.timeout(20000)
-# (services/inventory-service/src/services/packing-evidence-ai.service.js) so
-# THIS timeout fires first and returns a clean 502 instead of the caller's
-# fetch aborting first with no response body at all.
-PACKING_VISION_TIMEOUT_SECONDS = float(os.getenv("PACKING_VISION_TIMEOUT_SECONDS", "15"))
-
-PROMPT_PACKING_VERIFY = (
-    "Hãy đóng vai một nhân viên kiểm tra đóng gói tại kho sách. "
-    "Nhìn vào ảnh chụp các cuốn sách chuẩn bị được đóng gói. "
-    "Hãy đếm số lượng cuốn sách (vật thể giống sách/tài liệu) có thể nhìn thấy trong ảnh, "
-    "và đọc tên sách nếu nhìn rõ trên bìa/gáy sách. "
-    "Trả về kết quả CHỈ gồm định dạng JSON chuẩn, không thêm chú thích hay markdown: "
-    '{"item_count": số_nguyên, "detected_titles": ["...", "..."]}. '
-    "Nếu không đếm được, đặt item_count là 0 và detected_titles là mảng rỗng."
-)
-
-
-class _PackingVerifyResult(BaseModel):
-    item_count: int = 0
-    detected_titles: list[str] = []
-
-
-async def _verify_packing_photo_from_bytes(image_bytes: bytes) -> dict:
-    provider = get_openrouter_provider(VISION_MODEL)
-    parsed, _usage = await provider.analyze_image(
-        image_bytes, PROMPT_PACKING_VERIFY,
-        max_tokens=PACKING_VISION_MAX_TOKENS, timeout=PACKING_VISION_TIMEOUT_SECONDS,
-        feature="packing_verification",
-    )
-    # Drop explicit nulls (the model sometimes writes "item_count": null instead of
-    # following the prompt's "đặt item_count là 0" instruction) so the field's
-    # default applies the same way a missing key would - a genuinely wrong type
-    # (e.g. item_count: "many") still fails validation below.
-    sanitized = {k: v for k, v in parsed.items() if v is not None}
-    result = _PackingVerifyResult.model_validate(sanitized)
-    return result.model_dump()
-
-
-@app.post("/verify-packing-photo")
-async def verify_packing_photo(file: UploadFile = File(...)):
-    image_bytes = await _validate_and_read_image(file)
-
-    try:
-        return await _verify_packing_photo_from_bytes(image_bytes)
-    except (VisionResponseError, ValidationError) as e:
-        logger.warning("verify_packing_photo: invalid AI response: %s", e)
-        raise HTTPException(status_code=502, detail="AI vision không trả về kết quả hợp lệ.")
-    except Exception as e:
-        logger.warning("verify_packing_photo: AI call failed: %s", type(e).__name__)
-        raise HTTPException(status_code=502, detail=f"AI vision lỗi: {e}")
 
 
 @app.get("/recommendations")
@@ -2389,6 +2329,8 @@ def _book_providers() -> list[isbn_rounds.BookProvider]:
         Provider("tiki", by_title=_tiki_by_title, **common),
         # Plain HTTP only - Cloudflare blocks it often; a 403 pauses it (isbn_rounds).
         Provider("fahasa", by_code=_fahasa_by_code, round1=True, accepts_raw_barcode=True,
+                 # Its web search returns other pages now and then: a missed barcode is asked once more.
+                 retry_barcode_miss=True,
                  **{**common, "timeout": max(BOOK_MARKETPLACE_TIMEOUT_SECONDS, 30.0), "retries": 0}),
         Provider("nhanam", by_code=bookstore_providers.code_search(bookstore_providers.NHANAM),
                  by_title=bookstore_providers.title_search(bookstore_providers.NHANAM),

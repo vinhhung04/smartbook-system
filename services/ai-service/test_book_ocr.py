@@ -276,7 +276,9 @@ class ExtractionTests(BookOcrTestCase):
         self.assertEqual(result["metadata"]["copyrightYear"], 1990)
         self.assertIsNone(result["metadata"]["publishedYear"])
         self.assertIn("ONLY_PRINT_YEAR_FOUND", result["warnings"])
-        self.assertEqual(result["proposals"]["publishedDate"]["status"], "MISSING")
+        proposal = result["proposals"]["publishedDate"]  # offered to the reviewer, never filled on its own
+        self.assertEqual((proposal["status"], proposal["value"], proposal["safeToApply"]), ("REVIEW_REQUIRED", "2021", False))
+        self.assertIn("FROM_PRINT_YEAR", proposal["reasons"])
 
     def test_model_timeout(self):
         with self.assertRaises(BookOcrError) as ctx:
@@ -403,6 +405,50 @@ class EanCrossLookupTests(BookOcrTestCase):
             self.assertEqual(p[field]["status"], "MISSING")
         self.assertEqual((p["internalBarcode"]["value"], p["internalBarcode"]["source"]), (self.EAN, "barcode"))
 
+    def test_isbn_the_sources_do_not_know_falls_back_to_the_ean(self):
+        isbn = "9786043927436"
+        answer = model_answer(title=[obs("front_cover", "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")],
+                              isbn=[obs("back_cover", isbn, f"ISBN {isbn}")])
+        lookup = AsyncMock(side_effect=lambda code: {"found": False} if code == isbn else
+                           {"found": True, "isbn": self.EAN, "isbn13": None, "codeKind": "EAN13",
+                            "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật", "authors": [], "conflictedFields": [],
+                            "lowConfidenceFields": [], "crossLookup": self.cross("VERIFIED", isbn)})
+        result, _ = scan({"back_cover": jpeg(), "front_cover": jpeg()}, answer, lookup=lookup, barcode=self.EAN)
+        self.assertEqual(sorted(c.args[0] for c in lookup.await_args_list), sorted([isbn, self.EAN]))
+        outcome = result["isbnLookup"]
+        self.assertEqual((outcome["status"], outcome["isbn"], outcome["ean13"], outcome["editionMatches"]),
+                         ("FOUND", isbn, self.EAN, True))
+        self.assertEqual(result["proposals"]["title"]["lookupValue"], "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")
+        self.assertNotIn("ISBN_LOOKUP_NOT_FOUND", result["warnings"])
+
+    def test_an_isbn_lookup_that_times_out_does_not_block_the_ean(self):
+        isbn = "9786043927436"
+        answer = model_answer(title=[obs("front_cover", "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")],
+                              isbn=[obs("back_cover", isbn, f"ISBN {isbn}")])
+
+        async def slow_isbn(code):
+            if code == isbn:
+                await asyncio.sleep(5)
+            return {"found": True, "isbn": self.EAN, "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật",
+                    "crossLookup": self.cross("VERIFIED", isbn)}
+
+        result, _ = scan({"back_cover": jpeg(), "front_cover": jpeg()}, answer, lookup=AsyncMock(side_effect=slow_isbn),
+                         barcode=self.EAN, cfg=settings(lookup_timeout_seconds=0.2))
+        outcome = result["isbnLookup"]
+        self.assertEqual((outcome["status"], outcome["isbn"], outcome["ean13"], outcome["editionMatches"]),
+                         ("FOUND", isbn, self.EAN, True))
+
+    def test_ean_found_for_another_isbn_marks_a_different_edition(self):
+        isbn = "9786043927436"
+        answer = model_answer(title=[obs("front_cover", "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")],
+                              isbn=[obs("back_cover", isbn, f"ISBN {isbn}")])
+        lookup = AsyncMock(side_effect=lambda code: {"found": False} if code == isbn else
+                           {"found": True, "isbn": self.EAN, "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật",
+                            "crossLookup": self.cross("VERIFIED", "9786043757903")})
+        result, _ = scan({"back_cover": jpeg(), "front_cover": jpeg()}, answer, lookup=lookup, barcode=self.EAN)
+        self.assertFalse(result["isbnLookup"]["editionMatches"])
+        self.assertIn("ISBN_LOOKUP_DIFFERENT_EDITION", result["warnings"])
+
     def test_isbn_linked_to_the_ean_is_offered_with_its_evidence_but_never_applied_by_itself(self):
         cross = self.cross("VERIFIED", "9786043927436", "6043927438")
         result, _ = scan({"back_cover": jpeg(), "front_cover": jpeg()}, self.ANSWER, lookup=self.lookup(cross),
@@ -448,13 +494,18 @@ class EanCrossLookupTests(BookOcrTestCase):
         self.assertEqual(result["proposals"]["internalBarcode"]["status"], "CONFLICTED")
         self.assertEqual(result["isbnLookup"]["status"], "SKIPPED_NO_VALID_ISBN")  # which EAN? none is looked up
 
-    def test_an_isbn_read_from_the_photos_is_looked_up_by_isbn_not_ean(self):
+    def test_an_isbn_the_sources_know_wins_over_the_ean(self):
+        # The EAN is asked at the same time, but only used when the ISBN finds nothing.
         answer = model_answer(title=self.ANSWER["observations"]["title"],
                               isbn=[obs("copyright_page", ISBN, "ISBN " + ISBN)])
-        lookup = AsyncMock(return_value={"found": False})
-        scan({"back_cover": jpeg(), "copyright_page": jpeg(), "front_cover": jpeg()}, answer,
-             lookup=lookup, barcode=self.EAN)
-        lookup.assert_awaited_once_with(ISBN)
+        lookup = AsyncMock(side_effect=lambda code: {"found": True, "isbn13": ISBN, "title": "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật"}
+                           if code == ISBN else {"found": True, "isbn": self.EAN, "title": "Sách khác"})
+        result, _ = scan({"back_cover": jpeg(), "copyright_page": jpeg(), "front_cover": jpeg()}, answer,
+                         lookup=lookup, barcode=self.EAN)
+        outcome = result["isbnLookup"]
+        self.assertEqual((outcome["status"], outcome["isbn"], outcome["ean13"], outcome["editionMatches"]),
+                         ("FOUND", ISBN, None, True))
+        self.assertEqual(outcome["lookup"]["title"], "Tớ Đến Với Khoa Học: Đa Dạng Thực Vật")
 
 
 class LookupReconciliationTests(BookOcrTestCase):
@@ -680,6 +731,20 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(parsed, {"observations": {}})
         self.assertEqual((used.prompt_tokens, used.cost_usd, used.feature), (9, 0.0001, "book_ocr"))
 
+    def test_analyze_images_with_a_schema_asks_for_strict_structured_output(self):
+        provider = llm_provider.OpenRouterProvider(api_key="k", base_url="https://example.test", model="m")
+        captured = {}
+
+        async def fake_request(payload, timeout):
+            captured.update(payload)
+            return {"choices": [{"message": {"content": '{"images": []}'}}], "usage": {}}, "m"
+        schema = {"type": "object"}
+        with patch.object(provider, "_request_completion", side_effect=fake_request):
+            asyncio.run(provider.analyze_images([llm_provider.VisionImage("x", b"a", "image/jpeg")], "P",
+                                                max_tokens=10, timeout=5, json_schema=schema))
+        self.assertEqual(captured["response_format"], {
+            "type": "json_schema", "json_schema": {"name": "book_ocr", "strict": True, "schema": schema}})
+
     def test_analyze_image_payload_is_unchanged(self):
         provider = llm_provider.OpenRouterProvider(api_key="k", base_url="https://example.test", model="m")
         captured = {}
@@ -855,6 +920,35 @@ class ValidationUnitTests(unittest.TestCase):
         self.assertIn("UNGROUNDED", out["fields"]["title"].observations[0].issues)
         self.assertIn("UNGROUNDED", out["fields"]["subtitle"].observations[0].issues)
         self.assertIn("INVALID_FORMAT", out["fields"]["publisher"].observations[0].issues)
+
+    def test_volume_title_is_grounded_by_the_printed_number(self):
+        def issues(value, observed):
+            out = validate_extraction(model_answer(title=[obs("front_cover", value, observed)]), ["front_cover"])
+            return out["fields"]["title"].observations[0].issues
+
+        # Covers often print only the number; "Tập N" is the catalogue form the prompt asks for.
+        self.assertEqual(issues("Hồ sơ tâm lí tội phạm - Tập 4", "HỒ SƠ TÂM LÍ TỘI PHẠM 4"), [])
+        self.assertEqual(issues("Zookiz - Tập 5", "ZOOKIZ TẬP 05"), [])
+        # A volume number that is not printed, or a name that is not printed, is still rejected.
+        self.assertIn("UNGROUNDED", issues("Hồ sơ tâm lí tội phạm - Tập 7", "HỒ SƠ TÂM LÍ TỘI PHẠM 4"))
+        self.assertIn("UNGROUNDED", issues("Hồ sơ tội phạm - Tập 4", "HỒ SƠ TÂM LÍ TỘI PHẠM 4"))
+
+    def test_cover_that_shortens_the_copyright_title_is_not_a_conflict(self):
+        def title(cover, page):
+            out = validate_extraction(model_answer(title=[obs("front_cover", cover, cover), obs("copyright_page", page, page)]),
+                                      ["front_cover", "copyright_page"])
+            return out["fields"]["title"]
+
+        short = title("HERE U ARE - Tập 4", "Here U Are - tập 4 (18+)")
+        self.assertEqual((short.status, short.value), ("REVIEW_REQUIRED", "Here U Are - tập 4 (18+)"))
+        # Another volume, or a cover saying more than the copyright page, stays a conflict.
+        self.assertEqual(title("Here U Are - Tập 1", "Here U Are - Tập 11").status, "CONFLICTED")
+        self.assertEqual(title("Mắt biếc bản đặc biệt", "Mắt biếc").status, "CONFLICTED")
+
+    def test_roman_volume_grounds_the_catalogue_form(self):
+        out = validate_extraction(model_answer(title=[obs("front_cover", "Thế giới của Sophie - Tập 2",
+                                                          "THẾ GIỚI của SOPHIE II. TRIẾT HỌC")]), ["front_cover"])
+        self.assertEqual(out["fields"]["title"].status, "EXTRACTED")
 
     def test_hedge_values_are_not_observations(self):
         out = validate_extraction(model_answer(title=[obs("front_cover", "Không rõ")]), ["front_cover"])

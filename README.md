@@ -74,7 +74,7 @@ Mục tiêu của project là chứng minh một hệ thống thư viện kiêm 
 - 📥 Goods Receipt — chỉ cộng tồn khi **post**
 - 🗂️ Putaway — gợi ý vị trí theo từng dòng phiếu nhập, chia hàng ra nhiều kệ theo sức chứa
 - 🔫 Picking với một ô quét duy nhất (có mặt → kệ → sách) và toàn bộ lộ trình lấy hàng
-- 🧺 Packing có bằng chứng ảnh/video (manager có thể override kèm lý do khi thiếu video)
+- 🧺 Packing có bằng chứng video (manager có thể override kèm lý do khi thiếu video)
 - 🧮 Stock Audit, Exception Report, Reslotting
 - ⚠️ Đối soát giao hàng thừa/thiếu, shortage report & giao bù (redelivery)
 - 🤝 AI hỗ trợ ra quyết định: hệ thống đề xuất, con người duyệt; đề xuất nhập hàng theo ngân sách
@@ -156,7 +156,7 @@ SmartBook giải bài toán này bằng cách chia hệ thống thành các doma
 - 🏷️ Catalog & tồn kho: books, variants, warehouse, location/shelf, stock balance, stock movement, stock alert.
 - 🛒 Mua hàng: purchase request, purchase order (submit/approve/reject/cancel/gửi nhà cung cấp), supplier, supplier account, supplier portal (token công khai), supplier delivery, shortage report/redelivery.
 - 📥 Nhập kho: goods receipt (draft/post), receiving thông minh có gợi ý AI, putaway (xếp hàng vào kệ, gợi ý vị trí theo từng dòng, chia nhiều kệ theo sức chứa), receiving-putaway, transfer receiving.
-- 📤 Xuất kho: order request (outbound/transfer), picking, packing (có bằng chứng ảnh/video), outbound.
+- 📤 Xuất kho: order request (outbound/transfer), picking, packing (có bằng chứng video), outbound.
 - 🧮 Vận hành kho: stock audit, exception report, reslotting/storage suggestion, staff task, "my warehouse tasks".
 
 ### 🧰 Nền Tảng Dùng Chung
@@ -331,7 +331,7 @@ Giao diện dựng trên hệ thiết kế riêng `apps/mobile/src/design-system
 
 - Order Request: tạo yêu cầu xuất kho (outbound) hoặc chuyển kho (transfer), cần approve/reject trước khi thực thi; người có quyền duyệt mở trang sẽ vào thẳng "Hàng chờ duyệt".
 - Picking: danh sách task lấy hàng theo `taskType`/`taskId` (mặc định xem mọi kho, task của chính mình xếp trước), nhận task, xử lý repick khi thiếu hàng, xem theo cây (picking-tasks/children). Màn hình thực hiện hiển thị kệ, sách, số lượng ngay đầu cùng toàn bộ lộ trình; **một ô quét duy nhất** tự hiểu ngữ cảnh: xác nhận có mặt → quét kệ → quét sách (quét kệ đầu tiên cũng tính là xác nhận có mặt). Dòng chưa gán kệ không còn bị kẹt — backend kiểm tra khi xác nhận.
-- Packing: quét hóa đơn để bắt đầu đóng gói, nhận task, quét từng item, upload bằng chứng (ảnh/ghi hình), hoàn tất hoặc hủy task, xem lịch sử. Bằng chứng ảnh còn được AI xác minh (`ai_verification_status`: `MATCH`/`MISMATCH`) để đối chiếu số lượng/tên sách phát hiện được. Hoàn tất task **bắt buộc có video bằng chứng**; nếu thiếu, nhân viên thường bị chặn hẳn (`PACKING_VIDEO_EVIDENCE_REQUIRED`), còn manager/admin được phép override kèm lý do bắt buộc (`PACKING_VIDEO_EVIDENCE_OVERRIDE_REASON_REQUIRED`) — lý do này được ghi vào audit log.
+- Packing: quét hóa đơn để bắt đầu đóng gói, nhận task, quét từng item, quay và lưu video đóng gói, hoàn tất hoặc hủy task, xem lịch sử và xem lại video. Hoàn tất task **bắt buộc có video bằng chứng**; nếu thiếu, nhân viên thường bị chặn hẳn (`PACKING_VIDEO_EVIDENCE_REQUIRED`), còn manager/admin được phép override kèm lý do bắt buộc (`PACKING_VIDEO_EVIDENCE_OVERRIDE_REASON_REQUIRED`) — lý do này được ghi vào audit log.
 - Outbound: hàng đợi xuất kho, gán/nhận task, xác nhận xuất.
 
 **🧮 Vận hành kho (Warehouse Operations)** (`/api/stock-audits`, `/api/exception-reports`, `/api/storage-suggestions`, `/api/reslotting-suggestions`, `/api/staff-tasks`, `/api/my-warehouse-tasks`)

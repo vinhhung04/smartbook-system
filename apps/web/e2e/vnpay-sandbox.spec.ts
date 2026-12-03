@@ -33,7 +33,8 @@ async function walletBalance() {
 /** From the wallet page to VNPay's NCB card form. */
 async function openNcbCardForm(amount: string, label: string) {
   await page.goto('/customer/fines');
-  await page.getByLabel('Số tiền nạp vào ví (VND)').selectOption(amount);
+  await page.getByRole('combobox', { name: 'Số tiền nạp vào ví (VND)' }).click();
+  await page.getByRole('option', { name: new RegExp(Number(amount).toLocaleString('vi-VN')) }).click();
   await page.getByRole('button', { name: 'Nạp qua VNPay' }).click();
   await chooseNcbOnVnpay(label);
 }
