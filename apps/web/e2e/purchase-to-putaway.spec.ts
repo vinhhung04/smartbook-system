@@ -160,6 +160,7 @@ test('purchase request through approval, supplier confirmation, receiving, and p
   await loginAs(page, { identifier: 'manager01', password: DEMO_PASSWORD });
   await page.goto(receiptUrl.replace(/^https?:\/\/[^/]+/, ''));
   await page.getByTestId('approve-goods-receipt-button').click();
+  await page.getByRole('alertdialog').getByTestId('confirm-dialog-action').click();
   // The badge shows the Vietnamese label; the raw POSTED code is no longer printed on the page.
   await expect(page.getByTestId('goods-receipt-status')).toHaveText(/Đã duyệt/);
   expect(onHand()).toBe(stockBeforeReceipt + 5);
