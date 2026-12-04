@@ -239,9 +239,9 @@ async function main() {
   check('PO received 95 (not 98, not 100) after posting', po.items.find((row) => row.id === itemA.id).received_qty === 95, String(po.items.find((row) => row.id === itemA.id).received_qty));
   const posted = await ok('GET', `/api/goods-receipts/${gr1.id}`, M);
   check('GRN line shows accepted 95 / delivered 98 / damaged 3', posted.items[0].quantity === 95 && posted.items[0].delivered_qty === 98 && posted.items[0].damaged_qty === 3);
-  const tamper = await ok('PATCH', `/api/goods-receipts/${gr1.id}`, M, { items: posted.items.map((row) => ({ id: row.id, quantity: 100 })) });
+  const tamper = await request('PATCH', `/api/goods-receipts/${gr1.id}`, M, { items: posted.items.map((row) => ({ id: row.id, quantity: 100 })) });
   const afterTamper = await ok('GET', `/api/goods-receipts/${gr1.id}`, M);
-  check('POSTED GRN lines cannot be edited directly', tamper && afterTamper.items[0].quantity === 95);
+  check('POSTED GRN lines cannot be edited directly (409 RECEIPT_NOT_EDITABLE)', tamper.response.status === 409 && afterTamper.items[0].quantity === 95, String(tamper.response.status));
   const reports = (await ok('GET', `/api/purchase-orders/${poId}/shortage-reports`, M)).data;
   const report = reports.find((row) => row.goods_receipt_id === gr1.id);
   const types = Object.fromEntries((report?.items || []).map((row) => [row.discrepancy_type, row.shortage_qty]));
