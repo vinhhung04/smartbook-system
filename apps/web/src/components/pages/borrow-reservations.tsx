@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CalendarClock, CheckCircle2, Keyboard, Loader2, Plus, RefreshCw, ScanLine, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -6,7 +6,7 @@ import { PageWrapper, FadeItem } from '../motion-utils';
 import { FilterBar, EmptyState, ConfirmDialog } from '@/components/ui';
 import { Button, IconButton } from '@/components/ui/button';
 import { RowsSkeleton } from '@/components/ops/ops-kit';
-import { warehouseService } from '@/services/warehouse';
+import { useBranchNames } from '@/hooks/useBranchNames';
 import { PageHeader } from '@/components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/components/ui/utils';
@@ -164,15 +164,7 @@ export function BorrowReservationsPage() {
     }
   };
 
-  // Where the customer collects the book: a read-only lookup, the same list the warehouse pages load.
-  const [branchNames, setBranchNames] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    let active = true;
-    warehouseService.getAll()
-      .then((rows) => { if (active) setBranchNames(new Map((Array.isArray(rows) ? rows : []).map((w) => [w.id, w.name || w.code]))); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, []);
+  const branchNames = useBranchNames();
 
   const vn = (value: number) => value.toLocaleString('vi-VN');
   const working = [

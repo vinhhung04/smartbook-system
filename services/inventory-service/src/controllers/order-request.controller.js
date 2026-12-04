@@ -371,7 +371,7 @@ async function searchVariants(req, res) {
           row.isbn13 || row.internal_barcode || row.isbn10 || row.sku || null,
         isbn13: row.isbn13 || null,
         isbn10: row.isbn10 || null,
-        title: row.books?.title || "Chua co ten sach",
+        title: row.books?.title || "Chưa có tên sách",
       })),
     });
   } catch (error) {

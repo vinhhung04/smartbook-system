@@ -18,7 +18,9 @@ import { ACCEPTED_FILE_TYPES } from "@/lib/procurement-document-status";
  * minutes; only the accepted quantity is posted to stock when the manager approves.
  * Renders nothing for receipts that are not linked to a supplier purchase order.
  */
-export function GoodsReceiptProcurementPanel({ receiptId }: { receiptId: string }) {
+// receiptStatus: reload when the parent page changes the receipt (approve/cancel) so the count
+// controls never stay open on a receipt that is no longer a draft.
+export function GoodsReceiptProcurementPanel({ receiptId, receiptStatus }: { receiptId: string; receiptStatus?: string }) {
   const [data, setData] = useState<GoodsReceiptDocumentsResponse | null>(null);
   const [counts, setCounts] = useState<Record<string, { damaged: number; rejected: number }>>({});
   const [saving, setSaving] = useState(false);
@@ -39,7 +41,7 @@ export function GoodsReceiptProcurementPanel({ receiptId }: { receiptId: string 
       .then((response) => { if (active) apply(response); })
       .catch(() => { if (active) setData(null); });
     return () => { active = false; };
-  }, [receiptId]);
+  }, [receiptId, receiptStatus]);
 
   if (!data) return null;
   const isDraft = data.status === "DRAFT";

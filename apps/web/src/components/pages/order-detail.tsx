@@ -19,6 +19,7 @@ import { exportToCsv } from "@/lib/export-utils";
 import { GoodsReceiptPrintSheet } from "./goods-receipt-print-sheet";
 import { formatCurrency, formatDate } from "./goods-receipt-format";
 import { GoodsReceiptProcurementPanel } from "@/components/procurement/goods-receipt-procurement-panel";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export interface ReceiptDetailItem {
   id: string;
@@ -80,6 +81,7 @@ export function OrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptDetail | null>(null);
+  const [confirmStatus, setConfirmStatus] = useState<"POSTED" | "CANCELLED" | null>(null);
   const [warehouseStaff, setWarehouseStaff] = useState<WarehouseStaffOption[]>([]);
   const [selectedReceiverId, setSelectedReceiverId] = useState("");
   const [isAssigning, setIsAssigning] = useState(false);
@@ -568,7 +570,7 @@ export function OrderDetailPage() {
             </dl>
           </section>
 
-          {receipt.purchase_order_id ? <GoodsReceiptProcurementPanel receiptId={receipt.id} /> : null}
+          {receipt.purchase_order_id ? <GoodsReceiptProcurementPanel receiptId={receipt.id} receiptStatus={receipt.status} /> : null}
         </div>
 
         <aside className="space-y-5 lg:sticky lg:top-4">
@@ -616,7 +618,7 @@ export function OrderDetailPage() {
                         <option value="">Chọn nhân viên</option>
                         {warehouseStaff.map((staff) => (
                           <option key={staff.id} value={staff.id}>
-                            {staff.full_name || staff.username || staff.email}
+                            {staff.full_name || staff.username || staff.email}{staff.full_name && staff.username ? ` (${staff.username})` : ''}
                           </option>
                         ))}
                       </select>
@@ -635,7 +637,7 @@ export function OrderDetailPage() {
                     type="button"
                     className="w-full"
                     disabled={isUpdatingStatus}
-                    onClick={() => void handleUpdateStatus("POSTED")}
+                    onClick={() => setConfirmStatus("POSTED")}
                     data-testid="approve-goods-receipt-button"
                   >
                     <CheckCircle className="h-4 w-4" /> {isUpdatingStatus ? "Đang xử lý..." : "Duyệt phiếu"}
@@ -645,7 +647,7 @@ export function OrderDetailPage() {
                     variant="ghost"
                     className="w-full text-muted-foreground hover:text-red-700 dark:hover:text-red-400"
                     disabled={isUpdatingStatus}
-                    onClick={() => void handleUpdateStatus("CANCELLED")}
+                    onClick={() => setConfirmStatus("CANCELLED")}
                   >
                     <XCircle className="h-4 w-4" /> Hủy phiếu
                   </Button>
@@ -677,6 +679,24 @@ export function OrderDetailPage() {
           </section>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmStatus !== null}
+        onOpenChange={(open) => { if (!open) setConfirmStatus(null); }}
+        title={confirmStatus === "POSTED" ? "Duyệt phiếu nhập?" : "Hủy phiếu nhập?"}
+        description={confirmStatus === "POSTED"
+          ? "Tồn kho được cộng theo số đã kiểm đếm (trừ hỏng, từ chối). Sau khi duyệt không sửa được số lượng."
+          : "Phiếu bị hủy sẽ không nhập kho và không sửa lại được."}
+        confirmLabel={confirmStatus === "POSTED" ? "Duyệt phiếu" : "Hủy phiếu"}
+        cancelLabel="Quay lại"
+        variant={confirmStatus === "CANCELLED" ? "destructive" : "default"}
+        loading={isUpdatingStatus}
+        onConfirm={async () => {
+          if (!confirmStatus) return;
+          await handleUpdateStatus(confirmStatus);
+          setConfirmStatus(null);
+        }}
+      />
 
       {showScannerModal && (
         <BarcodeScanModal

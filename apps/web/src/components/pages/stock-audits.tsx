@@ -682,7 +682,7 @@ function StockAuditDetailView({ id }: { id: string }) {
                   </SelectTrigger>
                   <SelectContent>
                     {staffOptions.map((staff) => (
-                      <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username}</SelectItem>
+                      <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username}{staff.full_name && staff.username ? ` (${staff.username})` : ''}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

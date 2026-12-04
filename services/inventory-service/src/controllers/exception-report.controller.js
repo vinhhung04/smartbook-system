@@ -1,5 +1,6 @@
 const { pushToRooms } = require('../lib/socket-emitter');
 
+const { vnDateStamp } = require('../utils/date-stamp');
 const {
   requireAssignableUser,
   requireWarehouseReadAccess,
@@ -20,7 +21,7 @@ const EXC_STAFF_ROOMS = ['admin', 'warehouse_manager'];
 function generateReportNumber() {
   const now = new Date();
   const prefix = 'EXC';
-  const date = now.toISOString().slice(0, 10).replace(/-/g, '');
+  const date = vnDateStamp(now);
   const ms = String(now.getTime()).slice(-6);
   return `${prefix}-${date}-${ms}`;
 }
@@ -330,6 +331,9 @@ async function assignExceptionReport(req, res) {
       return res.status(404).json({ message: 'Không tìm thấy báo cáo sự cố' });
     }
     if (!(await requireWarehouseWriteAccess(req, res, report.warehouse_id))) return undefined;
+    if (report.status === 'RESOLVED' || report.status === 'DISMISSED') {
+      return res.status(400).json({ message: 'Báo cáo đã đóng, không giao lại được' });
+    }
     if (!(await requireAssignableUser(res, assignee_user_id.trim(), report.warehouse_id))) return undefined;
 
     const updated = await prisma.warehouse_exception_reports.update({
@@ -338,6 +342,8 @@ async function assignExceptionReport(req, res) {
         assigned_to_user_id: assignee_user_id.trim(),
         assigned_at: new Date(),
         assigned_by_user_id: userId,
+        // A manager handing the report to someone has taken it in: OPEN -> ACKNOWLEDGED.
+        ...(report.status === 'OPEN' ? { status: 'ACKNOWLEDGED' } : {}),
         updated_at: new Date(),
       },
     });
@@ -355,7 +361,7 @@ async function assignExceptionReport(req, res) {
       });
     } catch (_) { /* audit log is non-critical */ }
 
-    return res.json({ message: 'Exception report assigned successfully', data: updated });
+    return res.json({ message: 'Đã giao báo cáo sự cố cho nhân viên xử lý', data: updated });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: 'Internal server error' });

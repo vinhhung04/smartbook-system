@@ -165,9 +165,15 @@ export function PutawayDetailPage() {
           </div>
           <Button
             onClick={() => navigate('/receiving-putaway', {
+              // Start on this receipt's first unshelved line, not whatever sits first in the receiving area.
               state: {
                 warehouseId: detail.warehouse_id,
                 goodsReceiptId: detail.id,
+                ...(remainingItems[0] ? {
+                  variantId: remainingItems[0].variant_id,
+                  bookTitle: remainingItems[0].book_title,
+                  maxQuantity: remainingItems[0].remaining_quantity,
+                } : {}),
               },
             })}
             disabled={detail.remaining_quantity <= 0}

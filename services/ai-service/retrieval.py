@@ -157,7 +157,7 @@ def _book_quantity(book: dict) -> int:
 
 
 def _book_title(book: dict) -> str:
-    return str(book.get("title") or book.get("book_title") or "Chua co ten sach")
+    return str(book.get("title") or book.get("book_title") or "Chưa có tên sách")
 
 
 def _book_author(book: dict) -> str:

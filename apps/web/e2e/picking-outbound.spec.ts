@@ -78,7 +78,7 @@ test('staff picks an outbound order by scanning, then ships it by its order numb
   const ship = page.getByRole('button', { name: 'Xác nhận xuất kho' });
   await code.fill('SAI-MA-PHIEU');
   await ship.click();
-  await expect(page.getByText(/scan_code không khớp/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Mã quét không khớp số phiếu/)).toBeVisible({ timeout: 15_000 });
   expect(onHand()).toBe(before);
   await code.fill(order.order_number);
   await ship.click();

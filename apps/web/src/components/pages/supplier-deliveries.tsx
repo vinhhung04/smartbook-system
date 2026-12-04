@@ -619,8 +619,8 @@ function SupplierDeliveryDetailView({ id }: { id: string }) {
                 <TableHead className="w-[80px] text-right text-[12px] font-normal text-muted-foreground">NCC giao</TableHead>
                 <TableHead className="hidden w-[100px] text-right text-[12px] font-normal text-muted-foreground @2xl:table-cell">Hỏng</TableHead>
                 <TableHead className="hidden w-[100px] text-right text-[12px] font-normal text-muted-foreground @2xl:table-cell">Từ chối</TableHead>
-                <TableHead className="w-[88px] pr-5 text-right text-[12px] font-normal text-muted-foreground @4xl:pr-4">Nhập kho</TableHead>
-                <TableHead className="hidden w-[200px] pr-5 text-[12px] font-normal text-muted-foreground @4xl:table-cell">Chênh lệch</TableHead>
+                <TableHead className="w-[88px] pr-5 text-right text-[12px] font-normal text-muted-foreground @6xl:pr-4">Nhập kho</TableHead>
+                <TableHead className="hidden w-[200px] pr-5 text-[12px] font-normal text-muted-foreground @6xl:table-cell">Chênh lệch</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -660,7 +660,7 @@ function SupplierDeliveryDetailView({ id }: { id: string }) {
                         <label className="flex items-center gap-2 text-[12px] text-muted-foreground">Hỏng {exceptionInput("damaged")}</label>
                         <label className="flex items-center gap-2 text-[12px] text-muted-foreground">Từ chối {exceptionInput("rejected")}</label>
                       </div>
-                      <div className="mt-1.5 @4xl:hidden">
+                      <div className="mt-1.5 @6xl:hidden">
                         <StatusBadge label={gap.label} variant={gap.variant} />
                         {gap.hint ? <p className="mt-1 text-[12px] leading-4 text-muted-foreground">{gap.hint}</p> : null}
                       </div>
@@ -671,8 +671,8 @@ function SupplierDeliveryDetailView({ id }: { id: string }) {
                     <TableCell className="py-3 text-right align-top text-[13px] font-medium tabular-nums">{invoiced}</TableCell>
                     <TableCell className="hidden py-2 text-right align-top @2xl:table-cell">{exceptionInput("damaged", "ml-auto")}</TableCell>
                     <TableCell className="hidden py-2 text-right align-top @2xl:table-cell">{exceptionInput("rejected", "ml-auto")}</TableCell>
-                    <TableCell className="py-3 pr-5 text-right align-top text-[15px] font-semibold tabular-nums text-foreground @4xl:pr-4">{accepted}</TableCell>
-                    <TableCell className="hidden whitespace-normal py-3 pr-5 align-top @4xl:table-cell">
+                    <TableCell className="py-3 pr-5 text-right align-top text-[15px] font-semibold tabular-nums text-foreground @6xl:pr-4">{accepted}</TableCell>
+                    <TableCell className="hidden whitespace-normal py-3 pr-5 align-top @6xl:table-cell">
                       <StatusBadge label={gap.label} variant={gap.variant} />
                       {gap.hint ? <p className="mt-1 text-[12px] leading-4 text-muted-foreground">{gap.hint}</p> : null}
                     </TableCell>
@@ -717,7 +717,7 @@ function SupplierDeliveryDetailView({ id }: { id: string }) {
                   <SelectContent>
                     <SelectItem value={UNASSIGNED}>Chưa giao — nhân viên tự nhận hoặc giao sau</SelectItem>
                     {warehouseStaff.map((staff) => (
-                      <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username || staff.email}</SelectItem>
+                      <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username || staff.email}{staff.full_name && staff.username ? ` (${staff.username})` : ''}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

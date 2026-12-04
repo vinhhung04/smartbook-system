@@ -6,7 +6,7 @@ import { PageWrapper, FadeItem } from '../motion-utils';
 import { FilterBar, EmptyState, ConfirmDialog } from '@/components/ui';
 import { Button, IconButton } from '@/components/ui/button';
 import { RowsSkeleton } from '@/components/ops/ops-kit';
-import { warehouseService } from '@/services/warehouse';
+import { useBranchNames } from '@/hooks/useBranchNames';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { Textarea } from '@/components/ui/textarea';
@@ -188,15 +188,8 @@ export function BorrowLoansPage() {
     return items.length > 1 ? `${first} và ${items.length - 1} cuốn khác` : first;
   };
 
-  // Which branch lent the books: a read-only lookup, the same list the warehouse pages load.
-  const [branchNames, setBranchNames] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    let active = true;
-    warehouseService.getAll()
-      .then((rows) => { if (active) setBranchNames(new Map((Array.isArray(rows) ? rows : []).map((w) => [w.id, w.name || w.code]))); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, []);
+  // Which branch lent the books. Librarians have no warehouse-list permission (403), so the
+  const branchNames = useBranchNames();
 
   const vn = (value: number) => value.toLocaleString('vi-VN');
   const lede = !counts

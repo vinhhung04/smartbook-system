@@ -541,7 +541,7 @@ export function ActionCard({ action, onConfirmed, onCancelled }: ActionCardProps
                 <Select value={selectedAssigneeId} onValueChange={setSelectedAssigneeId}>
                   <SelectTrigger id={`assignee-${action.id}`} size="sm" className="w-full text-[13px]"><SelectValue placeholder="Chọn nhân viên" /></SelectTrigger>
                   <SelectContent>
-                    {staffList.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name || s.username}</SelectItem>)}
+                    {staffList.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name || s.username}{s.full_name && s.username ? ` (${s.username})` : ''}</SelectItem>)}
                   </SelectContent>
                 </Select>
               )}

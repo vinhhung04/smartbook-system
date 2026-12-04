@@ -83,7 +83,10 @@ function buildReason(item, days, leadTimeDays) {
   } else if (item.daily_trend < -0.03) {
     parts.push(`Xu hướng mượn đang giảm khoảng ${Math.abs(item.daily_trend)} bản/ngày.`);
   }
-  if (item.suggested_reorder_qty > 0) {
+  if (item.suggested_reorder_qty > 0 && !(Number(item.lead_time_demand) > 0)) {
+    // No forecast demand: the quantity only restores the stock floor (reorder point / safety stock).
+    parts.push(`Đề xuất nhập thêm ${item.suggested_reorder_qty} bản để giữ tồn kho tối thiểu; dự báo chưa ghi nhận nhu cầu mượn trong thời gian chờ nhập hàng ${leadTimeDays} ngày.`);
+  } else if (item.suggested_reorder_qty > 0) {
     parts.push(`Đề xuất nhập thêm ${item.suggested_reorder_qty} bản để đáp ứng nhu cầu trong thời gian chờ nhập hàng ${leadTimeDays} ngày.`);
   } else {
     parts.push('Chưa cần nhập thêm ngay, nhưng nên tiếp tục theo dõi nhu cầu.');

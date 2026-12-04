@@ -182,7 +182,8 @@ export function HomeHero({ home, books, onShelf }: HomeHeroProps) {
 
   useGSAP(() => {
     const mm = gsap.matchMedia();
-    mm.add(MOTION_OK, () => {
+    // Phones skip the intro: on a slow mobile load it left the hero blank for seconds.
+    mm.add(`${MOTION_OK} and (min-width: 768px)`, () => {
       gsap.timeline({ defaults: { ease: EASE_OUT, duration: 1 } })
         .fromTo('[data-hero="stage"]',
           { opacity: 0, clipPath: 'inset(10% 6% 0% 6% round 28px)' },

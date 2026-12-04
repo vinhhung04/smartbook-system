@@ -327,7 +327,7 @@ async function getReadyReceiptDetail(req, res) {
         isbn10: item.book_variants?.isbn10 || null,
         barcode: item.book_variants?.internal_barcode || item.book_variants?.isbn13 || item.book_variants?.isbn10 || null,
         book_id: item.book_variants?.books?.id || null,
-        book_title: item.book_variants?.books?.title || 'Chua co ten sach',
+        book_title: item.book_variants?.books?.title || 'Chưa có tên sách',
         quantity: item.quantity,
         putaway_quantity: putawayQty,
         remaining_quantity: remainingQty,

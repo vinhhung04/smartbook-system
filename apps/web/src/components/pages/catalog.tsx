@@ -184,14 +184,18 @@ export function CatalogPage() {
 
     try {
       setSaving(true);
-      await bookService.createIncomplete({
+      const result = await bookService.createIncomplete({
         isbn13,
         title,
         price: 0,
         language: "vi",
       });
 
-      toast.success(`Đã thêm sách mới: ${title}`);
+      if (result?.data?.created_new === false) {
+        toast.info(`Mã này đã có trong danh mục: ${result.data.title || isbn13}. Không tạo sách mới.`);
+      } else {
+        toast.success(`Đã thêm sách mới: ${title}`);
+      }
       setShowDrawer(false);
       setNewBook({ barcode: "", title: "", author: "", category: "", isbn: "" });
       await loadBooks();
@@ -661,7 +665,7 @@ export function CatalogPage() {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed right-0 top-0 h-full w-[440px] bg-background border-l border-border shadow-2xl z-50 flex flex-col"
+              className="fixed right-0 top-0 h-full w-full max-w-[440px] bg-background border-l border-border shadow-2xl z-50 flex flex-col"
             >
               <div className="flex items-center justify-between px-6 py-5 border-b border-border">
                 <div className="flex items-center gap-3">

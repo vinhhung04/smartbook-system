@@ -85,7 +85,7 @@ export function PurchaseRequestsPage() {
         supplierService.getAll(),
       ]);
       setRequests(Array.isArray(res.data) ? res.data : []);
-      setSuppliers(Array.isArray(sRes) ? sRes : []);
+      setSuppliers(Array.isArray(sRes) ? sRes.filter((s) => s.status === 'ACTIVE') : []);
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Không tải được danh sách yêu cầu"));
     } finally {

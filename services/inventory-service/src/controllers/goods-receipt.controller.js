@@ -850,6 +850,21 @@ async function createGoodsReceipt(req, res) {
   }
 }
 
+// Non-supplier receipts: once staff counted a line, the counted copies (minus damaged/rejected)
+// are what arrived, so `quantity` (posted to stock, PO and putaway) follows the count.
+async function settleCountedReceiptQuantities(tx, receiptId) {
+  const items = await tx.goods_receipt_items.findMany({
+    where: { goods_receipt_id: receiptId, actual_quantity: { not: null } },
+    select: { id: true, quantity: true, actual_quantity: true, damaged_qty: true, rejected_qty: true },
+  });
+  for (const item of items) {
+    const accepted = Math.max(0, item.actual_quantity - Number(item.damaged_qty || 0) - Number(item.rejected_qty || 0));
+    if (accepted !== item.quantity) {
+      await tx.goods_receipt_items.update({ where: { id: item.id }, data: { quantity: accepted } });
+    }
+  }
+}
+
 async function postDraftGoodsReceipt(tx, goodsReceipt, userId) {
   const items = (await tx.goods_receipt_items.findMany({
     where: { goods_receipt_id: goodsReceipt.id },
@@ -1307,6 +1322,9 @@ async function updateGoodsReceipt(req, res) {
       // Allow assigned staff to verify item quantities on DRAFT receipts.
       // Saves to actual_quantity (không ghi đè quantity gốc từ PO/hóa đơn).
       const itemUpdates = req.body.items;
+      if (Array.isArray(itemUpdates) && itemUpdates.length > 0 && existing.status !== "DRAFT") {
+        throw new ProcurementError("RECEIPT_NOT_EDITABLE", "Phiếu nhập không còn ở trạng thái nháp nên không sửa được số lượng", 409);
+      }
       if (Array.isArray(itemUpdates) && existing.status === "DRAFT") {
         for (const item of itemUpdates) {
           // Supplier receipts: staff can also record damaged / rejected copies; they are kept
@@ -1370,6 +1388,7 @@ async function updateGoodsReceipt(req, res) {
           await recordSupplierReceiptOutcome(tx, updated, outcomes, userId);
           await updatePurchaseOrderStatusFromTotals(tx, updated.purchase_order_id);
         } else {
+          await settleCountedReceiptQuantities(tx, updated.id);
           await applyPurchaseOrderReceipt(tx, updated, userId);
           await postDraftGoodsReceipt(tx, updated, userId);
         }

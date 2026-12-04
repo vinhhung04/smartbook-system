@@ -27,6 +27,8 @@ function getPortalTokenWhere(token) {
     AND: [
       { payload: { path: ["portal_token"], equals: token } },
       { OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }] },
+      // A supplier set to INACTIVE loses its links too, as it does its account portal.
+      { purchase_orders: { suppliers: { status: "ACTIVE" } } },
     ],
   };
 }

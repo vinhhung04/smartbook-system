@@ -219,7 +219,7 @@ def _compact_book_with_content(book: dict) -> dict:
     return {
         "id": book.get("id"),
         "variant_id": book.get("variant_id"),
-        "title": str(book.get("title") or "Chua co ten sach"),
+        "title": str(book.get("title") or "Chưa có tên sách"),
         "author": str(book.get("author") or ""),
         "category": book.get("category") or "",
         "isbn": book.get("isbn") or "",

@@ -158,9 +158,19 @@ export function BorrowCustomersPage() {
     setFormOpen(true);
   };
 
+  const todayIso = () => new Date().toLocaleDateString('en-CA');
+
   const onSave = async () => {
     if (formState.full_name.trim().length < 2) {
       toast.error('Tên đầy đủ phải ít nhất 2 ký tự');
+      return;
+    }
+    if (formState.phone.trim() && !/^[0-9+()\-\s]{6,30}$/.test(formState.phone.trim())) {
+      toast.error('Số điện thoại không đúng định dạng');
+      return;
+    }
+    if (formState.birth_date && formState.birth_date > todayIso()) {
+      toast.error('Ngày sinh không được ở tương lai');
       return;
     }
 
@@ -435,6 +445,8 @@ export function BorrowCustomersPage() {
                 <label className={labelClass}>
                   Số điện thoại
                   <input
+                    type="tel"
+                    inputMode="tel"
                     value={formState.phone}
                     onChange={(event) => setFormState((prev) => ({ ...prev, phone: event.target.value }))}
                     className={fieldClass}
@@ -444,6 +456,7 @@ export function BorrowCustomersPage() {
                   Ngày sinh
                   <input
                     type="date"
+                    max={todayIso()}
                     value={formState.birth_date}
                     onChange={(event) => setFormState((prev) => ({ ...prev, birth_date: event.target.value }))}
                     className={fieldClass}

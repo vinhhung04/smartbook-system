@@ -2,7 +2,7 @@ const { prisma } = require('../lib/prisma');
 const { ensureCurrentCustomer } = require('./customer.controller');
 const { resolveActiveMembership } = require('../services/membership.service');
 const { createReservation, cancelReservation } = require('./reservation.controller');
-const { createNotificationRecord } = require('../lib/notifications');
+const { createNotificationRecord, fineLabel } = require('../lib/notifications');
 const { writeAuditLog } = require('../lib/audit');
 const { AccountError, getCustomerAccountSnapshot, creditAccount, listAccountLedger } = require('../services/account.service');
 const { recomputeCustomerFineBalance } = require('../services/fine.service');
@@ -649,7 +649,7 @@ async function payMyFine(req, res) {
         channel: 'IN_APP',
         template_code: 'FINE_PAYMENT_RECORDED',
         subject: 'Đã ghi nhận thanh toán tiền phạt',
-        body: `Khoản thanh toán ${Number(amount).toLocaleString('vi-VN')}đ đã được áp dụng cho khoản phạt ${fine.id}.`,
+        body: `Khoản thanh toán ${Number(amount).toLocaleString('vi-VN')}đ đã được áp dụng cho ${fineLabel(fine)}.`,
         reference_type: 'FINE',
         reference_id: fine.id,
         metadata: {

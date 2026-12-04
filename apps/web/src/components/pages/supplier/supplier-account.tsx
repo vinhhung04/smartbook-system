@@ -23,7 +23,7 @@ type OrderGroup = "waiting" | "delivering" | "shortage" | "done";
 type AccountTab = "response" | "delivery" | "shortages" | "deliveries" | "documents";
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 }
 
 function statusTone(status: string) {

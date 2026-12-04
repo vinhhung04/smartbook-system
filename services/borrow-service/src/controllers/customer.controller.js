@@ -7,6 +7,17 @@ function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || ''));
 }
 
+// Same phone shape auth-service accepts; a birth date must be a real day, not in the future.
+function contactFieldError(phone, birthDate) {
+  if (phone && !/^[0-9+()\-\s]{6,30}$/.test(String(phone).trim())) return 'Số điện thoại không đúng định dạng';
+  if (birthDate) {
+    const date = new Date(birthDate);
+    if (Number.isNaN(date.getTime())) return 'Ngày sinh không hợp lệ';
+    if (date.getTime() > Date.now()) return 'Ngày sinh không được ở tương lai';
+  }
+  return null;
+}
+
 function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 }
@@ -170,6 +181,11 @@ async function createCustomer(req, res) {
     return res.status(400).json({ message: 'Email không đúng định dạng' });
   }
 
+  const contactError = contactFieldError(phone, birth_date);
+  if (contactError) {
+    return res.status(400).json({ message: contactError });
+  }
+
   try {
     const created = await prisma.$transaction(async (tx) => {
       const customer = await tx.customers.create({
@@ -280,6 +296,11 @@ async function updateCustomer(req, res) {
 
   if (email !== undefined && email && !isValidEmail(email)) {
     return res.status(400).json({ message: 'Email không đúng định dạng' });
+  }
+
+  const contactError = contactFieldError(phone, birth_date);
+  if (contactError) {
+    return res.status(400).json({ message: contactError });
   }
 
   try {

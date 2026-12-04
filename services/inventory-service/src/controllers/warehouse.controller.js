@@ -1,5 +1,6 @@
 
 const {
+  grantCreatorWarehouseScope,
   readableWarehouseFilter,
   requireWarehouseReadAccess,
   scopeErrorStatus,
@@ -158,8 +159,13 @@ async function createWarehouse(req, res) {
       return createdWarehouse;
     });
 
-    return res.status(201).json(warehouse);
+    const scopeGranted = await grantCreatorWarehouseScope(req.user, warehouse.id);
+    if (!scopeGranted) {
+      console.error(`Warehouse ${warehouse.id} created but WRITE scope for creator ${req.user?.id} could not be granted`);
+    }
+    return res.status(201).json({ ...warehouse, scope_granted: scopeGranted });
   } catch (error) {
+    if (error.code === 'P2002') return res.status(409).json({ message: `Mã kho "${code}" đã tồn tại`, code: 'WAREHOUSE_CODE_EXISTS' });
     console.error('Error while creating warehouse:', error);
     return res.status(500).json({ message: 'Internal server error' });
   }
@@ -197,6 +203,7 @@ async function updateWarehouse(req, res) {
 
     return res.json(warehouse);
   } catch (error) {
+    if (error.code === 'P2002') return res.status(409).json({ message: `Mã kho "${code}" đã tồn tại`, code: 'WAREHOUSE_CODE_EXISTS' });
     console.error('Error while updating warehouse:', error);
     return res.status(500).json({ message: 'Internal server error' });
   }

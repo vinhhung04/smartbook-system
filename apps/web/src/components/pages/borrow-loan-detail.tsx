@@ -16,6 +16,7 @@ import { AskAiPanel } from '@/components/ai-experience/ask-ai-panel';
 import { LoadingOverlay } from '@/components/ui/loading-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/components/ui/utils';
+import { useBranchNames } from '@/hooks/useBranchNames';
 import { warehouseService, type WarehouseLocation } from '@/services/warehouse';
 
 function daysOverdue(dueDate: string): number {
@@ -234,15 +235,7 @@ export function BorrowLoanDetailPage() {
 
   const canAct = loan && (loan.status === 'BORROWED' || loan.status === 'OVERDUE' || loan.status === 'RESERVED');
 
-  // Which branch lent the books: a read-only lookup, the same list the loans list loads.
-  const [branchNames, setBranchNames] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    let active = true;
-    warehouseService.getAll()
-      .then((rows) => { if (active) setBranchNames(new Map((Array.isArray(rows) ? rows : []).map((w) => [w.id, w.name || w.code]))); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, []);
+  const branchNames = useBranchNames();
 
   const day = (value: string | null | undefined) => (value ? new Date(value).toLocaleDateString('vi-VN') : '–');
   const dateTime = (value: string | null | undefined) => (value ? new Date(value).toLocaleString('vi-VN') : '–');
