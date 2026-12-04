@@ -528,7 +528,7 @@ async function main() {
       update: {},
       create: {
         username: 'supplier-sv',
-        email: 'minh@nppsv.com.vn',
+        email: 'minh.nppsv@example.invalid',
         password_hash: passwordHash,
         full_name: 'NPP Sach Viet Supplier',
         phone: '+84901234575',
@@ -541,7 +541,7 @@ async function main() {
       update: {},
       create: {
         username: 'supplier-phuongnam',
-        email: 'hong@ppnps.com.vn',
+        email: 'hong.ppnps@example.invalid',
         password_hash: passwordHash,
         full_name: 'Phuong Nam Supplier',
         phone: '+84901234576',
@@ -554,7 +554,7 @@ async function main() {
       update: {},
       create: {
         username: 'supplier-ibd',
-        email: 'john@ibd.com',
+        email: 'john.ibd@example.invalid',
         password_hash: passwordHash,
         full_name: 'International Book Distributor',
         phone: '+84901234577',
