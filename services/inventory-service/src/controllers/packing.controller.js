@@ -39,6 +39,12 @@ function canAccessTask(user, assignedPackerUserId) {
   return assigned === currentUserId;
 }
 
+// Re-pick orders ship inside their root order (outbound confirm adds their quantities), so they
+// are never packed on their own.
+function isRepickOrder(order) {
+  return String(order?.external_reference || "").startsWith("REPICK:");
+}
+
 function normalizeInvoiceCode(rawCode) {
   const code = normalizeText(rawCode);
   if (!code) return null;
@@ -77,15 +83,23 @@ async function scanInvoice(req, res) {
     // see its order/item detail, and spin up a packing_tasks row for a warehouse they have no
     // scope in.
     if (!(await requireWarehouseWriteAccess(req, res, order.warehouse_id))) return undefined;
+    if (isRepickOrder(order)) {
+      return res.status(400).json({
+        message: `Đây là phiếu lấy bù, được đóng gói chung với phiếu gốc ${order.external_reference.slice("REPICK:".length)}. Hãy quét mã phiếu gốc.`,
+      });
+    }
     if (!ORDER_READY_FOR_PACKING_STATUS.includes(order.status)) {
       return res.status(400).json({
-        message: `Order chưa sẵn sàng đóng gói (status hiện tại: ${order.status}). Picking phải hoàn tất trước.`,
+        message: `Phiếu xuất chưa sẵn sàng đóng gói (trạng thái hiện tại: ${order.status}). Cần lấy hàng xong trước.`,
       });
     }
 
     let task = await prisma.packing_tasks.findFirst({
       where: { root_order_id: order.id, status: { in: ["PENDING", "IN_PROGRESS"] } },
-      include: { packing_task_items: { include: { book_variants: { select: { id: true, sku: true, books: { select: { title: true } } } } } } },
+      include: {
+        outbound_orders: { select: { id: true, outbound_number: true, status: true } },
+        packing_task_items: { include: { book_variants: { select: { id: true, sku: true, books: { select: { title: true } } } } } },
+      },
     });
 
     if (!task) {
@@ -111,6 +125,7 @@ async function scanInvoice(req, res) {
         return tx.packing_tasks.findUnique({
           where: { id: created.id },
           include: {
+            outbound_orders: { select: { id: true, outbound_number: true, status: true } },
             packing_task_items: {
               include: { book_variants: { select: { id: true, sku: true, books: { select: { title: true } } } } },
             },
@@ -163,6 +178,7 @@ async function listPackingTasks(req, res) {
               status: { in: ORDER_READY_FOR_PACKING_STATUS },
               ...scope,
               packing_tasks: { none: { status: { in: ["PENDING", "IN_PROGRESS", "COMPLETED"] } } },
+              AND: [{ OR: [{ external_reference: null }, { NOT: { external_reference: { startsWith: "REPICK:" } } }] }],
             },
             select: {
               id: true,

@@ -287,7 +287,12 @@ export function PurchaseOrderDetailPage() {
     } else if (pendingAction.type === "approve") {
       ok = await runAction("Đã duyệt đơn đặt hàng", () => purchaseOrderService.approve(id, "Approved from UI"));
     } else if (pendingAction.type === "send") {
-      ok = await runAction("Đã gửi đơn cho nhà cung cấp", () => purchaseOrderService.sendToSupplier(id));
+      ok = await runAction("Đã gửi đơn cho nhà cung cấp", async () => {
+        const sent = await purchaseOrderService.sendToSupplier(id);
+        if (sent.data.dispatch_status === "FAILED") {
+          toast.warning(`Chưa gửi được email cho NCC: ${sent.data.email_error || "lỗi không rõ"}. Hãy sao chép liên kết cổng NCC và gửi thủ công.`);
+        }
+      });
     } else if (pendingAction.type === "cancel") {
       ok = await runAction("Đã hủy đơn đặt hàng", () => purchaseOrderService.cancel(id));
     } else if (pendingAction.type === "reject") {
@@ -688,6 +693,9 @@ export function PurchaseOrderDetailPage() {
                           <p className="mt-0.5 text-[12px] text-muted-foreground">
                             {dispatch.channel}{dispatch.sent_to_email ? ` · ${dispatch.sent_to_email}` : " · gửi thủ công"}{dispatch.sent_at ? ` · ${formatDate(dispatch.sent_at)}` : ""}
                           </p>
+                          {dispatch.status === "FAILED" && dispatch.email_error ? (
+                            <p className="mt-0.5 text-[12px] text-red-700 dark:text-red-400">Email lỗi: {dispatch.email_error}</p>
+                          ) : null}
                         </div>
                         {dispatch.portal_token ? (
                           <div className="flex shrink-0 gap-2">

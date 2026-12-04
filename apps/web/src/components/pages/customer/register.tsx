@@ -56,6 +56,7 @@ export function CustomerRegisterPage() {
     const next: FieldErrors = {};
     if (!form.full_name.trim()) next.full_name = 'Nhập họ tên.';
     if (!form.email.trim()) next.email = 'Nhập email.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Email không đúng định dạng.';
     if (!form.username.trim()) next.username = 'Nhập tên đăng nhập.';
     if (!form.password) next.password = 'Tạo mật khẩu.';
     else if (form.password.length < 6) next.password = 'Mật khẩu phải có ít nhất 6 ký tự.';

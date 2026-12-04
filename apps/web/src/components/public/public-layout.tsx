@@ -44,7 +44,6 @@ function PublicFooter() {
           links={[
             { to: '/branches', label: 'Chi nhánh' },
             { to: '/membership', label: 'Thẻ bạn đọc' },
-            { to: '/about', label: 'Về SmartBook' },
           ]}
         />
         <FooterColumn

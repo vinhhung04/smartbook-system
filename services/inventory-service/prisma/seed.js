@@ -1671,8 +1671,18 @@ await prisma.book_categories.createMany({
   data: extendedBooks.map((book, index) => ({ book_id: book.id, category_id: categories[index % categories.length].id })),
   skipDuplicates: true,
 });
+// Each extended book gets its real author (index-cycling the author list gave Dế Mèn to Nam Cao).
+// Tư Duy Phản Biện is a compiled guide with no named author, so it gets none.
+const andyWeir = await prisma.authors.upsert({
+  where: { full_name: 'Andy Weir' },
+  update: {},
+  create: { full_name: 'Andy Weir', sort_name: 'Weir, Andy', biography: 'Andy Weir là nhà văn khoa học viễn tưởng người Mỹ, tác giả "The Martian" và "Project Hail Mary".' },
+});
 await prisma.book_authors.createMany({
-  data: extendedBooks.map((book, index) => ({ book_id: book.id, author_id: authors[index % authors.length].id, author_order: 1 })),
+  data: [
+    { book_id: extendedBooks[0].id, author_id: authors[2].id, author_order: 1 }, // Dế Mèn Phiêu Lưu Ký - To Hoai
+    { book_id: extendedBooks[2].id, author_id: andyWeir.id, author_order: 1 }, // Project Hail Mary - Andy Weir
+  ],
   skipDuplicates: true,
 });
 await prisma.supplier_variants.createMany({
@@ -1781,8 +1791,13 @@ await prisma.supplier_delivery_invoices.createMany({
   data: [{ id: operationalIds.supplierInvoice, purchase_order_id: extendedPurchaseOrders[0].id, supplier_id: suppliers[0].id, invoice_number: 'SUP-DEL-EXT-001', delivery_number: 'DEL-EXT-001', invoice_date: new Date('2026-08-14'), expected_delivery_date: new Date('2026-08-14'), status: 'SUBMITTED', supplier_note: 'Đủ số lượng, chờ nhân viên kho đối chiếu.', created_by_user_id: demoUserId }],
   skipDuplicates: true,
 });
+// The invoice line must point at its PO line, or receiving treats all 12 copies as an over-delivery.
+const deMenPoItem = await prisma.purchase_order_items.findFirst({
+  where: { purchase_order_id: extendedPurchaseOrders[0].id, variant_id: extendedVariants[0].id },
+  select: { id: true },
+});
 await prisma.supplier_delivery_invoice_items.createMany({
-  data: [{ id: '20000000-0000-4000-8000-000000000011', invoice_id: operationalIds.supplierInvoice, variant_id: extendedVariants[0].id, invoiced_qty: 12, delivered_qty: 12, accepted_qty: 0, unit_cost: 68000 }],
+  data: [{ id: '20000000-0000-4000-8000-000000000011', invoice_id: operationalIds.supplierInvoice, purchase_order_item_id: deMenPoItem?.id ?? null, variant_id: extendedVariants[0].id, invoiced_qty: 12, delivered_qty: 12, accepted_qty: 0, unit_cost: 68000 }],
   skipDuplicates: true,
 });
 

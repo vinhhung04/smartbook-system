@@ -17,6 +17,9 @@ import { formatDateTime } from "@/components/ops/ops-utils";
 import { authService } from "@/services/auth";
 import { userService } from "@/services/user";
 import { canManageReceiving } from "@/lib/rbac";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 
 type ActivePackingTask = PackingTask & { id: string; task_number: string };
 
@@ -71,6 +74,9 @@ export function PackingPage() {
     usePackingRecordingSession(getCameraStream);
 
   const [task, setTask] = useState<ActivePackingTask | null>(null);
+  // Manager override when the order has no packing video: asks for the reason in a dialog.
+  const [overrideTaskId, setOverrideTaskId] = useState<string | null>(null);
+  const [overrideReason, setOverrideReason] = useState("");
   const [pendingTasks, setPendingTasks] = useState<PackingTask[]>([]);
   const [completedTasks, setCompletedTasks] = useState<PackingTask[]>([]);
   const [evidenceTaskId, setEvidenceTaskId] = useState<string | null>(null);
@@ -142,6 +148,29 @@ export function PackingPage() {
 
   useEffect(() => clearRecordCountdown, [clearRecordCountdown]);
 
+  const onCompleted = useCallback((taskId: string, completed: PackingTask) => {
+    // back to the queue — unless staff already opened another order meanwhile
+    setTask((current) => (current && current.id === taskId ? null : current));
+    toast.success(`Đã hoàn tất đóng gói đơn ${completed.outbound_orders?.outbound_number || ""}.`);
+    void loadQueue();
+  }, [loadQueue]);
+
+  const submitOverride = useCallback(async () => {
+    const reason = overrideReason.trim();
+    if (!overrideTaskId) return;
+    if (!reason) {
+      toast.error("Cần nhập lý do khi hoàn tất mà chưa có video bằng chứng.");
+      return;
+    }
+    try {
+      const result = await packingService.completeTask(overrideTaskId, reason);
+      setOverrideTaskId(null);
+      onCompleted(overrideTaskId, result.task);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Không thể hoàn tất đóng gói"));
+    }
+  }, [overrideTaskId, overrideReason, onCompleted]);
+
   const finalizeComplete = useCallback(
     async (taskId: string) => {
       if (finalizingRef.current) return;
@@ -158,21 +187,11 @@ export function PackingPage() {
           if (getApiErrorCode(error) !== "PACKING_VIDEO_EVIDENCE_OVERRIDE_REASON_REQUIRED") {
             throw error;
           }
-          const reason = window
-            .prompt(
-              "Chưa có video bằng chứng đóng gói cho đơn này. Nhập lý do để hoàn tất mà không cần video (vd: camera hỏng) — lý do sẽ được ghi lại:",
-            )
-            ?.trim();
-          if (!reason) {
-            toast.error("Đã hủy hoàn tất — cần nhập lý do khi chưa có video bằng chứng.");
-            return;
-          }
-          result = await packingService.completeTask(taskId, reason);
+          setOverrideReason("");
+          setOverrideTaskId(taskId);
+          return;
         }
-        // back to the queue — unless staff already opened another order meanwhile
-        setTask((current) => (current && current.id === taskId ? null : current));
-        toast.success(`Đã hoàn tất đóng gói đơn ${result.task.outbound_orders?.outbound_number || ""}.`);
-        void loadQueue();
+        onCompleted(taskId, result.task);
       } catch (error) {
         toast.error(getApiErrorMessage(error, "Không thể hoàn tất đóng gói"));
       } finally {
@@ -180,7 +199,7 @@ export function PackingPage() {
         setFinalizingTaskId((current) => (current === taskId ? null : current));
       }
     },
-    [loadQueue],
+    [onCompleted],
   );
 
   // The packing video failed to upload (see usePackingRecordingSession) — finalizeComplete was
@@ -257,7 +276,8 @@ export function PackingPage() {
   const claimIfUnassigned = useCallback(async (task: PackingTask): Promise<PackingTask> => {
     if (task.assigned_packer_id || !task.id) return task;
     const { task: claimed } = await packingService.claimTask(task.id);
-    return claimed;
+    // claim returns the bare task row: keep the items and order already loaded.
+    return { ...task, ...claimed };
   }, []);
 
   const refreshTask = useCallback(
@@ -724,6 +744,20 @@ export function PackingPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={overrideTaskId !== null}
+        onOpenChange={(open) => { if (!open) setOverrideTaskId(null); }}
+        title="Hoàn tất khi chưa có video?"
+        description="Đơn này chưa có video bằng chứng đóng gói. Nhập lý do (ví dụ: camera hỏng). Lý do được ghi vào lịch sử đơn."
+        confirmLabel="Hoàn tất"
+        onConfirm={submitOverride}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="packing-override-reason">Lý do <span className="text-red-600" aria-hidden>*</span></Label>
+          <Textarea id="packing-override-reason" required value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} rows={3} />
+        </div>
+      </ConfirmDialog>
 
       <PackingEvidenceDialog key={evidenceTaskId || "none"} taskId={evidenceTaskId} staffName={staffName} onClose={() => setEvidenceTaskId(null)} />
 

@@ -1,4 +1,5 @@
 const { snapshotFromVariant } = require('../services/purchase-order-line.service');
+const { vnDateStamp } = require('../utils/date-stamp');
 const {
   requireWarehouseReadAccess,
   requireWarehouseWriteAccess,
@@ -14,7 +15,7 @@ const PR_STAFF_ROOMS = ['admin', 'warehouse_manager'];
 function generateRequestNumber() {
   const now = new Date();
   const prefix = 'PR';
-  const date = now.toISOString().slice(0, 10).replace(/-/g, '');
+  const date = vnDateStamp(now);
   const ms = String(now.getTime()).slice(-6);
   return `${prefix}-${date}-${ms}`;
 }
@@ -348,7 +349,7 @@ async function convertPurchaseRequestToPO(req, res) {
       return res.status(400).json({ message: 'Ấn bản sách không còn tồn tại' });
     }
 
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const dateStr = vnDateStamp();
     const suffix = Math.random().toString(36).substring(2, 8).toUpperCase();
     const poNumber = `PO-${dateStr}-${suffix}`;
 

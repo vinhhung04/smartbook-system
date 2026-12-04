@@ -74,6 +74,16 @@ async function createNotificationRecord(tx, payload) {
   return record;
 }
 
+const FINE_TYPE_LABELS = { OVERDUE: 'trả muộn', DAMAGE: 'hư hỏng sách', LOST: 'mất sách' };
+
+/** How a notification names a fine to the reader: its kind and amount, never its UUID. */
+function fineLabel(fine) {
+  const kind = FINE_TYPE_LABELS[String(fine?.fine_type || '').toUpperCase()];
+  const amount = Number(fine?.amount || 0);
+  return `khoản phạt${kind ? ` ${kind}` : ''}${amount > 0 ? ` ${amount.toLocaleString('vi-VN')}đ` : ''}`;
+}
+
 module.exports = {
   createNotificationRecord,
+  fineLabel,
 };

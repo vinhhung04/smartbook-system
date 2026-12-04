@@ -38,6 +38,9 @@ function isValidUuid(value) {
   return UUID_RE.test(String(value || '').trim());
 }
 
+// users.full_name is VARCHAR(150)
+const FULL_NAME_MAX = 150;
+
 function validateEmail(email) {
   return Boolean(email && email.includes('@') && email.indexOf('@') > 0 && email.split('@')[1]?.includes('.'));
 }
@@ -234,6 +237,10 @@ async function createUser(req, res) {
       return res.status(400).json({ message: 'Thiếu họ tên (full_name)' });
     }
 
+    if (fullName.length > FULL_NAME_MAX) {
+      return res.status(400).json({ message: `Họ tên tối đa ${FULL_NAME_MAX} ký tự` });
+    }
+
     if (!email) {
       return res.status(400).json({ message: 'Thiếu email' });
     }
@@ -402,6 +409,9 @@ async function updateUser(req, res) {
       const fullName = normalizeText(payload.full_name);
       if (!fullName) {
         return res.status(400).json({ message: 'Thiếu họ tên (full_name)' });
+      }
+      if (fullName.length > FULL_NAME_MAX) {
+        return res.status(400).json({ message: `Họ tên tối đa ${FULL_NAME_MAX} ký tự` });
       }
       params.push(fullName);
       updates.push(`full_name = $${params.length}`);
@@ -652,8 +662,8 @@ async function createRole(req, res) {
 
       const inserted = await tx.$queryRawUnsafe(
         `
-          INSERT INTO roles (code, name, description, is_system)
-          VALUES ($1, $2, $3, $4)
+          INSERT INTO roles (code, name, description, is_system, updated_at)
+          VALUES ($1, $2, $3, $4, NOW())
           RETURNING id, code, name, description, is_system, created_at, updated_at
         `,
         code,

@@ -40,6 +40,15 @@ import {
 import { userService, type WarehouseStaffOption } from "@/services/user";
 import { canManageReceiving } from "@/lib/rbac";
 
+// Re-pick bookkeeping lines ([REPICK_LINE] original_line_id=…) are for the server, not for staff.
+function visibleNote(note: string | null | undefined): string {
+  return String(note || "")
+    .split("\n")
+    .filter((line) => !/^\[(REPICK_META|REPICK_LINE|SHORT_PICK)\]/.test(line.trim()))
+    .join("\n")
+    .trim();
+}
+
 const ALL_WAREHOUSES = "all";
 const PAGE_SIZE = 10;
 
@@ -618,7 +627,7 @@ export function PickingPage() {
                             <span>{currentLine.isbn13 || currentLine.barcode || "Không có mã"}</span>
                             {currentLine.sku ? <span>{currentLine.sku}</span> : null}
                           </p>
-                          {currentLine.note ? <p className="mt-1 text-[13px] text-amber-700 dark:text-amber-400">Ghi chú: {currentLine.note}</p> : null}
+                          {visibleNote(currentLine.note) ? <p className="mt-1 text-[13px] text-amber-700 dark:text-amber-400">Ghi chú: {visibleNote(currentLine.note)}</p> : null}
                         </div>
                         <div className="col-span-2 flex items-baseline gap-2 @xl/page:col-span-1 @xl/page:flex-col @xl/page:items-end @xl/page:justify-center @xl/page:gap-0">
                           <span className="text-[12px] text-muted-foreground">Cần lấy</span>
@@ -991,7 +1000,7 @@ export function PickingPage() {
                           <SelectContent>
                             <SelectItem value="none">Chọn nhân viên</SelectItem>
                             {warehouseStaff.map((staff) => (
-                              <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username}</SelectItem>
+                              <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username}{staff.full_name && staff.username ? ` (${staff.username})` : ''}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

@@ -110,6 +110,7 @@ export interface SupplierDispatch {
   acknowledged_at?: string | null;
   portal_token?: string | null;
   portal_url?: string | null;
+  email_error?: string | null;
   created_at: string;
 }
 
@@ -288,6 +289,8 @@ export const purchaseOrderService = {
         portal_url?: string | null;
         channel: string;
         sent_to_email?: string | null;
+        dispatch_status: string;
+        email_error?: string | null;
       };
     };
   },

@@ -403,48 +403,40 @@ async function getOutboundOrderDetail(req, res) {
       const pickTask = allPickingTasks.find((t) => t.picking_type === "PICK") || null;
       const repickTasks = allPickingTasks.filter((t) => t.picking_type === "REPICK");
 
-      // Aggregate quantities across ALL picking_task_items (PICK + all REPICKs)
-      let aggregateTotalRequested = 0;
-      let aggregateTotalPicked = 0;
-      let repickPickedByVariant = new Map();
-      for (const task of allPickingTasks) {
-        for (const item of task.picking_task_items) {
-          aggregateTotalRequested += item.requested_qty;
-          aggregateTotalPicked += item.picked_qty;
+      // Re-pick chain orders (linked via [REPICK_META] root_task_id in note, any depth): their
+      // picked copies count toward this order's lines.
+      const repickChainOrders = await prisma.outbound_orders.findMany({
+        where: {
+          note: { contains: `root_task_id=${encodeURIComponent(taskId)}` },
+          status: { not: "CANCELLED" },
+        },
+        select: {
+          outbound_order_items: { select: { variant_id: true, processed_qty: true } },
+        },
+      });
+      const repickPickedByVariant = new Map();
+      for (const ro of repickChainOrders) {
+        for (const item of ro.outbound_order_items || []) {
+          const prev = repickPickedByVariant.get(item.variant_id) || 0;
+          repickPickedByVariant.set(item.variant_id, prev + Number(item.processed_qty || 0));
         }
       }
-      // Fallback to outbound_order_items if no picking_tasks exist yet.
-      // Also aggregates REPICK chain orders (linked via [REPICK_META] root_task_id in note).
-      if (allPickingTasks.length === 0) {
-        aggregateTotalRequested = (order.outbound_order_items || []).reduce(
-          (s, l) => s + Number(l.quantity || 0), 0,
-        );
+
+      // Requested = what the order asked for once. A REPICK task re-requests the short copies of
+      // the PICK task, so adding its requested_qty would count them twice.
+      const aggregateTotalRequested = (order.outbound_order_items || []).reduce(
+        (s, l) => s + Number(l.quantity || 0), 0,
+      );
+      let aggregateTotalPicked = 0;
+      if (allPickingTasks.length > 0) {
+        for (const task of allPickingTasks) {
+          for (const item of task.picking_task_items) aggregateTotalPicked += item.picked_qty;
+        }
+      } else {
         aggregateTotalPicked = (order.outbound_order_items || []).reduce(
           (s, l) => s + Number(l.processed_qty || 0), 0,
         );
-        // Add processed_qty from all REPICK orders in the chain (any depth)
-        const repickChainOrders = await prisma.outbound_orders.findMany({
-          where: {
-            note: { contains: `root_task_id=${encodeURIComponent(taskId)}` },
-            status: { not: "CANCELLED" },
-          },
-          select: {
-            outbound_order_items: { select: { variant_id: true, processed_qty: true } },
-          },
-        });
-        for (const ro of repickChainOrders) {
-          for (const item of ro.outbound_order_items || []) {
-            aggregateTotalPicked += Number(item.processed_qty || 0);
-          }
-        }
-        // Build per-variant repick aggregate for line-level ready_qty
-        repickPickedByVariant = new Map();
-        for (const ro of repickChainOrders) {
-          for (const item of ro.outbound_order_items || []) {
-            const prev = repickPickedByVariant.get(item.variant_id) || 0;
-            repickPickedByVariant.set(item.variant_id, prev + Number(item.processed_qty || 0));
-          }
-        }
+        for (const qty of repickPickedByVariant.values()) aggregateTotalPicked += qty;
       }
 
       return res.json({
@@ -492,7 +484,7 @@ async function getOutboundOrderDetail(req, res) {
             line.book_variants?.isbn10 ||
             line.book_variants?.sku ||
             null,
-          book_title: line.book_variants?.books?.title || "Chua co ten sach",
+          book_title: line.book_variants?.books?.title || "Chưa có tên sách",
         })),
       });
     }
@@ -569,7 +561,7 @@ async function getOutboundOrderDetail(req, res) {
           line.book_variants?.isbn10 ||
           line.book_variants?.sku ||
           null,
-        book_title: line.book_variants?.books?.title || "Chua co ten sach",
+        book_title: line.book_variants?.books?.title || "Chưa có tên sách",
       };
     });
 
@@ -839,7 +831,7 @@ async function confirmOutbound(req, res) {
             return {
               invalid: true,
               statusCode: 400,
-              message: "scan_code không khớp số phiếu xuất kho",
+              message: "Mã quét không khớp số phiếu xuất kho",
             };
           }
 
@@ -1008,6 +1000,27 @@ async function confirmOutbound(req, res) {
             },
           });
 
+          // The re-pick chain shipped inside this root order (its quantities were added above),
+          // so close it - otherwise it lingers in the packing queue as a second order to pack.
+          const repickChain = await tx.outbound_orders.findMany({
+            where: {
+              note: { contains: `root_task_id=${encodeURIComponent(order.id)}` },
+              status: { notIn: ["CANCELLED", "COMPLETED"] },
+            },
+            select: { id: true },
+          });
+          if (repickChain.length > 0) {
+            const chainIds = repickChain.map((ro) => ro.id);
+            await tx.outbound_orders.updateMany({
+              where: { id: { in: chainIds } },
+              data: { status: "COMPLETED", completed_at: new Date(), processed_by_user_id: actorUserIdOptional },
+            });
+            await tx.packing_tasks.updateMany({
+              where: { root_order_id: { in: chainIds }, status: { in: ["PENDING", "IN_PROGRESS"] } },
+              data: { status: "CANCELLED" },
+            });
+          }
+
           await tx.inventory_audit_logs.create({
             data: {
               actor_user_id: actorUserIdOptional,
@@ -1120,7 +1133,7 @@ async function confirmOutbound(req, res) {
           return {
             invalid: true,
             statusCode: 400,
-            message: "scan_code không khớp số phiếu chuyển kho",
+            message: "Mã quét không khớp số phiếu chuyển kho",
           };
         }
 

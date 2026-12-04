@@ -888,7 +888,12 @@ async function getLoanById(req, res) {
             status: true,
           },
         },
-        loan_items: { include: { loan_item_deposits: true } },
+        loan_items: {
+          include: {
+            loan_item_deposits: true,
+            fines: { where: { status: { not: 'CANCELLED' } }, select: { amount: true } },
+          },
+        },
       },
     });
 
@@ -898,7 +903,12 @@ async function getLoanById(req, res) {
 
     if (!(await requireWarehouseReadAccess(req, res, loan.warehouse_id))) return;
 
-    return res.json({ data: loan });
+    // loan_items.fine_amount is never written: the fines issued for a book (overdue, damage, loss) are the real figure.
+    const loanItems = loan.loan_items.map(({ fines, ...item }) => ({
+      ...item,
+      fine_amount: fines.reduce((sum, fine) => sum + Number(fine.amount || 0), 0),
+    }));
+    return res.json({ data: { ...loan, loan_items: loanItems } });
   } catch (error) {
     console.error('Error while loading loan:', error);
     return res.status(500).json({ message: 'Internal server error' });

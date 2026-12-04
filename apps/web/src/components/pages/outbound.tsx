@@ -267,7 +267,7 @@ export function OutboundPage() {
   const getAssignedStaffName = (assignedUserId: string | null) => {
     if (!assignedUserId) return null;
     const staff = warehouseStaff.find((s) => s.id === assignedUserId);
-    return staff ? (staff.full_name || staff.username) : assignedUserId.slice(0, 8) + '...';
+    return staff ? (staff.full_name || staff.username) : 'Người nhận ngoài danh sách nhân viên kho';
   };
 
   if (loading) {
@@ -334,7 +334,7 @@ export function OutboundPage() {
           </SelectTrigger>
           <SelectContent>
             {warehouseStaff.map((staff) => (
-              <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username}</SelectItem>
+              <SelectItem key={staff.id} value={staff.id}>{staff.full_name || staff.username}{staff.full_name && staff.username ? ` (${staff.username})` : ''}</SelectItem>
             ))}
           </SelectContent>
         </Select>

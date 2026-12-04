@@ -420,7 +420,7 @@ async function resolveVariantMatchesByBarcode(tx, barcode) {
         matched_by: "unit_barcode",
         match_priority: 0,
         book_id: null,
-        book_title: "Chua co ten sach",
+        book_title: "Chưa có tên sách",
       });
     }
   });
@@ -452,7 +452,7 @@ async function resolveVariantMatchesByBarcode(tx, barcode) {
         matched_by: matchedBy,
         match_priority: priority,
         book_id: row.books?.id || null,
-        book_title: row.books?.title || "Chua co ten sach",
+        book_title: row.books?.title || "Chưa có tên sách",
       });
     } else if (current) {
       current.sku = current.sku || row.sku;
@@ -462,7 +462,7 @@ async function resolveVariantMatchesByBarcode(tx, barcode) {
         current.internal_barcode || row.internal_barcode;
       current.book_id = current.book_id || row.books?.id || null;
       current.book_title =
-        current.book_title || row.books?.title || "Chua co ten sach";
+        current.book_title || row.books?.title || "Chưa có tên sách";
     }
   });
 
@@ -1428,7 +1428,7 @@ async function getPickingTaskDetail(req, res) {
             line.book_variants?.isbn10 ||
             line.book_variants?.sku ||
             null,
-          book_title: line.book_variants?.books?.title || "Chua co ten sach",
+          book_title: line.book_variants?.books?.title || "Chưa có tên sách",
           requested_qty: requestedQty,
           picked_qty: pickedQty,
           remaining_qty: remainingQty,
@@ -1676,7 +1676,7 @@ async function getPickingTaskDetail(req, res) {
           line.book_variants?.isbn10 ||
           line.book_variants?.sku ||
           null,
-        book_title: line.book_variants?.books?.title || "Chua co ten sach",
+        book_title: line.book_variants?.books?.title || "Chưa có tên sách",
         requested_qty: requestedQty,
         picked_qty: pickedQty,
         remaining_qty: remainingQty,

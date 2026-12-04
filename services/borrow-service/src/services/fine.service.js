@@ -174,17 +174,17 @@ function computeReturnFineAmounts({ item, returnedAt, membershipLimits, markLost
   const charges = [];
   const overdueDays = daysOverdue(item.due_date, returnedAt);
   if (overdueDays > 0 && finePerDay > 0) {
-    charges.push({ fineType: 'OVERDUE', amount: overdueDays * finePerDay, note: `Auto overdue fine for ${overdueDays} day(s)` });
+    charges.push({ fineType: 'OVERDUE', amount: overdueDays * finePerDay, note: `Phạt trả muộn ${overdueDays} ngày` });
   }
 
   if (markLost) {
     charges.push({
       fineType: 'LOST',
       amount: normalizeMoney(baseLostFee * Math.max(1, lostMultiplier)),
-      note: 'Lost item fine generated on return processing',
+      note: 'Phạt mất sách khi xử lý trả',
     });
   } else if (normalizedCondition === 'DAMAGED' || normalizedCondition === 'POOR') {
-    charges.push({ fineType: 'DAMAGE', amount: baseDamageFee, note: `Damage fine generated for condition ${normalizedCondition}` });
+    charges.push({ fineType: 'DAMAGE', amount: baseDamageFee, note: `Phạt sách hư hỏng (tình trạng ${normalizedCondition === 'POOR' ? 'kém' : 'hư hỏng'})` });
   }
 
   return charges;

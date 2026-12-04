@@ -66,6 +66,7 @@ export function LoanItem({ item, onView }: LoanItemProps) {
           <p className="mt-1 text-[12px] text-muted-foreground">
             Mượn {formatDay(item.borrow_date)} · Hạn trả {formatDay(item.due_date)}
           </p>
+          {item.renewal?.pending ? <p className="mt-1 text-[12px] font-semibold text-amber-700 dark:text-amber-400">Đang chờ thư viện duyệt gia hạn</p> : null}
           <div className="mt-1.5 flex flex-wrap items-center gap-2 sm:hidden">
             <StatusBadge status={item.status} />
             {due.text ? <span className={`text-[12px] font-semibold ${TONE_TEXT[due.tone]}`}>{due.text}</span> : null}

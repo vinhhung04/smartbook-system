@@ -568,7 +568,7 @@ function ReportDetail({
                       </SelectTrigger>
                       <SelectContent>
                         {warehouseStaff.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>
+                          <SelectItem key={s.id} value={s.id}>{s.full_name || s.username}{s.full_name && s.username ? ` (${s.username})` : ""}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

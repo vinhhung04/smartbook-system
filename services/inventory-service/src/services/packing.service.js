@@ -1,8 +1,9 @@
 const crypto = require("crypto");
+const { vnDateStamp } = require("../utils/date-stamp");
 const { encodeMetaValue } = require("./picking-note.service");
 
 function generateTaskNumber() {
-  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const datePart = vnDateStamp();
   const randomPart = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
   return `PACK-${datePart}-${randomPart}`;
 }

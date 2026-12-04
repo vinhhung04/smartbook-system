@@ -203,7 +203,7 @@ export function ReorderSuggestionsPage() {
       label: 'Nhập thêm sách',
       icon: PackagePlus,
       value: data ? urgency.OUT + urgency.BEFORE_RESTOCK : null,
-      caption: data ? `cần xem xét gấp · ${formatCount(data.summary.total_candidates)} đầu sách` : error ? 'Không tải được' : 'Đang phân tích…',
+      caption: data ? `cần xem xét gấp / ${formatCount(data.summary.total_candidates)} đề xuất` : error ? 'Không tải được' : 'Đang phân tích…',
       alert: urgency.OUT > 0,
       busy: loading,
     },
