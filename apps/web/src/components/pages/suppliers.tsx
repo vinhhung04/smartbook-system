@@ -31,6 +31,7 @@ interface SupplierFormState {
   email: string;
   address: string;
   tax_code: string;
+  status: string;
 }
 
 const EMPTY_FORM: SupplierFormState = {
@@ -41,6 +42,7 @@ const EMPTY_FORM: SupplierFormState = {
   email: '',
   address: '',
   tax_code: '',
+  status: 'ACTIVE',
 };
 
 function isActiveStatus(status: string) {
@@ -131,6 +133,7 @@ export function SuppliersPage() {
       email: row.email ?? '',
       address: row.address ?? '',
       tax_code: row.tax_code ?? '',
+      status: String(row.status || 'ACTIVE').toUpperCase(),
     });
     setModalOpen(true);
   };
@@ -157,6 +160,7 @@ export function SuppliersPage() {
       email: form.email.trim() || null,
       address: form.address.trim() || null,
       tax_code: form.tax_code.trim() || null,
+      ...(editing ? { status: form.status } : {}),
     };
 
     try {
@@ -188,6 +192,7 @@ export function SuppliersPage() {
       await loadSuppliers();
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Xóa thất bại'));
+      setDeleteTarget(null);
     } finally {
       setDeletingId(null);
     }
@@ -451,6 +456,22 @@ export function SuppliersPage() {
                 />
               </div>
             </div>
+
+            {editing ? (
+              <div className="mt-4">
+                <label htmlFor="supplier-field-status" className="mb-1 block text-[13px] font-medium text-foreground">Trạng thái hợp tác</label>
+                <select
+                  id="supplier-field-status"
+                  value={form.status}
+                  onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
+                  className={fieldClass}
+                >
+                  <option value="ACTIVE">{SUPPLIER_STATUS_LABELS.ACTIVE}</option>
+                  <option value="INACTIVE">{SUPPLIER_STATUS_LABELS.INACTIVE}</option>
+                </select>
+                <p className="mt-1 text-[12px] text-muted-foreground">Ngừng hợp tác thì tài khoản nhà cung cấp gắn với email này không vào được cổng nhà cung cấp.</p>
+              </div>
+            ) : null}
 
             <div className="mt-6 flex justify-end gap-2 border-t border-border pt-4">
               <Button type="button" variant="outline" onClick={closeModal} disabled={saving}>Hủy</Button>

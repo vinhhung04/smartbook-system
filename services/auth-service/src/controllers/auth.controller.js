@@ -161,6 +161,10 @@ function normalizeRoles(roles = []) {
   return roles.map((r) => LEGACY_ROLE_MAP[r] || r);
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// users.full_name is VARCHAR(150)
+const FULL_NAME_MAX = 150;
+
 function normalizeIdentifier(value) {
   return String(value || '').trim().toLowerCase();
 }
@@ -215,6 +219,14 @@ async function register(req, res) {
 
     if (!username || !email || !password || !full_name) {
       return res.status(400).json({ message: 'Cần có đủ username, email, password và full_name' });
+    }
+
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ message: 'Email không đúng định dạng' });
+    }
+
+    if (full_name.length > FULL_NAME_MAX) {
+      return res.status(400).json({ message: `Họ tên tối đa ${FULL_NAME_MAX} ký tự` });
     }
 
     if (password.length < 6) {
@@ -451,9 +463,13 @@ async function updateMe(req, res) {
       return res.status(400).json({ message: 'Họ tên (full_name) phải có ít nhất 2 ký tự' });
     }
 
+    if (full_name !== undefined && String(full_name).trim().length > FULL_NAME_MAX) {
+      return res.status(400).json({ message: `Họ tên tối đa ${FULL_NAME_MAX} ký tự` });
+    }
+
     if (email !== undefined) {
       const normalizedEmail = normalizeIdentifier(email);
-      if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      if (!EMAIL_RE.test(normalizedEmail)) {
         return res.status(400).json({ message: 'Email không đúng định dạng' });
       }
     }

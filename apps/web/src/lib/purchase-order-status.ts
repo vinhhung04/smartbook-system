@@ -17,6 +17,7 @@ const PURCHASE_ORDER_STATUS_LABEL: Record<string, string> = {
   UNDER_RECEIVED: "Nhận thiếu",
   MATCHED: "Khớp",
   SENT: "Đã gửi",
+  FAILED: "Gửi lỗi",
   ACKNOWLEDGED: "Đã xác nhận",
   SUBMITTED: "Chờ nhận hàng",
   OPEN: "Mới",

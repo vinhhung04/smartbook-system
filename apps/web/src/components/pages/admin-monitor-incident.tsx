@@ -230,7 +230,7 @@ export function AdminMonitorIncidentPage() {
         title={action === 'acknowledge' ? 'Tiếp nhận sự cố?' : 'Đánh dấu sự cố đã xử lý?'}
         description={action === 'acknowledge'
           ? 'Mọi quản trị viên sẽ thấy bạn đang xử lý sự cố này.'
-          : 'Nếu cảnh báo vẫn còn, Grafana sẽ báo lại và sự cố được mở lại tự động.'}
+          : `Nếu lỗi vẫn còn, ${incident.source === 'GRAFANA' ? 'Grafana' : 'lần kiểm tra healthcheck tiếp theo'} sẽ báo lại và sự cố được mở lại tự động.`}
         confirmLabel={action === 'acknowledge' ? 'Tiếp nhận' : 'Đã xử lý'}
         onConfirm={runAction}
       >

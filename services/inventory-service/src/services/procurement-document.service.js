@@ -7,6 +7,7 @@
 //   - SENT, DELIVERED and ACKNOWLEDGED are tracked separately per recipient.
 
 const crypto = require("crypto");
+const { vnDateStamp } = require("../utils/date-stamp");
 const { inspectUpload, writeVersionFile, removeOrphanFile } = require("./procurement-document-storage.service");
 const { FulfillmentError, normalizeInvoiceFirstLines } = require("./invoice-fulfillment.service");
 
@@ -87,7 +88,7 @@ function parseJsonField(value, fallback) {
 
 function createDocumentNumber(type, now = new Date()) {
   const prefix = DOCUMENT_TYPES[type]?.prefix || "DOC";
-  const ymd = now.toISOString().slice(0, 10).replace(/-/g, "");
+  const ymd = vnDateStamp(now);
   return `${prefix}-${ymd}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 

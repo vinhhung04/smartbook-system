@@ -5,7 +5,8 @@ const { snapshotFromVariant, poItemTitle, poItemCode, isInvoiceFirst } = require
 const { FulfillmentError, loadInvoiceFulfillment, normalizeDeliveryAgainstInvoice } = require("../services/invoice-fulfillment.service");
 
 const { parseId, toInt, normalizeText, normalizeIsbn13 } = require("../utils/validation");
-const { claimApprovedOrderForDispatch } = require("../services/purchase-order-dispatch.service");
+const { claimApprovedOrderForDispatch, emailPurchaseOrderDispatch } = require("../services/purchase-order-dispatch.service");
+const { sendMail } = require("../lib/email-sender");
 const { registerDeliveryNote } = require("../services/procurement-document.service");
 const { recordFullAcceptance, RESOLUTION_ACTIONS } = require("../services/purchase-order-response.service");
 const { assertInvoiceQtyWithinRemaining } = require("../services/procurement-receipt.service");
@@ -462,6 +463,7 @@ function mapDispatch(dispatch) {
     acknowledged_at: dispatch.acknowledged_at,
     portal_token: payload.portal_token || null,
     portal_url: payload.portal_token ? `/supplier/portal/${payload.portal_token}` : null,
+    email_error: payload.email_error || null,
     created_at: dispatch.created_at,
   };
 }
@@ -1131,7 +1133,14 @@ async function sendToSupplier(req, res) {
     });
 
     if (result.invalid) return res.status(result.statusCode || 400).json({ message: result.message });
-    const { po, dispatch } = result.data;
+    const { po } = result.data;
+    // After commit, so a slow SMTP relay never holds the PO row lock.
+    const dispatch = await emailPurchaseOrderDispatch(prisma, {
+      po,
+      dispatch: result.data.dispatch,
+      sendMail,
+      webBaseUrl: String(process.env.PUBLIC_WEB_URL || process.env.ALLOWED_ORIGINS || "http://localhost:5173").split(",")[0].trim(),
+    });
     return res.status(201).json({
       message: "Purchase order sent to supplier",
       data: {
@@ -1144,6 +1153,8 @@ async function sendToSupplier(req, res) {
         portal_url: dispatch.payload?.portal_token ? `/supplier/portal/${dispatch.payload.portal_token}` : null,
         channel: dispatch.channel,
         sent_to_email: dispatch.sent_to_email,
+        dispatch_status: dispatch.status,
+        email_error: dispatch.payload?.email_error || null,
       },
     });
   } catch (error) {
@@ -1177,7 +1188,7 @@ async function supplierConfirm(req, res) {
       }
 
       await tx.supplier_order_dispatches.updateMany({
-        where: { purchase_order_id: po.id, status: "SENT" },
+        where: { purchase_order_id: po.id, status: { in: ["SENT", "FAILED"] } },
         data: { status: "ACKNOWLEDGED", acknowledged_at: new Date(), updated_at: new Date() },
       });
 

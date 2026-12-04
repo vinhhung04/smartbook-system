@@ -59,7 +59,7 @@ export function CustomerLoginPage() {
             <Link to={withReturnUrl('/customer/register', returnUrl)} className={LINK}>Tạo tài khoản bạn đọc</Link>
           </p>
           <p className="text-[14px]">
-            <Link to={returnUrl || '/'} className="rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            <Link to={returnUrl?.startsWith('/books') ? returnUrl.split('?')[0] : '/books'} className="rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               Tiếp tục xem sách mà không cần đăng nhập
             </Link>
           </p>

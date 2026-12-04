@@ -125,6 +125,31 @@ async function requireAssignableUser(res, assigneeId, warehouseId) {
   return false;
 }
 
+/**
+ * Gives a non-superuser WRITE scope on a warehouse they just created (auth-service owns the
+ * scope table), then drops their cached scope so the new warehouse shows up at once.
+ * Returns false when the grant could not be made.
+ */
+async function grantCreatorWarehouseScope(user, warehouseId, fetchImpl = globalThis.fetch) {
+  if (isAdminUser(user)) return true;
+  const authUrl = String(process.env.AUTH_SERVICE_INTERNAL_URL || process.env.AUTH_SERVICE_URL || 'http://auth-service:3002').replace(/\/+$/, '');
+  const internalKey = String(process.env.INTERNAL_SERVICE_KEY || '').trim();
+  if (!user?.id || !internalKey) return false;
+  try {
+    const response = await fetchImpl(`${authUrl}/internal/users/${encodeURIComponent(user.id)}/warehouse-scopes/creator`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-service-key': internalKey },
+      body: JSON.stringify({ warehouse_id: warehouseId }),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) return false;
+  } catch (_error) {
+    return false;
+  }
+  clearScopeCache(user.id);
+  return true;
+}
+
 /** null = no filter needed (superuser); otherwise the readable warehouse IDs. */
 async function readableWarehouseFilter(user) {
   const scope = await resolver.resolve(user);
@@ -169,6 +194,7 @@ async function filterReadableWarehouses(user, warehouseIds) {
 }
 
 module.exports = {
+  grantCreatorWarehouseScope,
   WarehouseScopeUnavailableError,
   isAdminUser,
   getReadableWarehouseIds,

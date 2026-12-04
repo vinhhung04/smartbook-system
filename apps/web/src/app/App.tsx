@@ -12,7 +12,7 @@ export default function App() {
         <I18nProvider>
           <RouterProvider router={router} />
           <Toaster
-            position="bottom-right"
+            position="top-center"
             richColors
             closeButton
             toastOptions={{ style: { borderRadius: "12px", fontSize: "13px", fontWeight: 500 } }}

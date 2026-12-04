@@ -5,6 +5,7 @@ import { Trash2 } from 'lucide-react';
 import { Bell, BellOff } from 'lucide'; // icon data (not components) — MorphIcon needs this, not lucide-react
 import { MorphIcon } from 'morphicons/react';
 import { customerBorrowService } from '@/services/customer-borrow';
+import { publicCatalogService } from '@/services/public-catalog';
 import { getApiErrorMessage } from '@/services/api';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/components/ui/utils';
@@ -37,7 +38,19 @@ export function CustomerWishlistPage() {
         customerBorrowService.getMyAvailabilityAlerts(),
       ]);
       if (wishResp.status === 'fulfilled') {
-        setItems(Array.isArray(wishResp.value?.data) ? wishResp.value.data : []);
+        const rows: WishlistItem[] = Array.isArray(wishResp.value?.data) ? wishResp.value.data : [];
+        // The wishlist API stores only book_id: title, author and stock come from the public catalog.
+        const books = await Promise.allSettled(rows.map((row) => publicCatalogService.getBook(row.book_id)));
+        setItems(rows.map((row, i) => {
+          const book = books[i];
+          if (book.status !== 'fulfilled') return row;
+          return {
+            ...row,
+            book_title: book.value.title,
+            book_author: book.value.authors?.join(', ') || book.value.author || undefined,
+            book_quantity: book.value.available_quantity,
+          };
+        }));
       } else {
         setError(getApiErrorMessage(wishResp.reason, 'Không tải được danh sách yêu thích'));
       }

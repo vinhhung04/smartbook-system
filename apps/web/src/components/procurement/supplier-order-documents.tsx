@@ -22,7 +22,7 @@ const INVOICE_DOC_TYPES = ["VAT_INVOICE", "SALES_INVOICE", "PROFORMA_INVOICE"];
 const INVOICEABLE_STATUSES = ["SUPPLIER_CONFIRMED", "PARTIALLY_RECEIVED", "SHORTAGE_REPORTED"];
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 }
 
 function isInvoiceFirst(order: SupplierPortalOrder) {

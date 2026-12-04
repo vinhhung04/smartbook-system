@@ -126,24 +126,24 @@ export function CustomerProfilePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="md:col-span-2">
-            <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Email (chỉ đọc)</label>
-            <input value={profile.email || ''} disabled className="w-full h-10 rounded-xl border border-input bg-muted/30 px-4 text-[13px] text-muted-foreground cursor-not-allowed" />
+            <label htmlFor="profile-email" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Email (chỉ đọc)</label>
+            <input id="profile-email" value={profile.email || ''} disabled className="w-full h-10 rounded-xl border border-input bg-muted/30 px-4 text-[13px] text-muted-foreground cursor-not-allowed" />
           </div>
           <div>
-            <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Họ tên *</label>
-            <input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" />
+            <label htmlFor="profile-full-name" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Họ tên *</label>
+            <input id="profile-full-name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" />
           </div>
           <div>
-            <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Số điện thoại</label>
-            <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" placeholder="Chưa có" />
+            <label htmlFor="profile-phone" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Số điện thoại</label>
+            <input id="profile-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" placeholder="Chưa có" />
           </div>
           <div>
-            <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Ngày sinh</label>
-            <input type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" />
+            <label htmlFor="profile-birth-date" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Ngày sinh</label>
+            <input id="profile-birth-date" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" />
           </div>
           <div className="md:col-span-2">
-            <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Địa chỉ</label>
-            <textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} rows={3} className="w-full rounded-xl border border-input bg-background px-4 py-3 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all resize-none" placeholder="Địa chỉ của bạn..." />
+            <label htmlFor="profile-address" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Địa chỉ</label>
+            <textarea id="profile-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} rows={3} className="w-full rounded-xl border border-input bg-background px-4 py-3 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all resize-none" placeholder="Địa chỉ của bạn..." />
           </div>
         </div>
 
@@ -206,8 +206,8 @@ function NotificationPreferencesSection() {
     </SectionCard>
   );
 
-  const Toggle = ({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) => (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
+  const Toggle = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${checked ? 'bg-primary' : 'bg-muted'}`}>
       <span className={`inline-block h-4 w-4 transform rounded-full bg-card shadow-sm transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
     </button>
@@ -218,19 +218,19 @@ function NotificationPreferencesSection() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2"><Bell className="w-4 h-4 text-primary" /><span className="text-[13px]">Thông báo trong ứng dụng</span></div>
-          <Toggle checked={prefs.notify_in_app} onChange={(v) => setPrefs({ ...prefs, notify_in_app: v })} />
+          <Toggle label="Thông báo trong ứng dụng" checked={prefs.notify_in_app} onChange={(v) => setPrefs({ ...prefs, notify_in_app: v })} />
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2"><Bell className="w-4 h-4 text-muted-foreground" /><span className="text-[13px]">Thông báo Email</span></div>
-          <Toggle checked={prefs.notify_email} onChange={(v) => setPrefs({ ...prefs, notify_email: v })} />
+          <Toggle label="Thông báo Email" checked={prefs.notify_email} onChange={(v) => setPrefs({ ...prefs, notify_email: v })} />
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2"><Bell className="w-4 h-4 text-primary" /><span className="text-[13px]">Thông báo SMS</span></div>
-          <Toggle checked={prefs.notify_sms} onChange={(v) => setPrefs({ ...prefs, notify_sms: v })} />
+          <Toggle label="Thông báo SMS" checked={prefs.notify_sms} onChange={(v) => setPrefs({ ...prefs, notify_sms: v })} />
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2"><Globe className="w-4 h-4 text-muted-foreground" /><span className="text-[13px]">Ngôn ngữ</span></div>
-          <select value={prefs.preferred_language} onChange={(e) => setPrefs({ ...prefs, preferred_language: e.target.value })}
+          <select aria-label="Ngôn ngữ" value={prefs.preferred_language} onChange={(e) => setPrefs({ ...prefs, preferred_language: e.target.value })}
             className="h-9 rounded-lg border border-input bg-background px-3 text-[13px] outline-none focus:ring-2 focus:ring-primary/10">
             <option value="vi">Tiếng Việt</option>
             <option value="en">English</option>
@@ -270,18 +270,18 @@ function ChangePasswordSection() {
     <SectionCard title="Bảo mật" subtitle="Đổi mật khẩu tài khoản">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Mật khẩu hiện tại</label>
-          <input type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })}
+          <label htmlFor="password-current" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Mật khẩu hiện tại</label>
+          <input id="password-current" type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })}
             className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" />
         </div>
         <div>
-          <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Mật khẩu mới</label>
-          <input type="password" autoComplete="new-password" value={form.newPwd} onChange={(e) => setForm({ ...form, newPwd: e.target.value })}
+          <label htmlFor="password-new" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Mật khẩu mới</label>
+          <input id="password-new" type="password" autoComplete="new-password" value={form.newPwd} onChange={(e) => setForm({ ...form, newPwd: e.target.value })}
             className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" />
         </div>
         <div>
-          <label className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Xác nhận mật khẩu</label>
-          <input type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })}
+          <label htmlFor="password-confirm" className="mb-1.5 block text-[12px] font-medium text-muted-foreground">Xác nhận mật khẩu</label>
+          <input id="password-confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })}
             className="w-full h-10 rounded-xl border border-input bg-background px-4 text-[13px] outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40 transition-all" />
         </div>
       </div>

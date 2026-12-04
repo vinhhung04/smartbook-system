@@ -1,6 +1,6 @@
 const { prisma } = require('../lib/prisma');
 const crypto = require('node:crypto');
-const { createNotificationRecord } = require('../lib/notifications');
+const { createNotificationRecord, fineLabel } = require('../lib/notifications');
 const { writeAuditLog } = require('../lib/audit');
 const { normalizeMoney, recomputeCustomerFineBalance, lockFineAccrual, refreshFineAccrual } = require('../services/fine.service');
 const { parseStatusFilter, searchTerm, countByStatus, parseReportFilters, listWindow, cursorResponse } = require('../lib/list-query');
@@ -332,7 +332,7 @@ async function recordFinePayment(req, res) {
         channel: 'IN_APP',
         template_code: 'FINE_PAYMENT_RECORDED',
         subject: 'Nhân viên đã ghi nhận thanh toán tiền phạt',
-        body: `Khoản thanh toán ${Number(amount).toLocaleString('vi-VN')}đ đã được áp dụng cho khoản phạt ${fine.id}.`,
+        body: `Khoản thanh toán ${Number(amount).toLocaleString('vi-VN')}đ đã được áp dụng cho ${fineLabel(fine)}.`,
         reference_type: 'FINE',
         reference_id: fine.id,
         metadata: {
@@ -488,7 +488,7 @@ async function waiveFine(req, res) {
         channel: 'IN_APP',
         template_code: 'FINE_WAIVED',
         subject: 'Khoản phạt được điều chỉnh',
-        body: `Khoản phạt ${fine.id} đã được giảm ${Number(waiveAmount).toLocaleString('vi-VN')}đ.${waiveFuture ? ' Đã miễn phạt quá hạn cho thời gian tiếp theo của cuốn sách này.' : ''}`,
+        body: `Đã giảm ${Number(waiveAmount).toLocaleString('vi-VN')}đ cho ${fineLabel(fine)}.${waiveFuture ? ' Đã miễn phạt quá hạn cho thời gian tiếp theo của cuốn sách này.' : ''}`,
         reference_type: 'FINE',
         reference_id: fine.id,
         metadata: {

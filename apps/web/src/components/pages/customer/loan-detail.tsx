@@ -84,13 +84,15 @@ export function CustomerLoanDetailPage() {
   }
 
   const loanStatus = String(loan.status || '').toUpperCase();
-  const canRequestRenewal = ['BORROWED', 'OVERDUE'].includes(loanStatus);
+  const renewalPending = loan.renewal?.pending === true;
+  const canRequestRenewal = ['BORROWED', 'OVERDUE'].includes(loanStatus) && !renewalPending;
   const tone = getStatusTone(loan.status);
   const items: any[] = loan.loan_items || [];
   const summary = [
     { label: 'Ngày mượn', value: formatDateTime(loan.borrow_date) },
     { label: 'Hạn trả', value: formatDateTime(loan.due_date), emphasis: loanStatus === 'OVERDUE' },
     { label: 'Số cuốn', value: String(loan.total_items ?? items.length) },
+    ...(renewalPending ? [{ label: 'Gia hạn', value: `Đang chờ thư viện duyệt (gửi ${formatDateTime(loan.renewal.requested_at)})` }] : []),
   ];
 
   return (
@@ -127,9 +129,9 @@ export function CustomerLoanDetailPage() {
               onClick={() => void handleRenewRequest()}
               disabled={isSubmittingRenew || !canRequestRenewal}
               className="inline-flex h-9 items-center rounded-xl bg-primary px-4 text-[13px] font-semibold text-white transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
-              title={canRequestRenewal ? 'Yêu cầu gia hạn' : 'Chỉ phiếu đang mượn hoặc quá hạn mới được gia hạn'}
+              title={renewalPending ? 'Đã có yêu cầu gia hạn đang chờ thư viện duyệt' : canRequestRenewal ? 'Yêu cầu gia hạn' : 'Chỉ phiếu đang mượn hoặc quá hạn mới được gia hạn'}
             >
-              {isSubmittingRenew ? 'Đang gửi...' : 'Yêu cầu gia hạn'}
+              {isSubmittingRenew ? 'Đang gửi...' : renewalPending ? 'Đang chờ duyệt gia hạn' : 'Yêu cầu gia hạn'}
             </button>
           </div>
         }

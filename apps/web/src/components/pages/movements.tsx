@@ -110,6 +110,12 @@ function dayGroupLabel(key: string, todayKey: string, yesterdayKey: string): str
   return new Date(y, mo - 1, d).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+// A damaged return only moves a copy from "borrowed" to "damaged": on-hand and available stay put
+// (the loan already took it out of available), so it is not a stock change.
+function changesStock(m: StockMovement, kind: Kind) {
+  return KINDS[kind].changesStock && String(m.reason_code || "").toUpperCase() !== "DAMAGED_RETURN";
+}
+
 function signed(n: number) {
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("vi-VN")}`;
 }
@@ -165,7 +171,7 @@ export function MovementsPage() {
 
   const rows = useMemo<Row[]>(() => movements.map((m) => {
     const kind = kindOf(m);
-    return { m, kind, netDelta: KINDS[kind].changesStock ? m.delta : 0 };
+    return { m, kind, netDelta: changesStock(m, kind) ? m.delta : 0 };
   }), [movements]);
 
   const warehouses = useMemo(() => {
@@ -204,7 +210,7 @@ export function MovementsPage() {
     let outQty = 0;
     let internal = 0;
     for (const r of scoped) {
-      if (!KINDS[r.kind].changesStock) internal += 1;
+      if (!changesStock(r.m, r.kind)) internal += 1;
       else if (r.netDelta >= 0) inQty += r.netDelta;
       else outQty += -r.netDelta;
     }
@@ -275,7 +281,7 @@ export function MovementsPage() {
   };
 
   const quantityCell = ({ m, kind }: Row) => {
-    if (!KINDS[kind].changesStock) {
+    if (!changesStock(m, kind)) {
       return <span className="text-[13px] font-normal text-muted-foreground">{m.quantity} cuốn</span>;
     }
     return (
@@ -519,7 +525,7 @@ export function MovementsPage() {
                                       { label: "Kho", value: [m.warehouse_code, m.warehouse_name].filter(Boolean).join(", ") || "-" },
                                       { label: "Từ → đến", value: m.from_location_code || m.to_location_code ? `${m.from_location_code || "-"} → ${m.to_location_code || "-"}` : "-", mono: true },
                                       { label: "Người thực hiện", value: personName(m.created_by_user_id) },
-                                      { label: "Ảnh hưởng tồn kho", value: cfg.changesStock ? `${signed(m.delta)} cuốn` : "Không đổi tồn kho" },
+                                      { label: "Ảnh hưởng tồn kho", value: changesStock(m, kind) ? `${signed(m.delta)} cuốn` : "Không đổi tồn kho" },
                                       ...(m.unit_cost ? [{ label: "Đơn giá", value: `${m.unit_cost.toLocaleString("vi-VN")} VND` }] : []),
                                     ].map((field) => (
                                       <div key={field.label} className="min-w-0">
