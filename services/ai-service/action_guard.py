@@ -30,6 +30,7 @@ from agent_actions import (
     CREATE_STAFF_TASK_DRAFT,
     CREATE_STOCK_ALERT,
 )
+from agent_permissions import is_admin
 
 _WAREHOUSE_CHOICE = {"warehouse_id", "warehouse_name", "warehouse_code"}
 ALLOWED_OVERRIDES = {
@@ -125,3 +126,11 @@ async def require_write_scope(action_type: str, payload: dict, user_ctx) -> None
         raise HTTPException(status_code=503, detail="Chưa xác minh được quyền kho lúc này; đề xuất vẫn được giữ, hãy thử lại sau.")
     if writable is not None and not ids <= writable:
         raise HTTPException(status_code=403, detail="Bạn không có quyền ghi vào kho của đề xuất này.")
+
+
+async def may_see_unowned(user_ctx, warehouse_id: str | None) -> bool:
+    """An action nobody created (the nightly briefing): admins see every one; anyone
+    else only one about a warehouse they may read. Fail-closed (scope unreadable -> no)."""
+    if is_admin(user_ctx):
+        return True
+    return bool(warehouse_id) and await warehouse_scope.can_view(user_ctx, [warehouse_id])

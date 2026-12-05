@@ -8,6 +8,7 @@ import { authService } from '@/services/auth';
 import { toast } from 'sonner';
 import { getApiErrorMessage } from '@/services/http-clients';
 import { StatusBadge } from '@/components/status-badge';
+import { ReportDocument } from '@/components/ai-report';
 import { getStatusVariant } from '@/lib/status-registry';
 import { AI_ACTION_STATUS_LABEL } from '@/lib/ai-action-labels';
 import {
@@ -155,9 +156,11 @@ interface ActionCardProps {
   action: PendingAction;
   onConfirmed: (actionId: string, result: any, actionType: string) => void;
   onCancelled: (actionId: string) => void;
+  /** The caller renders the confirmed report itself (the chat widget, which keeps it as a message). */
+  reportShownElsewhere?: boolean;
 }
 
-export function ActionCard({ action, onConfirmed, onCancelled }: ActionCardProps) {
+export function ActionCard({ action, onConfirmed, onCancelled, reportShownElsewhere }: ActionCardProps) {
   const [localStatus, setLocalStatus] = useState(action.status);
   const [confirming, setConfirming] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -499,6 +502,7 @@ export function ActionCard({ action, onConfirmed, onCancelled }: ActionCardProps
         </>
       )}
       footer={isDone ? (
+        <>
         <p className={`flex items-center gap-1.5 text-[13px] font-medium ${localStatus === 'EXECUTED' ? 'text-emerald-700 dark:text-emerald-400' : localStatus === 'CANCELLED' ? 'text-muted-foreground' : 'text-red-600 dark:text-red-400'}`} role="status">
           {localStatus === 'EXECUTED' ? <CheckCircle className="h-4 w-4" aria-hidden="true" /> : <XCircle className="h-4 w-4" aria-hidden="true" />}
           {localStatus === 'EXECUTED' ? 'Đã thực hiện theo xác nhận của bạn. Xem kết quả bên dưới.'
@@ -507,6 +511,10 @@ export function ActionCard({ action, onConfirmed, onCancelled }: ActionCardProps
             : localStatus === 'RECONCILE_REQUIRED' ? 'Chưa xác định được đề xuất đã được thực hiện hay chưa. Cần đối chiếu trước khi tạo lại.'
             : 'Không thực hiện được đề xuất.'}
         </p>
+        {isReport && localStatus === 'EXECUTED' && !reportShownElsewhere && p.report_markdown && (
+          <ReportDocument title={p.report_title || action.summary} markdown={p.report_markdown} />
+        )}
+        </>
       ) : (
         <div className="space-y-3">
           {needsWarehouseSelector && (

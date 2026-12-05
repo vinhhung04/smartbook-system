@@ -24,6 +24,7 @@ import {
 import type { RecordKind } from '@/lib/chat-markdown';
 import { useSpeechInput } from '@/hooks/use-speech-input';
 import { ChatMarkdown, type RecordLinks } from './ai-experience/chat-markdown';
+import { ReportDocument } from './ai-report';
 import { ReaderActions, ReaderDigest } from './ai-experience/reader-panels';
 import { useReaderSnapshot } from '@/hooks/use-reader-snapshot';
 import { followUpsFor } from '@/lib/chat-reader';
@@ -242,14 +243,6 @@ function CopyAnswer({ text }: { text: string }) {
 // Risk/status badges, PayloadPreview, and ActionCard now live in ./ai-action-card.tsx
 
 // ── Report result display ─────────────────────────────────────────────────────
-
-function ReportResult({ markdown }: { markdown: string }) {
-  return (
-    <div className="mt-2 max-h-56 w-full overflow-y-auto rounded-xl border border-border bg-muted/40 p-3">
-      <ChatMarkdown text={markdown} />
-    </div>
-  );
-}
 
 // ── System context gathering ──────────────────────────────────────────────────
 
@@ -1051,11 +1044,12 @@ export function AIChatbot({ aboveBottomNav = false }: { aboveBottomNav?: boolean
                             action={msg.pending_action}
                             onConfirmed={handleActionConfirmed}
                             onCancelled={handleActionCancelled}
+                            reportShownElsewhere
                           />
                         </div>
                       )}
 
-                      {msg.action_result?.report_markdown && <ReportResult markdown={msg.action_result.report_markdown} />}
+                      {msg.action_result?.report_markdown && <ReportDocument title={msg.action_result.report_title || 'Báo cáo SmartBook AI'} markdown={msg.action_result.report_markdown} />}
 
                       {msg.retrieval_warnings && msg.retrieval_warnings.length > 0 && (
                         <ul className="w-full space-y-1">

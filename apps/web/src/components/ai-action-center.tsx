@@ -15,6 +15,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/components/ui/utils';
 import { ActionCard } from '@/components/ai-action-card';
+import { ReportDocument } from '@/components/ai-report';
+import { NewBriefingButton } from '@/components/ai-briefing-button';
 import { aiService, type AiActionListItem, type AiActionDetail, type AiAuditLogEntry } from '@/services/ai';
 import { getApiErrorMessage } from '@/services/http-clients';
 import { authService } from '@/services/auth';
@@ -259,6 +261,7 @@ function ActionDetailPanel({ actionId, onOpenConversation }: { actionId: string;
   }
 
   const { action, audit_logs: auditLogs } = detail;
+  const reportMarkdown = String((action.result as { report_markdown?: unknown } | null)?.report_markdown ?? action.payload?.report_markdown ?? '');
 
   return (
     <div className="space-y-5 p-4 sm:p-5">
@@ -304,6 +307,10 @@ function ActionDetailPanel({ actionId, onOpenConversation }: { actionId: string;
           onConfirmed={() => void refetch()}
           onCancelled={() => void refetch()}
         />
+      )}
+
+      {action.type === 'CREATE_REPORT_DRAFT' && action.status === 'EXECUTED' && reportMarkdown && (
+        <ReportDocument title={action.summary} markdown={reportMarkdown} />
       )}
 
       {action.error_message && (
@@ -416,6 +423,14 @@ export function AIActionCenter({ onOpenConversation, focusActionId }: {
     setSelectedId(null);
   };
   const refresh = () => { load(); loadCounts(); };
+  // A new briefing waits for confirmation: show that list with it selected.
+  const showCreated = (actionId: string) => {
+    filterTouchedRef.current = true;
+    if (statusFilter === 'PENDING_CONFIRMATION') load();
+    else setStatusFilter('PENDING_CONFIRMATION');
+    loadCounts();
+    setSelectedId(actionId);
+  };
 
   const pending = counts?.PENDING_CONFIRMATION ?? 0;
   const reconcile = counts?.RECONCILE_REQUIRED ?? 0;
@@ -468,6 +483,7 @@ export function AIActionCenter({ onOpenConversation, focusActionId }: {
           <RefreshCw className={`h-3.5 w-3.5 motion-reduce:animate-none ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           Làm mới
         </Button>
+        <NewBriefingButton onCreated={showCreated} />
         <div className="-mx-1 flex w-full gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:thin] @5xl/ac:hidden" role="group" aria-label="Lọc theo trạng thái">
           {STATUS_FILTERS.map((f) => filterButton(f, true))}
         </div>

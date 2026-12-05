@@ -52,3 +52,11 @@ test('?warehouseId= narrows the scope to one readable warehouse; others are 403,
   const bad = await run({ user: { id: 'su', is_superuser: true }, query: { warehouseId: 'x; drop' } });
   assert.equal(bad.res.statusCode, 400);
 });
+
+test('a service-key call (no user) can narrow to one warehouse with ?warehouseId= (nightly briefing per warehouse)', async () => {
+  const one = await run({ query: { warehouseId: HN } });
+  assert.equal(one.passed, true);
+  assert.deepEqual([...one.scope], [HN]);
+  const bad = await run({ query: { warehouseId: 'x; drop' } });
+  assert.equal(bad.res.statusCode, 400);
+});

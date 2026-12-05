@@ -4,8 +4,15 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from sqlalchemy import func, select
+from pydantic import BaseModel
+from sqlalchemy import and_, func, or_, select
 
+from agent_actions import ACTION_CONFIG, CREATE_REPORT_DRAFT, policy_allows
+import ai_core.policy as ai_policy
+import nightly_briefing
+import warehouse_scope
+from cache import rate_limiter
+from action_guard import may_see_unowned
 from agent_permissions import get_user_context, is_admin, require_verified_session
 from agent_store import cleanup_expired_actions, release_stale_confirmed_actions
 from db import get_session
@@ -52,6 +59,8 @@ def _row_to_summary(row: PendingActionRow) -> dict:
         "conversation_id": str(row.conversation_id) if row.conversation_id else None,
         # why an action failed or awaits reconciliation, shown in the list itself
         "error_message": row.error_message,
+        # the warehouse a nightly briefing is about (None: whole system, or a person's action)
+        "warehouse_id": row.warehouse_id,
     }
 
 
@@ -89,6 +98,85 @@ def _row_to_detail(row: PendingActionRow) -> dict:
     }
 
 
+async def _unowned_visible_to(user_ctx):
+    """Actions nobody created (the nightly briefings) that this user is shown: of a type
+    they may confirm (the rule /actions/confirm applies), and - unless admin - about a
+    warehouse they may read (action_guard.may_see_unowned). Scope unreadable -> none."""
+    types = [t for t, c in ACTION_CONFIG.items()
+             if policy_allows(c["policy"], user_ctx.roles, user_ctx.permissions, user_ctx.is_superuser)]
+    unowned = and_(PendingActionRow.created_by_user_id.is_(None), PendingActionRow.type.in_(types))
+    if _is_admin(user_ctx):
+        return unowned
+    try:
+        readable = await warehouse_scope.readable_warehouses(user_ctx)
+    except warehouse_scope.ScopeUnavailable:
+        readable = frozenset()
+    if readable is None:
+        return and_(unowned, PendingActionRow.warehouse_id.is_not(None))
+    return and_(unowned, PendingActionRow.warehouse_id.in_(sorted(readable)))
+
+
+# Briefings being generated right now, by warehouse id (None = whole system).
+# shortcut: per process; a shared lock is needed if ai-service runs more than one replica.
+_briefings_running: set[str | None] = set()
+
+
+class BriefingRequest(BaseModel):
+    warehouse_id: str | None = None
+
+
+async def _briefing_user(request: Request):
+    auth_header = request.headers.get("authorization")
+    if not auth_header:
+        raise HTTPException(status_code=401, detail="Authorization header required.")
+    return await get_verified_user_context(auth_header)
+
+
+async def _briefing_scopes(user_ctx) -> list[dict]:
+    """What this user may ask a briefing for - the same people who would be shown it
+    (_unowned_visible_to): may confirm reports, and may read the warehouse; the
+    whole-system one is the admins'."""
+    if not policy_allows(ACTION_CONFIG[CREATE_REPORT_DRAFT]["policy"], user_ctx.roles, user_ctx.permissions,
+                         user_ctx.is_superuser):
+        return []
+    readable = None
+    if not _is_admin(user_ctx):
+        try:
+            readable = await warehouse_scope.readable_warehouses(user_ctx)
+        except warehouse_scope.ScopeUnavailable:
+            raise HTTPException(status_code=503, detail="Chưa xác minh được quyền kho lúc này, hãy thử lại sau.")
+    warehouses = [w for w in await nightly_briefing.list_warehouses()
+                  if readable is None or w["warehouse_id"] in readable]
+    whole = [{"warehouse_id": None, "name": "Toàn hệ thống"}] if _is_admin(user_ctx) else []
+    return whole + warehouses
+
+
+@router.get("/briefings/scopes")
+async def list_briefing_scopes(request: Request):
+    return {"scopes": await _briefing_scopes(await _briefing_user(request))}
+
+
+@router.post("/briefings")
+async def create_briefing(request: Request, body: BriefingRequest):
+    """The nightly briefing, asked for now, for one scope (one model call)."""
+    user_ctx = await _briefing_user(request)
+    scope = next((s for s in await _briefing_scopes(user_ctx) if s["warehouse_id"] == body.warehouse_id), None)
+    if scope is None:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền tạo bản tin cho phạm vi này.")
+    await ai_policy.enforce_rate_limit(request, user_ctx, rate_limiter)
+    if body.warehouse_id in _briefings_running:
+        raise HTTPException(status_code=409, detail="Bản tin cho phạm vi này đang được tạo, vui lòng đợi.")
+    _briefings_running.add(body.warehouse_id)
+    try:
+        name = scope["name"] if body.warehouse_id else "toàn hệ thống"
+        action = await nightly_briefing.write_briefing(name, body.warehouse_id, requested_by=user_ctx.user_id)
+    except nightly_briefing.BriefingUnavailable:
+        raise HTTPException(status_code=502, detail="Chưa tạo được bản tin (AI hoặc dữ liệu phân tích không phản hồi). Hãy thử lại.")
+    finally:
+        _briefings_running.discard(body.warehouse_id)
+    return {"action_id": action.id, "summary": action.summary}
+
+
 @router.get("/actions")
 async def list_actions(
     request: Request,
@@ -105,7 +193,7 @@ async def list_actions(
     """Action Center list. `type`, `created_by`, `created_from`/`created_to`
     (ISO 8601) filter it - e.g. the RECONCILE_REQUIRED queue an administrator
     works through. `total` counts every match, for paging. Non-admins only
-    ever see their own actions, whatever the filters say."""
+    ever see their own actions (and creator-less ones they may confirm), whatever the filters say."""
     auth_header = request.headers.get("authorization")
     if not auth_header:
         raise HTTPException(status_code=401, detail="Authorization header required.")
@@ -133,7 +221,8 @@ async def list_actions(
     # Non-admin/non-superuser callers can only browse their own actions, regardless
     # of `mine` / `created_by` — Action Center is not an audit-everyone view for regular staff.
     if mine or not _is_admin(user_ctx):
-        conditions.append(PendingActionRow.created_by_user_id == user_ctx.user_id)
+        conditions.append(or_(PendingActionRow.created_by_user_id == user_ctx.user_id,
+                              await _unowned_visible_to(user_ctx)))
     elif created_by:
         conditions.append(PendingActionRow.created_by_user_id == created_by)
 
@@ -159,6 +248,8 @@ async def get_action_detail(request: Request, action_id: str):
         if row is None:
             raise HTTPException(status_code=404, detail="Action not found.")
         if row.created_by_user_id and row.created_by_user_id != user_ctx.user_id and not _is_admin(user_ctx):
+            raise HTTPException(status_code=403, detail="Forbidden.")
+        if not row.created_by_user_id and not await may_see_unowned(user_ctx, row.warehouse_id):
             raise HTTPException(status_code=403, detail="Forbidden.")
 
         audit_result = await session.execute(

@@ -41,6 +41,8 @@ LIBRARIAN = UserContext(user_id="u-lib", roles=["LIBRARIAN"], permissions=["borr
 CUSTOMER = UserContext(user_id="u-cust", roles=["CUSTOMER"], permissions=["customer.self.write"])
 UNVERIFIED_OWNER = OWNER.model_copy(update={"revocation_verified": False})
 UNVERIFIED_ADMIN = ADMIN.model_copy(update={"revocation_verified": False})
+WH_HCM, WH_DN = "00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000d1"
+READABLE = {"u-owner": frozenset({WH_HCM})}  # warehouse_scope.readable_warehouses, per user
 TOKENS = {"Bearer owner": OWNER, "Bearer other": OTHER, "Bearer admin": ADMIN, "Bearer lib": LIBRARIAN,
           "Bearer cust": CUSTOMER, "Bearer owner-unverified": UNVERIFIED_OWNER,
           "Bearer admin-unverified": UNVERIFIED_ADMIN}
@@ -71,6 +73,8 @@ class PhaseEActionTest(unittest.IsolatedAsyncioTestCase):
             patch("main.action_guard.require_write_scope", new=AsyncMock(return_value=None)),
             patch("main.execute_agent_action", new=self.executor),
             patch("main.push_ai_action_event", new=AsyncMock()),
+            patch("warehouse_scope.readable_warehouses",
+                  new=AsyncMock(side_effect=lambda u, **_: READABLE.get(u.user_id, frozenset()))),
         ]
         for p in self._patches:
             p.start()
@@ -232,6 +236,88 @@ class PhaseEActionTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as forbidden:
             await routes_actions.get_action_detail(_request("Bearer cust"), mine.id)
         self.assertEqual(forbidden.exception.status_code, 403)
+
+    async def test_briefing_on_demand_follows_warehouse_scope(self):
+        warehouses = [{"warehouse_id": WH_HCM, "name": "HCM"}, {"warehouse_id": WH_DN, "name": "DN"}]
+        llm = AsyncMock(return_value="bao cao")
+        limiter = SimpleNamespace(acquire=AsyncMock(return_value=(True, None)))
+        with patch("nightly_briefing.list_warehouses", new=AsyncMock(return_value=warehouses)),                 patch("nightly_briefing._get_internal", new=AsyncMock(return_value={"n": 1})),                 patch("nightly_briefing._generate_with_text_llm", new=llm),                 patch("nightly_briefing.push_ai_action_event", new=AsyncMock()),                 patch("routes_actions.rate_limiter", new=limiter):
+            async def scopes(token):
+                return [s["warehouse_id"] for s in (await routes_actions.list_briefing_scopes(_request(token)))["scopes"]]
+
+            async def create(token, warehouse_id):
+                return await routes_actions.create_briefing(
+                    _request(token), routes_actions.BriefingRequest(warehouse_id=warehouse_id))
+
+            self.assertEqual(await scopes("Bearer admin"), [None, WH_HCM, WH_DN])
+            self.assertEqual(await scopes("Bearer owner"), [WH_HCM])
+            self.assertEqual(await scopes("Bearer cust"), [])
+            for token, warehouse_id in (("Bearer owner", WH_DN), ("Bearer owner", None), ("Bearer cust", WH_HCM)):
+                with self.assertRaises(HTTPException) as refused:
+                    await create(token, warehouse_id)
+                self.assertEqual(refused.exception.status_code, 403)
+            llm.assert_not_awaited()  # a refused request costs nothing
+
+            made = await create("Bearer owner", WH_HCM)
+            action = await agent_store.get_pending_action(made["action_id"])
+            self.assertEqual((action.warehouse_id, action.created_by_user_id, action.payload["requested_by_user_id"]),
+                             (WH_HCM, None, "u-owner"))
+
+            routes_actions._briefings_running.add(WH_HCM)  # one generation per scope at a time
+            try:
+                with self.assertRaises(HTTPException) as busy:
+                    await create("Bearer owner", WH_HCM)
+            finally:
+                routes_actions._briefings_running.discard(WH_HCM)
+            self.assertEqual(busy.exception.status_code, 409)
+
+            llm.return_value = None  # no answer from the model: an error, not an empty report
+            with self.assertRaises(HTTPException) as failed:
+                await create("Bearer admin", None)
+            self.assertEqual(failed.exception.status_code, 502)
+            self.assertEqual((await self._list(token="Bearer admin", mine=False))["total"], 1)
+            self.assertEqual(routes_actions._briefings_running, set())
+
+            limiter.acquire.return_value = (False, "qua gioi han")
+            with self.assertRaises(HTTPException) as limited:
+                await create("Bearer admin", None)
+            self.assertEqual(limited.exception.status_code, 429)
+
+    async def test_nightly_briefings_are_shown_per_warehouse(self):
+        # One briefing per warehouse (no creator) + a whole-system one (no warehouse) for admins.
+        hcm = await agent_store.create_pending_action(action_type="CREATE_REPORT_DRAFT", summary="HCM", payload={},
+                                                      risk="LOW", warehouse_id=WH_HCM)
+        dn = await agent_store.create_pending_action(action_type="CREATE_REPORT_DRAFT", summary="DN", payload={},
+                                                     risk="LOW", warehouse_id=WH_DN)
+        system = await agent_store.create_pending_action(action_type="CREATE_REPORT_DRAFT", summary="all", payload={},
+                                                         risk="LOW")
+        other_task = await self._action("CREATE_STAFF_TASK_DRAFT", user=OTHER)
+
+        async def listed(token):
+            return {i["id"] for i in (await self._list(token=token, mine=True))["items"]}
+
+        self.assertEqual(await listed("Bearer owner"), {hcm.id})          # MANAGER of HCM
+        self.assertEqual(await listed("Bearer lib"), set())               # no warehouse
+        self.assertEqual(await listed("Bearer admin"), {hcm.id, dn.id, system.id})
+        self.assertEqual(await listed("Bearer cust"), set())              # may not confirm reports
+        self.assertNotIn(other_task.id, await listed("Bearer admin"))     # "mine" still means mine
+
+        # reading or deciding on another warehouse's briefing is refused everywhere
+        await routes_actions.get_action_detail(_request("Bearer owner"), hcm.id)
+        self.assertEqual((await main.get_action(_request("Bearer owner"), hcm.id))["id"], hcm.id)
+        for action in (dn, system):
+            for name, call in {
+                "detail": lambda a=action: routes_actions.get_action_detail(_request("Bearer owner"), a.id),
+                "pending": lambda a=action: main.get_action(_request("Bearer owner"), a.id),
+                "confirm": lambda a=action: self._confirm(a.id),
+                "cancel": lambda a=action: main.cancel_action(_request("Bearer owner"),
+                                                              CancelActionRequest(action_id=a.id)),
+            }.items():
+                with self.subTest(action=action.summary, endpoint=name):
+                    with self.assertRaises(HTTPException) as refused:
+                        await call()
+                    self.assertEqual(refused.exception.status_code, 403)
+        self.assertEqual((await agent_store.get_pending_action(dn.id)).status, "PENDING_CONFIRMATION")
 
 
 class ReservationRouteTest(unittest.TestCase):
