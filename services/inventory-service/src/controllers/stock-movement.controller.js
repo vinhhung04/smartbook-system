@@ -37,6 +37,8 @@ async function getStockMovements(req, res) {
       });
       return res.json(rows);
     }
+    // ?full=1 is the CSV export. shortcut: one response capped at 50,000 rows; page it by cursor past that.
+    const take = ['1', 'true'].includes(String(req.query?.full || '')) ? 50000 : 500;
     const movements = await prisma.stock_movements.findMany({
       where,
       orderBy: { created_at: 'desc' },
@@ -76,7 +78,7 @@ async function getStockMovements(req, res) {
           },
         },
       },
-      take: 500,
+      take,
     });
 
     const data = movements.map((movement) => {

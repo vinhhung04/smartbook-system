@@ -34,7 +34,7 @@ Mục tiêu của project là chứng minh một hệ thống thư viện kiêm 
 | 🧩 **Kiến trúc** | Microservices — 5 service nghiệp vụ + API Gateway + Web UI + App di động |
 | 📦 **Service lớn nhất** | Inventory Service — 37 route file (catalog, mua hàng + chứng từ, nhập/xuất kho) |
 | 🗄️ **Cơ sở dữ liệu** | PostgreSQL + pgvector (3 domain DB: `auth_db`, `inventory_db`, `borrow_db` + `ai_db` riêng của AI Service) + Redis cache |
-| 🐳 **Triển khai** | Local: Docker Compose — 11 container mặc định (PostgreSQL, Redis, RabbitMQ, Mailpit, 4 service Node, Monitoring Service, API Gateway, Web UI; AI, Prometheus/Grafana + exporter, pgAdmin, seed demo, k6 là profile tùy chọn). Production: VPS + GitHub Actions CD (`smartbook.io.vn`) |
+| 🐳 **Triển khai** | Local: Docker Compose — 11 container mặc định (PostgreSQL, Redis, RabbitMQ, Mailpit, 4 service Node, Monitoring Service, API Gateway, Web UI; AI, Prometheus/Grafana + exporter, pgAdmin, seed demo là profile tùy chọn). Production: VPS + GitHub Actions CD (`smartbook.io.vn`) |
 | 🤖 **AI** | OpenRouter (Qwen) là backend inference duy nhất (đã bỏ Anthropic/Groq/Ollama) cho chat/tóm tắt/tool-calling/vision-OCR/embedding — không cần GPU; CLIP local (CPU) cho visual similarity ảnh bìa; tìm kiếm hybrid semantic (pgvector) + keyword qua RRF; **Recommendation V2** — bộ xếp hạng lai (hybrid ranker) có trọng số chọn trên tập validation theo thời gian; **AI Copilot** cho quản lý (biểu đồ, giải thích, kiểm chứng câu trả lời) |
 | 🧪 **Dữ liệu đánh giá** | Bộ dữ liệu hành vi **tổng hợp** (synthetic) có điều kiện theo persona, có ground truth — dùng để đánh giá mô hình rủi ro, dự báo và gợi ý sách (không phải dữ liệu người dùng thật) |
 | 📱 **Mobile** | Expo SDK 58 / React Native — app cho nhân viên kho (picking/putaway/outbound/audit) và khách hàng (quét bìa sách, ví/thanh toán); phát hành qua EAS |
@@ -721,7 +721,6 @@ Quy tắc nghiệp vụ:
 - Docker Compose.
 - pgAdmin.
 - Docker health check + `docker compose logs` (mặc định); Prometheus + Grafana (metric/dashboard/alert, profile `monitoring`).
-- k6 (load test, `scripts/k6/`, profile `loadtest`).
 - Seed data theo từng service + bộ mô phỏng dữ liệu hành vi tổng hợp (seed cố định, tái lập được).
 - GitHub Actions CI: `pnpm verify`, integration test và Playwright E2E trên stack Docker đầy đủ.
 
@@ -994,10 +993,6 @@ Ngoài các script tích hợp Node ở dưới, project còn có ba lớp kiể
   ```powershell
   pnpm eval:recommendation
   ```
-- **Load test (k6)** — kiểm tra hành vi dưới tải (catalog browsing, race condition khi đặt sách), chỉ chạy khi cần:
-  ```powershell
-  docker compose --profile loadtest run --rm k6 run /scripts/smoke.js
-  ```
 
 ### ✅ Purchase Order → Supplier Fulfillment → Goods Receipt
 
@@ -1267,7 +1262,6 @@ smartbook-system/
 |- thesis/               # Tài liệu khóa luận: số liệu, hình, bảng, bản nháp (drafts/)
 |- research-inputs/      # Bộ dữ liệu nghiên cứu (tìm sách bằng ảnh bìa)
 |- scripts/
-|  \- k6/                # Load test scenarios (profile loadtest)
 |- tests/                # Test cấu hình workspace, AI decision, data enrichment
 |- .github/workflows/    # ci.yml, deploy-production.yml, mobile-release.yml
 |- docker-compose.yml

@@ -80,6 +80,9 @@ class PendingActionRow(Base):
     requires_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_by_user_id: Mapped[str | None] = mapped_column(nullable=True)
     created_by_roles: Mapped[list] = mapped_column(JSONType, nullable=False, default=list)
+    # Set on an action nobody created (the nightly briefing): the warehouse it is about,
+    # whose readers may see it (action_guard.may_see_unowned). NULL there = admins only.
+    warehouse_id: Mapped[str | None] = mapped_column(nullable=True)
     confirmed_by_user_id: Mapped[str | None] = mapped_column(nullable=True)
     cancelled_by_user_id: Mapped[str | None] = mapped_column(nullable=True)
     result: Mapped[dict | None] = mapped_column(JSONType, nullable=True)

@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { toast } from "sonner";
 import { NavLink } from "react-router";
 import { StatusBadge } from "../status-badge";
+import { escapeCsvCell } from "@/lib/csv";
 import { bookService } from "@/services/book";
 import { getApiErrorMessage } from "@/services/api";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -115,11 +116,6 @@ function ThresholdRuler({ available, status }: { available: number; status: Stoc
       </span>
     </div>
   );
-}
-
-function csvCell(value: string | number) {
-  const str = String(value ?? "");
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 function formatDate(value: string) {
@@ -271,7 +267,7 @@ export function InventoryPage() {
       STATUS[row.status].label,
       formatDateTime(row.book.updated_at),
     ]);
-    const csv = [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+    const csv = [header, ...rows].map((r) => r.map(escapeCsvCell).join(",")).join("\r\n");
     const blob = new Blob([String.fromCharCode(0xfeff) + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

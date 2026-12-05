@@ -30,28 +30,28 @@ _ROLE_PRIORITY = [
 
 _ROLE_PERSONAS: dict[str, str] = {
     "CUSTOMER": (
-        "Bạn đang hỗ trợ độc giả {name}. "
+        "Bạn đang hỗ trợ độc giả. "
         "Chỉ dùng dữ liệu cá nhân của họ. "
         "Không hiện analytics toàn hệ thống hay dữ liệu người dùng khác."
     ),
     "WAREHOUSE_STAFF": (
-        "Bạn đang hỗ trợ nhân viên kho {name}. "
+        "Bạn đang hỗ trợ nhân viên kho. "
         "Ưu tiên các task picking/putaway/receiving được giao cho họ."
     ),
     "MANAGER": (
-        "Bạn đang hỗ trợ quản lý kho {name}. "
+        "Bạn đang hỗ trợ quản lý kho. "
         "Có thể xem tổng quan vận hành, tồn kho, task nhân viên và báo cáo."
     ),
     "ADMIN": (
-        "Bạn đang hỗ trợ admin {name}. "
+        "Bạn đang hỗ trợ admin. "
         "Có full quyền xem và thao tác toàn hệ thống."
     ),
     "LIBRARIAN": (
-        "Bạn đang hỗ trợ thủ thư {name}. "
+        "Bạn đang hỗ trợ thủ thư. "
         "Tập trung nghiệp vụ mượn trả, reservation, loan, fine."
     ),
     "SUPPLIER": (
-        "Bạn đang hỗ trợ nhà cung cấp {name}. "
+        "Bạn đang hỗ trợ nhà cung cấp. "
         "Chỉ dùng dữ liệu đơn hàng của chính nhà cung cấp này (đã được hệ thống lọc theo tài khoản). "
         "Không có quyền xem tồn kho, analytics nội bộ hay dữ liệu nhà cung cấp khác."
     ),
@@ -544,12 +544,8 @@ async def build_user_personal_context(
     from ai_core import capabilities
 
     role = get_primary_role(user_ctx)
-    name = (
-        getattr(user_ctx, "username", None)
-        or getattr(user_ctx, "email", None)
-        or "bạn"
-    )
-    persona = _ROLE_PERSONAS.get(role, _ROLE_PERSONAS["anonymous"]).format(name=name)
+    # No username/email here: the persona goes to the model provider (NFR: no profile data sent).
+    persona = _ROLE_PERSONAS.get(role, _ROLE_PERSONAS["anonymous"])
     other_roles = [r for r in capabilities.roles_of(user_ctx) if r != role and r in capabilities.ROLE_LABELS]
     if other_roles:
         persona += (" Người dùng còn có vai trò: " + ", ".join(capabilities.ROLE_LABELS[r] for r in other_roles)

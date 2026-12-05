@@ -74,7 +74,7 @@ class _FakeAction:
 
 
 def test_run_nightly_briefing_reads_the_created_action_id_correctly(monkeypatch):
-    async def fake_get_internal(_endpoint):
+    async def fake_get_internal(_endpoint, truncate=True):
         return {"ok": True}
 
     created_kwargs = {}
@@ -146,3 +146,37 @@ def test_run_nightly_briefing_falls_back_to_tier2_with_its_own_longer_timeout(mo
     assert call_kwargs["timeout"] == nightly_briefing.NIGHTLY_BRIEFING_LLM_TIMEOUT_SECONDS
     assert "bat ky prompt nao" in call_kwargs["user_prompt"]
     assert call_kwargs["feature"] == "nightly_briefing"
+
+
+def test_run_nightly_briefing_writes_one_system_report_and_one_per_warehouse(monkeypatch):
+    calls, created = [], []
+    warehouses = [{"warehouse_id": "w-hcm", "warehouse_name": "Kho HCM Chính"},
+                  {"warehouse_id": "w-dn", "warehouse_name": "Kho Đà Nẵng"}]
+
+    async def fake_get_internal(endpoint, truncate=True):
+        calls.append(endpoint)
+        return warehouses if endpoint == "/analytics/warehouse-stock-risk" and not truncate else {"ok": True}
+
+    async def fake_create_pending_action(**kwargs):
+        created.append(kwargs)
+        return _FakeAction()
+
+    async def fake_push(*_args, **_kwargs):
+        pass
+
+    async def fake_generate(prompt):
+        return "bao cao " + ("HCM" if "Kho HCM Chính" in prompt else "khac")
+
+    monkeypatch.setattr(nightly_briefing, "_get_internal", fake_get_internal)
+    monkeypatch.setattr(nightly_briefing, "create_pending_action", fake_create_pending_action)
+    monkeypatch.setattr(nightly_briefing, "push_ai_action_event", fake_push)
+    monkeypatch.setattr(nightly_briefing, "_generate_with_text_llm", fake_generate)
+
+    asyncio.run(nightly_briefing.run_nightly_briefing())
+
+    assert [c["warehouse_id"] for c in created] == [None, "w-hcm", "w-dn"]
+    assert all(c["user_context"] is None and c["conversation_id"] is None for c in created)
+    assert "Kho HCM Chính" in created[1]["summary"] and "Kho Đà Nẵng" in created[2]["summary"]
+    assert created[1]["payload"]["report_markdown"] == "bao cao HCM"
+    # each warehouse's six sections are read for that warehouse only
+    assert sum(c.endswith("?warehouseId=w-dn") for c in calls) == 6

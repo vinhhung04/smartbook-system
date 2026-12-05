@@ -63,6 +63,7 @@ def _row_to_pending_action(row: PendingActionRow) -> PendingAction:
         created_by_roles=row.created_by_roles or [],
         warnings=row.warnings or [],
         requires_review=row.requires_review,
+        warehouse_id=row.warehouse_id,
     )
 
 
@@ -112,6 +113,7 @@ async def create_pending_action(
     user_context: UserContext | None = None,
     conversation_id: str | None = None,
     ttl_seconds: int = DEFAULT_TTL_SECONDS,
+    warehouse_id: str | None = None,
 ) -> PendingAction:
     config = get_action_config(action_type) or {}
     action_id = "act_" + uuid4().hex[:8]
@@ -144,6 +146,7 @@ async def create_pending_action(
         warnings=warnings or [],
         requires_review=requires_review,
         conversation_id=conversation_uuid,
+        warehouse_id=warehouse_id,
     )
 
     async with get_session() as session:

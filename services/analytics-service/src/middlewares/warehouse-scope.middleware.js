@@ -13,18 +13,19 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * req.warehouseScope for endpoints with per-warehouse rows:
  * null = no filter (internal service call with the service key, or superuser),
  * otherwise the Set of warehouse IDs the user may read - possibly empty.
- * `?warehouseId=` narrows a user's scope to that one warehouse (403 when it is not theirs).
+ * `?warehouseId=` narrows the scope to that one warehouse (403 when it is not the user's;
+ * a service-key call may name any warehouse - the nightly briefing reads one at a time).
  * Fail-closed: scope unreadable -> 503, never "all warehouses".
  */
 function attachWarehouseScope() {
   return async (req, res, next) => {
-    if (!req.user) {
-      req.warehouseScope = null; // authenticateInternalOrUser let a service-key call through
-      return next();
-    }
     try {
-      const scope = await resolver.resolve(req.user);
-      req.warehouseScope = scope.all ? null : scope.read;
+      if (req.user) {
+        const scope = await resolver.resolve(req.user);
+        req.warehouseScope = scope.all ? null : scope.read;
+      } else {
+        req.warehouseScope = null; // authenticateInternalOrUser let a service-key call through
+      }
       const picked = String(req.query?.warehouseId || '').trim();
       if (picked) {
         if (!UUID_RE.test(picked)) return res.status(400).json({ message: 'Mã kho không hợp lệ', code: 'INVALID_WAREHOUSE_ID' });

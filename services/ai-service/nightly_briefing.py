@@ -47,7 +47,7 @@ _ANALYTICS_SECTIONS: dict[str, str] = {
 }
 
 
-async def _get_internal(endpoint: str) -> dict:
+async def _get_internal(endpoint: str, truncate: bool = True) -> dict | list:
     """Same read-only analytics endpoints assistant_tools.py's tools call, but
     authenticated via the internal service key instead of a forwarded user JWT —
     there is no logged-in user behind a nightly cron. Mirrors
@@ -60,15 +60,15 @@ async def _get_internal(endpoint: str) -> dict:
             return {"error": f"{endpoint} tra ve HTTP {response.status_code}"}
         payload = response.json()
         data = payload.get("data", payload) if isinstance(payload, dict) else payload
-        return _truncate(data)
+        return _truncate(data) if truncate else data
     except Exception as exc:
         return {"error": f"{endpoint} that bai: {type(exc).__name__}"}
 
 
-def _build_prompt(today: str, sections: dict) -> str:
+def _build_prompt(today: str, sections: dict, scope: str = "toàn hệ thống") -> str:
     return (
         "Bạn là trợ lý AI của thư viện SmartBook. Dữ liệu JSON dưới đây được thu thập "
-        f"tự động lúc nửa đêm, phản ánh tình trạng hệ thống cho sáng {today}.\n\n"
+        f"tự động lúc nửa đêm, phản ánh tình trạng của {scope} cho sáng {today}.\n\n"
         "Hãy viết một \"Báo cáo thủ thư AI\" BẰNG TIẾNG VIỆT (bắt buộc, không dùng "
         "tiếng Anh), định dạng markdown, không quá 300 từ. Chỉ nêu số liệu và kết "
         "luận cụ thể rút ra từ dữ liệu thật bên dưới (ví dụ: số phiếu quá hạn, tên "
@@ -103,32 +103,56 @@ async def _generate_with_text_llm(prompt: str) -> str | None:
         return None
 
 
-async def run_nightly_briefing() -> None:
-    sections = {key: await _get_internal(endpoint) for key, endpoint in _ANALYTICS_SECTIONS.items()}
+class BriefingUnavailable(Exception):
+    pass
 
+
+async def list_warehouses() -> list[dict]:
+    """Every active warehouse ({warehouse_id, name}); empty when analytics cannot answer."""
+    # every active warehouse has a row here (LEFT JOIN in analytics), untruncated
+    rows = await _get_internal("/analytics/warehouse-stock-risk", truncate=False)
+    return [{"warehouse_id": str(r["warehouse_id"]), "name": r.get("warehouse_name") or str(r["warehouse_id"])}
+            for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict) and r.get("warehouse_id")]
+
+
+async def write_briefing(scope: str, warehouse_id: str | None, requested_by: str | None = None):
+    """One report: the six sections for one warehouse (warehouse_id) or for every
+    warehouse (None - shown to admins only, routes_actions._unowned_visible_to).
+    Either way nobody "owns" it, so the warehouse's readers see it. requested_by
+    marks one a person asked for: it fails (BriefingUnavailable) instead of
+    leaving a report that says the model did not answer."""
     today = datetime.now(VN_TZ).strftime("%d/%m/%Y")
-    prompt = _build_prompt(today, sections)
+    suffix = f"?warehouseId={warehouse_id}" if warehouse_id else ""
+    sections = {key: await _get_internal(endpoint + suffix) for key, endpoint in _ANALYTICS_SECTIONS.items()}
 
-    reply = await _generate_with_text_llm(prompt)
+    if requested_by and all(isinstance(v, dict) and "error" in v for v in sections.values()):
+        raise BriefingUnavailable("analytics")
+
+    reply = await _generate_with_text_llm(_build_prompt(today, sections, scope))
     if not reply:
+        if requested_by:
+            raise BriefingUnavailable("llm")
         reply = (
             "Khong the tao bao cao tu dong dem nay (AI khong phan hoi). "
             "Vui long xem truc tiep cac trang phan tich."
         )
 
-    report_title = f"Bao cao thu thu AI - {today}"
+    report_title = f"Báo cáo thủ thư AI – {scope[:1].upper() + scope[1:]} – {today}"
     action = await create_pending_action(
         action_type=CREATE_REPORT_DRAFT,
         summary=report_title,
-        payload={"report_markdown": reply, "report_title": report_title, "sections": sections},
+        payload={"report_markdown": reply, "report_title": report_title, "sections": sections,
+                 "warehouse_id": warehouse_id, "scope": scope,
+                 **({"requested_by_user_id": requested_by} if requested_by else {})},
         risk=RISK_LOW,
-        sources=[{"name": key, "endpoint": endpoint} for key, endpoint in _ANALYTICS_SECTIONS.items()],
+        sources=[{"name": key, "endpoint": endpoint + suffix} for key, endpoint in _ANALYTICS_SECTIONS.items()],
         intent="nightly_briefing",
         created_from_message="",
         requires_review=False,
         user_context=None,
         conversation_id=None,
         ttl_seconds=NIGHTLY_BRIEFING_TTL_SECONDS,
+        warehouse_id=warehouse_id,
     )
     await push_ai_action_event(
         "ai_action:created",
@@ -138,6 +162,18 @@ async def run_nightly_briefing() -> None:
         {"summary": action.summary, "risk": action.risk},
     )
     logger.info("[nightly-briefing] created %s (%s)", action.id, report_title)
+    return action
+
+
+async def run_nightly_briefing() -> None:
+    """A whole-system report for admins, then one per active warehouse for the people
+    who may read that warehouse. One failing report does not stop the others."""
+    warehouses = [(w["warehouse_id"], w["name"]) for w in await list_warehouses()]
+    for warehouse_id, scope in [(None, "toàn hệ thống"), *warehouses]:
+        try:
+            await write_briefing(scope, warehouse_id)
+        except Exception:
+            logger.exception("[nightly-briefing] report for %s failed", scope)
 
 
 def _next_run_at(now_vn: datetime, hour: int) -> datetime:
