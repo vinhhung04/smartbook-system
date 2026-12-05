@@ -97,6 +97,8 @@ function formatShare(part: number, total: number): string {
   return pct < 1 ? '<1%' : `${Math.round(pct)}%`;
 }
 
+const exportDay = (value?: string | null) => (value ? reportDay(value).split('-').reverse().join('/') : '');
+
 function formatAxisDate(value: string): string {
   const d = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return value;
@@ -382,7 +384,7 @@ export function ReportsPage() {
   const fineColumns: ExportColumn[] = [
     { header: 'Khách hàng', key: 'customer_name', width: 22 },
     { header: 'Loại phạt', key: 'fine_type', width: 16 },
-    { header: 'Số tiền', key: 'amount', width: 14 },
+    { header: 'Số tiền (VNĐ)', key: 'amount', width: 14 },
     { header: 'Trạng thái', key: 'status', width: 12 },
     { header: 'Ngày phạt', key: 'issued_at', width: 14 },
   ];
@@ -391,19 +393,20 @@ export function ReportsPage() {
     data.map((l) => ({
       loan_number: l.loan_number,
       customer_name: l.customers?.full_name || l.customer_id,
-      borrow_date: l.borrow_date ? reportDay(l.borrow_date) : '',
-      due_date: l.due_date ? reportDay(l.due_date) : '',
+      borrow_date: exportDay(l.borrow_date),
+      due_date: exportDay(l.due_date),
       status: LOAN_STATUS_LABELS[l.status] || l.status,
       total_items: l.total_items,
     }));
 
-  const prepareFineExportData = (data: FineReportExportRow[]) =>
+  // PDF prints the amount formatted; CSV keeps the bare number so it can be summed.
+  const prepareFineExportData = (data: FineReportExportRow[], format: 'csv' | 'pdf') =>
     data.map((f) => ({
       customer_name: f.customers?.full_name || f.customer_id,
-      fine_type: f.fine_type,
-      amount: f.amount,
+      fine_type: getBorrowLabel('fineType', f.fine_type),
+      amount: format === 'pdf' ? Number(f.amount).toLocaleString('vi-VN') : Number(f.amount),
       status: FINE_STATUS_LABELS[f.status] || f.status,
-      issued_at: f.issued_at ? reportDay(f.issued_at) : '',
+      issued_at: exportDay(f.issued_at),
     }));
 
   const runExport = async (save: () => Promise<void>) => {
@@ -425,7 +428,7 @@ export function ReportsPage() {
     const isLoan = detailTab === 'loans';
     const rows = isLoan
       ? prepareLoanExportData(await exportLoanRows(loanQuery.trim() || undefined))
-      : prepareFineExportData(await exportFineRows(fineQuery.trim() || undefined));
+      : prepareFineExportData(await exportFineRows(fineQuery.trim() || undefined), format);
     const columns = isLoan ? loanColumns : fineColumns;
     const filename = `bao-cao-${isLoan ? 'muon-tra' : 'phat'}-${range}`;
     if (format === 'csv') exportToCsv(rows, columns, filename);
@@ -452,7 +455,7 @@ export function ReportsPage() {
       ],
       sections: canReadDetails ? [
         { title: 'Phiếu mượn trong kỳ', columns: loanColumns, data: prepareLoanExportData(loanRows) },
-        { title: 'Khoản phạt trong kỳ', columns: fineColumns, data: prepareFineExportData(fineRows) },
+        { title: 'Khoản phạt trong kỳ', columns: fineColumns, data: prepareFineExportData(fineRows, 'pdf') },
       ] : [],
     });
   });

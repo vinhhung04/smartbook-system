@@ -3,6 +3,7 @@ import { Plus, BookOpen, Download, X, ScanBarcode, Camera, Sparkles, ChevronDown
 import { CatalogBookThumbnail } from "./catalog-book-thumbnail";
 import { motion, AnimatePresence } from "motion/react";
 import { NavLink } from "react-router";
+import { escapeCsvCell } from "@/lib/csv";
 import { authService } from "@/services/auth";
 import { canAccess, ROUTE_ACCESS } from "@/lib/rbac";
 import { toast } from "sonner";
@@ -53,11 +54,6 @@ interface CatalogBook {
 function toDisplayPrice(value?: number) {
   if (!value) return "-";
   return value.toLocaleString("vi-VN") + " đ";
-}
-
-function csvCell(value: string | number) {
-  const str = String(value ?? "");
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 function toDisplayDate(value?: string) {
@@ -236,7 +232,7 @@ export function CatalogPage() {
       book.location || "",
       toDisplayDate(book.updated_at),
     ]);
-    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+    const csv = [header, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
     const csvBom = String.fromCharCode(0xfeff);
     const blob = new Blob([csvBom + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

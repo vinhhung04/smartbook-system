@@ -1,5 +1,20 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { parseBlocks, type Inline } from './chat-markdown';
+import { escapeCsvCell } from './csv';
+
+/** "Trang i/n" at the bottom right of every page; call once the content is complete. */
+function numberPages(doc: jsPDF) {
+  const total = doc.getNumberOfPages();
+  const { width, height } = doc.internal.pageSize;
+  doc.setFontSize(7.5);
+  doc.setTextColor(120);
+  for (let page = 1; page <= total; page += 1) {
+    doc.setPage(page);
+    doc.text(`Trang ${page}/${total}`, width - 14, height - 7, { align: 'right' });
+  }
+  doc.setTextColor(0);
+}
 
 export interface ExportColumn {
   header: string;
@@ -24,13 +39,6 @@ async function createReportPdf(orientation: 'landscape' | 'portrait') {
   doc.addFont(PDF_FONT_FILE, PDF_FONT, 'normal');
   doc.setFont(PDF_FONT);
   return doc;
-}
-
-function escapeCsvCell(value: unknown): string {
-  let text = String(value ?? '');
-  // Prevent spreadsheet formula injection when a CSV is opened in Excel.
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
-  return `"${text.replace(/"/g, '""')}"`;
 }
 
 export function exportToCsv(
@@ -64,7 +72,7 @@ export async function exportToPdf(
 
   doc.setFontSize(9);
   doc.setTextColor(120);
-  doc.text(`Exported: ${new Date().toLocaleString('vi-VN')}`, 14, 25);
+  doc.text(`Xuất lúc: ${new Date().toLocaleString('vi-VN')}`, 14, 25);
   doc.setTextColor(0);
 
   const head = [columns.map((c) => c.header)];
@@ -80,6 +88,7 @@ export async function exportToPdf(
     margin: { left: 14, right: 14 },
   });
 
+  numberPages(doc);
   doc.save(`${filename}.pdf`);
 }
 
@@ -104,7 +113,7 @@ export async function exportSummaryReport(report: SummaryReportData) {
   doc.setFontSize(18);
   doc.text(report.title, 14, 18);
   doc.setFontSize(9);
-  doc.text(`${report.dateRange} — Exported: ${new Date().toLocaleString('vi-VN')}`, 14, 27);
+  doc.text(`${report.dateRange} — Xuất lúc: ${new Date().toLocaleString('vi-VN')}`, 14, 27);
   doc.setTextColor(0);
 
   let y = 42;
@@ -163,7 +172,63 @@ export async function exportSummaryReport(report: SummaryReportData) {
 
   doc.setFontSize(7);
   doc.setTextColor(150);
-  doc.text('SmartBook Library System — Auto-generated report', 14, doc.internal.pageSize.getHeight() - 8);
+  doc.text('Báo cáo tự động từ hệ thống SmartBook', 14, doc.internal.pageSize.getHeight() - 7);
+  numberPages(doc);
 
   doc.save(`${report.title.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`);
+}
+
+const plainText = (runs: Inline[]): string => runs.map((run) =>
+  run.type === 'bold' ? plainText(run.children) : run.type === 'link' ? run.label : run.type === 'record' ? run.code : run.text,
+).join('').replace(/(?<!\w)\*(?!\s)([^*]+?)\*(?!\w)/g, '$1'); // the chat parser leaves *italics* as text
+
+/** An AI report (the chat's markdown subset) as an A4 PDF with selectable Vietnamese text.
+ *  shortcut: only the regular NotoSans is bundled, so inline bold prints as regular; add the bold TTF if that matters. */
+export async function exportMarkdownPdf(markdown: string, title: string, filename: string) {
+  const doc = await createReportPdf('portrait');
+  const margin = 16;
+  const width = doc.internal.pageSize.getWidth() - margin * 2;
+  const bottom = doc.internal.pageSize.getHeight() - margin;
+  let y = 20;
+  const write = (text: string, size = 10.5, indent = 0, marker = '') => {
+    doc.setFontSize(size);
+    const lineHeight = size * 0.52;
+    (doc.splitTextToSize(text, width - indent) as string[]).forEach((line, index) => {
+      if (y > bottom) { doc.addPage(); y = 20; }
+      if (index === 0 && marker) doc.text(marker, margin + 2, y);
+      doc.text(line, margin + indent, y);
+      y += lineHeight;
+    });
+  };
+  const heading = (text: string) => {
+    y += 1.5;
+    doc.setTextColor(47, 85, 151);
+    write(text, 12.5);
+    doc.setTextColor(0);
+    y += 1;
+  };
+
+  write(title, 15);
+  y += 4;
+  for (const block of parseBlocks(markdown)) {
+    if (block.type === 'gap') y += 2;
+    else if (block.type === 'heading') heading(plainText(block.inline));
+    // models often write a section title as a line that is only bold
+    else if (block.type === 'paragraph' && block.inline.length === 1 && block.inline[0].type === 'bold') heading(plainText(block.inline));
+    else if (block.type === 'paragraph') write(plainText(block.inline));
+    else if (block.type === 'list') block.items.forEach((item, i) => write(plainText(item), 10.5, block.ordered ? 10 : 7, block.ordered ? `${i + 1}.` : '•'));
+    else {
+      autoTable(doc, {
+        startY: y,
+        head: [block.head.map(plainText)],
+        body: block.rows.map((row) => row.map(plainText)),
+        styles: { font: PDF_FONT, fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: [47, 85, 151], textColor: 255, fontStyle: 'normal' },
+        margin: { left: margin, right: margin },
+      });
+      y = (doc as any).lastAutoTable.finalY + 6;
+    }
+  }
+  numberPages(doc);
+  doc.save(`${filename}.pdf`);
 }
