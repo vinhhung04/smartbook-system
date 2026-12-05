@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { RequestBindingError, reserveIdentity, assertReserveReplay } = require('../services/request-binding.service');
 const { releaseReservedStock, consumeReservedStock } = require('../services/borrow-reservation-guard.service');
 const { reservationCreatedCounter, reservationConflictCounter, recordStockMutation } = require('../lib/metrics');
@@ -34,8 +35,10 @@ function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || ''));
 }
 
+// The random part keeps two requests in the same millisecond from colliding on
+// the unique movement_number (seen as P2002/5xx under concurrent load).
 function createMovementNumber(baseTimestamp, index) {
-  return `BV-${baseTimestamp}-${index + 1}`;
+  return `BV-${baseTimestamp}-${index + 1}-${crypto.randomBytes(4).toString('hex')}`;
 }
 
 function requireIdempotencyKey(res, idempotency_key) {
@@ -1348,4 +1351,5 @@ module.exports = {
   getBorrowPickOptions,
   returnBorrowedLoan,
   getVariantDetails,
+  createMovementNumber,
 };
