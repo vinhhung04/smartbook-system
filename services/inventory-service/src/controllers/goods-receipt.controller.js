@@ -865,6 +865,18 @@ async function settleCountedReceiptQuantities(tx, receiptId) {
   }
 }
 
+async function repeatsStoredCounts(tx, receiptId, updates) {
+  const rows = await tx.goods_receipt_items.findMany({ where: { goods_receipt_id: receiptId } });
+  const stored = new Map(rows.map((row) => [row.id, row]));
+  return updates.every((item) => {
+    const row = stored.get(item.id);
+    if (!row || "quantity" in item) return false;
+    const counted = row.actual_quantity ?? row.delivered_qty ?? row.quantity;
+    return (item.actual_quantity === undefined || item.actual_quantity === counted)
+      && ["damaged_qty", "rejected_qty"].every((field) => item[field] === undefined || item[field] === Number(row[field] || 0));
+  });
+}
+
 async function postDraftGoodsReceipt(tx, goodsReceipt, userId) {
   const items = (await tx.goods_receipt_items.findMany({
     where: { goods_receipt_id: goodsReceipt.id },
@@ -1322,7 +1334,11 @@ async function updateGoodsReceipt(req, res) {
       // Allow assigned staff to verify item quantities on DRAFT receipts.
       // Saves to actual_quantity (không ghi đè quantity gốc từ PO/hóa đơn).
       const itemUpdates = req.body.items;
-      if (Array.isArray(itemUpdates) && itemUpdates.length > 0 && existing.status !== "DRAFT") {
+      // A posting retry repeating the stored counts is a replay (transfer confirmation may have
+      // committed first), not an edit.
+      const isReplay = status === "POSTED" && existing.status === "POSTED"
+        && Array.isArray(itemUpdates) && await repeatsStoredCounts(tx, id, itemUpdates);
+      if (Array.isArray(itemUpdates) && itemUpdates.length > 0 && existing.status !== "DRAFT" && !isReplay) {
         throw new ProcurementError("RECEIPT_NOT_EDITABLE", "Phiếu nhập không còn ở trạng thái nháp nên không sửa được số lượng", 409);
       }
       if (Array.isArray(itemUpdates) && existing.status === "DRAFT") {

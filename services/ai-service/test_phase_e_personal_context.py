@@ -78,6 +78,13 @@ class PersonalContextFetchTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("SILVER", personal["summary"])
         self.assertNotIn("Đang đọc", personal["summary"])
 
+    async def test_persona_sent_to_the_model_names_no_user(self):
+        user = UserContext(user_id="u-9", username="reader.nguyen", email="reader.nguyen@example.test",
+                           roles=["CUSTOMER"], permissions=["customer.self.read"])
+        personal = await upc.build_user_personal_context(user, {"intent": "GENERAL_QUERY"}, "Bearer reader",
+                                                         "Thư viện mở cửa lúc nào?")
+        self.assertNotIn("reader.nguyen", personal["persona"])
+
     async def test_public_question_fetches_nothing(self):
         personal = await upc.build_user_personal_context(READER, {"intent": "GENERAL_QUERY"}, "Bearer reader",
                                                          "Thư viện mở cửa lúc nào và có wifi không?")

@@ -2093,7 +2093,8 @@ async def _generate_summary_vi_and_keywords(metadata: dict) -> tuple[str | None,
     if not _should_generate_summary(metadata):
         return None, [], False
 
-    raw_text, called_ok = await _call_text_llm("", _build_summary_prompt(metadata), max_tokens=700, temperature=0.55, feature="summary")
+    # 1200: some models write the prose first and then the JSON; 700 cut that JSON off (FR-38 live check).
+    raw_text, called_ok = await _call_text_llm("", _build_summary_prompt(metadata), max_tokens=1200, temperature=0.55, feature="summary")
     if not called_ok:
         return None, [], False
 
@@ -2102,7 +2103,8 @@ async def _generate_summary_vi_and_keywords(metadata: dict) -> tuple[str | None,
 
         summary_vi = _safe_text(parsed.get("summaryVi"))
         if not summary_vi:
-            raw_candidate = _safe_text(raw_text)
+            # Prose followed by an unparsable ```json block: keep only the prose, without wrapping quotes.
+            raw_candidate = (_safe_text((raw_text or "").split("```", 1)[0]) or "").strip().strip('"“”').strip()
             if raw_candidate and not raw_candidate.startswith("{"):
                 summary_vi = raw_candidate
 
@@ -5418,6 +5420,9 @@ async def confirm_action(request: Request, req: ConfirmActionRequest):
     if action.created_by_user_id and not user_ctx.is_superuser:
         if user_ctx.user_id != action.created_by_user_id:
             raise HTTPException(status_code=403, detail="You can only confirm or cancel your own actions.")
+    # nobody created it (the nightly briefing): admins, or readers of its warehouse
+    if not action.created_by_user_id and not await action_guard.may_see_unowned(user_ctx, action.warehouse_id):
+        raise HTTPException(status_code=403, detail="You can only confirm or cancel your own actions.")
 
     if action.status == CANCELLED:
         raise HTTPException(status_code=400, detail="This action was already cancelled.")
@@ -5554,6 +5559,9 @@ async def cancel_action(request: Request, req: CancelActionRequest):
     if action.created_by_user_id and not user_ctx.is_superuser:
         if user_ctx.user_id != action.created_by_user_id:
             raise HTTPException(status_code=403, detail="You can only cancel your own actions.")
+    # nobody created it (the nightly briefing): admins, or readers of its warehouse
+    if not action.created_by_user_id and not await action_guard.may_see_unowned(user_ctx, action.warehouse_id):
+        raise HTTPException(status_code=403, detail="You can only cancel your own actions.")
 
     if not await cancel_pending_action(req.action_id, actor_user_id=user_ctx.user_id):
         raise HTTPException(status_code=409, detail="Action is no longer pending and cannot be cancelled.")
@@ -5580,6 +5588,9 @@ async def get_action(request: Request, action_id: str):
     if action.created_by_user_id and not user_ctx.is_superuser:
         if user_ctx.user_id != action.created_by_user_id:
             raise HTTPException(status_code=403, detail="Forbidden.")
+    # nobody created it (the nightly briefing): admins, or readers of its warehouse
+    if not action.created_by_user_id and not await action_guard.may_see_unowned(user_ctx, action.warehouse_id):
+        raise HTTPException(status_code=403, detail="Forbidden.")
 
     return action.model_dump()
 

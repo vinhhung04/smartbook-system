@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ElementType } from "react";
+import { useCallback, useEffect, useMemo, useState, type ElementType } from "react";
 import {
   ArrowDown, ArrowRightLeft, ArrowUp, BookOpen, Bookmark, ChevronDown, Download, History, Minus, RefreshCw, RotateCcw, X,
 } from "lucide-react";
@@ -78,6 +78,15 @@ const REFERENCE_LABEL: Record<string, string> = {
   STOCKTAKE: "Kiểm kê kho",
   DEMO_ORDER: "Đơn hàng",
   OUTBOUND_PICKING: "Lấy hàng xuất kho",
+  OUTBOUND_ORDER: "Phiếu xuất kho",
+  OUTBOUND_CANCEL_RETURN: "Hoàn hàng do hủy xuất",
+  SHELF_REVERSAL: "Đảo cất kệ",
+  SUPPLIER_RETURN: "Trả nhà cung cấp",
+  TRANSFER_ORDER: "Phiếu điều chuyển",
+  TRANSFER_PICKING: "Lấy hàng điều chuyển",
+  TRANSFER_OUTBOUND: "Xuất điều chuyển",
+  TRANSFER_CANCEL_RETURN: "Hoàn hàng do hủy điều chuyển",
+  TRANSFER_DISCREPANCY: "Chênh lệch điều chuyển",
 };
 
 // Only references whose id is a goods receipt can be opened directly.
@@ -129,6 +138,7 @@ const RANGE_OPTIONS: { value: "ALL" | "TODAY" | "7D" | "30D"; label: string }[] 
 
 const DAY_GROUP_PAGE_SIZE = 7;
 const API_LIMIT = 500;
+const EXPORT_LIMIT = 50000; // the server's cap for ?full=1
 
 interface Row { m: StockMovement; kind: Kind; netDelta: number }
 
@@ -169,10 +179,11 @@ export function MovementsPage() {
     return staffNames.get(userId) ?? "Người dùng khác";
   };
 
-  const rows = useMemo<Row[]>(() => movements.map((m) => {
+  const toRows = (list: StockMovement[]): Row[] => list.map((m) => {
     const kind = kindOf(m);
     return { m, kind, netDelta: changesStock(m, kind) ? m.delta : 0 };
-  }), [movements]);
+  });
+  const rows = useMemo(() => toRows(movements), [movements]);
 
   const warehouses = useMemo(() => {
     const map = new Map<string, string>();
@@ -181,21 +192,22 @@ export function MovementsPage() {
   }, [movements]);
 
   // Everything except the kind chip — the chips and the summary are counted from this.
-  const scoped = useMemo(() => {
+  const applyScope = useCallback((list: Row[]) => {
     const now = new Date();
     const cutoff = rangeFilter === "TODAY"
       ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
       : rangeFilter === "7D" ? new Date(now.getTime() - 7 * 86400000)
         : rangeFilter === "30D" ? new Date(now.getTime() - 30 * 86400000) : null;
     const keyword = searchQuery.trim().toLowerCase();
-    return rows.filter(({ m }) => {
+    return list.filter(({ m }) => {
       if (warehouseFilter && m.warehouse_id !== warehouseFilter) return false;
       if (cutoff && new Date(m.created_at) < cutoff) return false;
       if (!keyword) return true;
       return [m.book_title, m.movement_number, m.barcode, m.sku, m.from_location_code, m.to_location_code]
         .some((v) => String(v || "").toLowerCase().includes(keyword));
     });
-  }, [rows, rangeFilter, searchQuery, warehouseFilter]);
+  }, [rangeFilter, searchQuery, warehouseFilter]);
+  const scoped = useMemo(() => applyScope(rows), [rows, applyScope]);
 
   const filtered = useMemo(() => (kindFilter === "all" ? scoped : scoped.filter((r) => r.kind === kindFilter)), [scoped, kindFilter]);
 
@@ -246,9 +258,29 @@ export function MovementsPage() {
     setSearchQuery("");
   };
 
-  const handleExport = () => {
+  const [exporting, setExporting] = useState(false);
+
+  // The screen holds the latest 500; the file takes the whole history under the same filters.
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const history = await stockMovementService.getAll({ full: 1 });
+      const inScope = applyScope(toRows(history));
+      const list = kindFilter === "all" ? inScope : inScope.filter((r) => r.kind === kindFilter);
+      if (list.length === 0) { toast.error("Không có biến động nào để xuất"); return; }
+      if (history.length >= EXPORT_LIMIT) toast.warning(`File chỉ gồm ${EXPORT_LIMIT.toLocaleString("vi-VN")} biến động gần nhất`);
+      writeCsv(list);
+      toast.success(`Đã xuất ${list.length.toLocaleString("vi-VN")} dòng`);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Không xuất được lịch sử kho"));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const writeCsv = (list: Row[]) => {
     exportToCsv(
-      filtered.map(({ m, kind, netDelta }) => ({
+      list.map(({ m, kind, netDelta }) => ({
         time: formatDateTime(m.created_at),
         movement_number: m.movement_number,
         book_title: m.book_title,
@@ -328,7 +360,7 @@ export function MovementsPage() {
                 <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
                 <span className="hidden sm:inline">Làm mới</span>
               </Button>
-              <Button variant="outline" size="sm" onClick={handleExport} disabled={filtered.length === 0}>
+              <Button variant="outline" size="sm" onClick={() => void handleExport()} disabled={loading} loading={exporting} loadingLabel="Đang xuất…">
                 <Download className="h-3.5 w-3.5" />Xuất CSV
               </Button>
             </div>
@@ -434,7 +466,7 @@ export function MovementsPage() {
               </div>
               {capped ? (
                 <p className="border-b border-border bg-muted/30 px-5 py-2 text-[12px] text-muted-foreground">
-                  Đang hiển thị {API_LIMIT} biến động gần nhất. Biến động cũ hơn không có trong danh sách và các con số ở trên.
+                  Đang hiển thị {API_LIMIT} biến động gần nhất. Biến động cũ hơn không có trong danh sách và các con số ở trên, nhưng file Xuất CSV lấy toàn bộ lịch sử theo bộ lọc.
                 </p>
               ) : null}
 

@@ -123,8 +123,10 @@ export function AIAssistantPage() {
       .listActions({ status: 'PENDING_CONFIRMATION', limit: 50 })
       .then((res) => {
         setPendingActionCount(res.items.length);
-        // The nightly agent's report: a pending report draft that no person and no conversation created.
-        setBriefing(res.items.find((a) => a.type === 'CREATE_REPORT_DRAFT' && !a.conversation_id && !a.created_by_user_id) ?? null);
+        // The nightly agent's reports: pending report drafts that no person and no conversation created,
+        // one per warehouse the user may read (+ a whole-system one for admins, shown first).
+        const briefings = res.items.filter((a) => a.type === 'CREATE_REPORT_DRAFT' && !a.conversation_id && !a.created_by_user_id);
+        setBriefing(briefings.find((a) => !a.warehouse_id) ?? briefings[0] ?? null);
       })
       .catch(() => {
         // Non-critical — the badge just stays at its last known count.

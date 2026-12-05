@@ -185,6 +185,16 @@ test('PRA02/03: receipt entrypoints preserve delivery uniqueness and transfer cu
       assert.equal((await invoke(confirmTransferReceiving, f.order.id, f.counted)).statusCode, 200);
       assert.equal(custody(await balances(f.v)), 10);
     });
+    await t.test('PRA03: generic posting after dedicated confirmation replays the same counts and rejects different ones', async () => {
+      const f = await transferFixture();
+      assert.equal((await invoke(confirmTransferReceiving, f.order.id, f.counted)).statusCode, 200);
+      const post = damaged => invoke(updateGoodsReceipt, f.receipt.id, { status: 'POSTED', items: [{
+        id: f.receipt.goods_receipt_items[0].id, actual_quantity: 10, damaged_qty: damaged, rejected_qty: 0,
+      }] });
+      assert.equal((await post(2)).statusCode, 200);
+      assert.equal((await post(3)).statusCode, 409);
+      assert.equal(custody(await balances(f.v)), 10);
+    });
     await t.test('PRA03: concurrent generic posting and dedicated confirmation settle one counted outcome', async () => {
       const f = await transferFixture();
       const results = await Promise.all([

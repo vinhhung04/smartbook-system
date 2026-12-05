@@ -34,6 +34,7 @@ class PendingAction(BaseModel):
     created_by_roles: list[str] = []
     warnings: list[str] = []
     requires_review: bool = False
+    warehouse_id: str | None = None
 
 
 class ConfirmActionRequest(BaseModel):

@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS ai_pending_actions (
 
 CREATE INDEX IF NOT EXISTS ix_ai_pending_actions_creator_status ON ai_pending_actions (created_by_user_id, status);
 CREATE INDEX IF NOT EXISTS ix_ai_pending_actions_conversation ON ai_pending_actions (conversation_id);
+-- 2026-12-04: the nightly briefing is written per warehouse; only that warehouse's readers see it.
+ALTER TABLE ai_pending_actions ADD COLUMN IF NOT EXISTS warehouse_id VARCHAR(64);
 
 CREATE TABLE IF NOT EXISTS ai_action_audit_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -662,6 +662,8 @@ export interface AiActionListItem {
   conversation_id: string | null;
   /** Why the action failed or awaits reconciliation. */
   error_message?: string | null;
+  /** The warehouse a nightly briefing is about; null for the whole-system one. */
+  warehouse_id?: string | null;
 }
 
 export interface AiActionDetail extends AiActionListItem {
@@ -859,6 +861,11 @@ export interface EnrichBookMetadataResponse {
   suggestedCategories: string[];
   qualityWarnings: string[];
   confidence: number;
+}
+
+export interface BriefingScope {
+  warehouse_id: string | null;
+  name: string;
 }
 
 export const aiService = {
@@ -1103,6 +1110,17 @@ export const aiService = {
     reviews: any[],
   ): Promise<ReadingStatsResponse> => {
     const response = await aiAPI.post('/reading-stats', { loans, reviews });
+    return response.data;
+  },
+
+  listBriefingScopes: async (): Promise<BriefingScope[]> => {
+    const response = await aiAPI.get('/assistant/briefings/scopes');
+    return response.data.scopes ?? [];
+  },
+
+  /** Writes the nightly briefing now for one scope (null = whole system); takes as long as the model does. */
+  createBriefing: async (warehouseId: string | null): Promise<{ action_id: string; summary: string }> => {
+    const response = await aiAPI.post('/assistant/briefings', { warehouse_id: warehouseId });
     return response.data;
   },
 
