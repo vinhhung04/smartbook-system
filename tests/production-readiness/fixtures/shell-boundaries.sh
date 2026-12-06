@@ -81,7 +81,11 @@ curl() {
   [[ "$OPS_TEST_SCENARIO" != alert-delivery-failure ]]
 }
 logger() { trace "LOGGER $*"; }
-jq() { printf '%s\n' '{"text":"sandbox alert"}'; }
+jq() {
+  # Real jq reads its input; a stub that exits first breaks the pipe (exit 141 under pipefail).
+  [[ "${1:-}" == -n ]] || cat >/dev/null
+  printf '%s\n' '{"text":"sandbox alert"}'
+}
 df() { printf 'Use%%\n1%%\n'; }
 free() { printf 'Mem: 100 1 0 0 0 99\n'; }
 openssl() {
