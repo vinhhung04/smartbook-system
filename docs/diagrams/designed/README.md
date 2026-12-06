@@ -164,3 +164,17 @@ python scripts/diagrams/diagram-design/uml_grid.py docs/diagrams/source/class/re
 | "Bạn đọc (Customer)" khác tên tác nhân ở sơ đồ khác | "Khách hàng" |
 
 Không vẽ (bảng kỹ thuật hoặc không có mã dùng): outbox, inbox, nhật ký kiểm toán, bộ đếm sinh số, token, bộ nhớ đệm, `payment_methods`, `smart_receiving_*`.
+
+## Hình 2.6 bản v2 (03/12/2026)
+
+`activity/metadata-evidence-fusion-dd-v2` thay `metadata-evidence-fusion-dd` trong báo cáo (demo79). Bản cũ vẽ luồng truy xuất theo trường (`ENABLE_FIELD_LEVEL_ISBN_RETRIEVAL`, mặc định tắt); bản v2 vẽ luồng hai vòng đang chạy mặc định (`isbn_rounds.py`, `main.py`, `compose.prod.yml`), khớp FR-34 và mục 5.3.3.
+
+| Bản cũ | Bản v2 | Lý do |
+|---|---|---|
+| Truy vấn nguồn có cấu trúc (Google Books, Open Library) | Vòng 1 – hỏi lần lượt từng nguồn theo thứ tự cấu hình (danh mục SmartBook, nhà xuất bản, Google Books, Open Library…) | `ISBN_ROUND1_ORDER` |
+| Đo độ đầy đủ từng trường → Trường quan trọng thiếu…? → Gọi thêm nguồn (nhà sách, web) | Có nguồn trả bản ghi đúng mã đã quét? — không: Dừng tra cứu, không đoán theo nhan đề | Vòng 1 chỉ nhận bản ghi đúng mã; không khớp thì dừng |
+| — | Vòng 2 – hỏi song song mọi nguồn đang bật, bằng mã và nhan đề, tác giả, ngân sách 45 giây | `isbn_rounds.py`, `ISBN_LOOKUP_TOTAL_BUDGET_SECONDS` |
+| — | Chỉ nhận kết quả cùng mã, hoặc cùng nhan đề và tác giả (trường cấp tác phẩm) | Quy tắc nhận kết quả theo nhan đề |
+| Chuẩn hóa … Con người duyệt (6 bước) | Giữ nguyên | `isbn_fusion.py` |
+
+Hình 4.2 trong demo79 chỉ sửa nhãn `caddy 2.8` → `caddy 2.11` (image build từ `caddy:2.11.9`, `deploy/Dockerfile.caddy`) trực tiếp trên ảnh, vì HTML nguồn của bản ảnh đang dùng không có trong repo (`deployment-production-dd.html` là phiên bản cũ hơn, vẫn ghi `caddy 2.8`, như `drawio/deployment-production.drawio`).
