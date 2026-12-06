@@ -8,7 +8,6 @@ that existing machinery.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 from datetime import datetime, timedelta, timezone
@@ -65,19 +64,106 @@ async def _get_internal(endpoint: str, truncate: bool = True) -> dict | list:
         return {"error": f"{endpoint} that bai: {type(exc).__name__}"}
 
 
-def _build_prompt(today: str, sections: dict, scope: str = "toàn hệ thống") -> str:
+_PRIORITY = {"HIGH": "cao", "MEDIUM": "vừa", "LOW": "thấp"}
+_WEEDING_ACTION = {"REDISTRIBUTE": "điều chuyển", "LIQUIDATE": "thanh lý"}
+_TOP = 5
+
+
+def _num(value) -> str:
+    """Vietnamese grouping: 11672000 -> 11.672.000, 2.5 -> 2,5."""
+    return f"{float(value):,.1f}".removesuffix(".0").translate(str.maketrans(",.", ".,"))
+
+
+def _rows(items) -> list[dict]:
+    return [r for r in items if "_truncated" not in r]
+
+
+def _overdue_lines(d, whole_system) -> list[str]:
+    if not d["total_overdue_loans"]:
+        return ["- Không có phiếu mượn quá hạn."]
+    names = ", ".join(f"{r['customer_name']} ({r['overdue_days']} ngày)"
+                      for r in _rows(d["items"])[:_TOP] if r["overdue_days"])
+    return [f"- Quá hạn: **{_num(d['total_overdue_loans'])} phiếu mượn**, **{_num(d['total_overdue_items'])} cuốn**; "
+            f"trễ trung bình {_num(d['average_overdue_days'])} ngày, lâu nhất {_num(d['oldest_overdue_days'])} ngày."]\
+        + ([f"- Trễ lâu nhất: {names}."] if names else [])
+
+
+def _fine_lines(d, whole_system) -> list[str]:
+    note = " Gồm cả khoản không gắn với kho nào, nên có thể lớn hơn tổng các kho." if whole_system else ""
+    return [f"- Tiền phạt chưa thu: **{_num(d['total_unpaid'])} đ** ({_num(d['unpaid_count'])} khoản).{note}"]
+
+
+def _stock_lines(rows, whole_system) -> list[str]:
+    return [f"- {r['warehouse_name'] + ': ' if whole_system else ''}{_num(r['out_of_stock_variants'])} đầu sách hết hàng, "
+            f"{_num(r['low_stock_variants'])} dưới ngưỡng tối thiểu, {_num(r['total_available_qty'])} bản khả dụng, "
+            f"{_num(r['total_borrowed_qty'])} bản đang cho mượn." for r in _rows(rows)]
+
+
+def _reorder_lines(d, whole_system) -> list[str]:
+    t, days = d["summary"], d["range"]["days"]
+    lines = [f"- **{_num(t['total_candidates'])} đầu sách** được đề xuất xem xét: {_num(t['high_priority'])} ưu tiên cao, "
+             f"{_num(t['medium_priority'])} vừa, {_num(t['low_priority'])} thấp.",
+             f"- Chi phí ước tính cho **tất cả** {_num(t['total_candidates'])} đề xuất "
+             f"({_num(t['estimated_total_reorder_qty'])} bản, gồm mọi mức ưu tiên): {_num(t['estimated_total_cost'])} đ."]
+    for r in _rows(d["items"])[:_TOP]:
+        wished = f", {_num(r['wishlist_count'])} lượt yêu thích (toàn hệ thống)" if r["wishlist_count"] else ""
+        lines.append(f"- “{r['title']}” (ưu tiên {_PRIORITY.get(r['priority'], r['priority'])}): còn {_num(r['available_qty'])} bản, "
+                     f"{days} ngày qua {_num(r['borrow_count'])} lượt mượn (kỳ trước {_num(r['previous_borrow_count'])}) và "
+                     f"{_num(r['reservation_count'])} lượt đặt trước{wished}. Đề xuất nhập {_num(r['suggested_reorder_qty'])} bản.")
+    if whole_system:
+        lines.append("- Lưu ý: đề xuất ở đây cộng gộp tồn kho mọi kho, một sách còn ở nơi khác vẫn có thể đã hết "
+                     "tại một chi nhánh. Xem bản tin từng kho trước khi quyết định nhập.")
+    return lines
+
+
+def _weeding_lines(d, whole_system) -> list[str]:
+    t = d["summary"]
+    if not t["total_items"]:
+        return ["- Không có sách nào vượt ngưỡng không lưu thông."]
+    unit = "mục (mỗi mục là một đầu sách ở một kho)" if whole_system else "đầu sách"
+    lines = [f"- **{_num(t['total_items'])} {unit}** không có lượt mượn trên {d['threshold_days']} ngày, "
+             f"giá trị tồn {_num(t['total_tied_up_value'])} đ. Đề xuất: điều chuyển {_num(t['redistribute_count'])}, "
+             f"thanh lý {_num(t['liquidate_count'])}."]
+    for r in _rows(d["items"])[:_TOP]:
+        where = f", {r['warehouse_name']}" if whole_system else ""
+        lines.append(f"- “{r['title']}”{where}: {_WEEDING_ACTION.get(r['suggested_action'], r['suggested_action'])}.")
+    return lines
+
+
+def _report_facts(sections: dict, whole_system: bool) -> str:
+    """Every figure and list in the briefing, written by code: the model used to attach
+    totals to the wrong list, miscount and rename fields when it wrote these itself."""
+    blocks = (("Quá hạn", "overdue_summary", _overdue_lines), ("Tiền phạt", "fine_summary", _fine_lines),
+              ("Tồn kho", "warehouse_stock_risk", _stock_lines), ("Đề xuất nhập", "reorder_suggestions", _reorder_lines),
+              ("Sách lâu không lưu thông", "weeding_suggestions", _weeding_lines))
+    out = []
+    for title, key, render in blocks:
+        try:
+            lines = render(sections[key], whole_system)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            lines = [f"- {title}: không lấy được dữ liệu."]
+        out.append(f"## {title}\n" + "\n".join(lines))
+    return "\n\n".join(out)
+
+
+def _build_prompt(facts: str, scope: str) -> str:
     return (
-        "Bạn là trợ lý AI của thư viện SmartBook. Dữ liệu JSON dưới đây được thu thập "
-        f"tự động lúc nửa đêm, phản ánh tình trạng của {scope} cho sáng {today}.\n\n"
-        "Hãy viết một \"Báo cáo thủ thư AI\" BẰNG TIẾNG VIỆT (bắt buộc, không dùng "
-        "tiếng Anh), định dạng markdown, không quá 300 từ. Chỉ nêu số liệu và kết "
-        "luận cụ thể rút ra từ dữ liệu thật bên dưới (ví dụ: số phiếu quá hạn, tên "
-        "sách/đầu sách cần nhập gấp, mức tồn kho rủi ro) — TUYỆT ĐỐI KHÔNG mô tả cấu "
-        "trúc JSON hay giải thích ý nghĩa các trường dữ liệu, không liệt kê tên "
-        "trường. Bỏ qua hoàn toàn mục nào không có gì bất thường thay vì nhắc tới nó. "
-        "Nếu toàn bộ dữ liệu đều bình thường, chỉ cần viết 1-2 câu xác nhận điều đó.\n\n"
-        f"Dữ liệu:\n{json.dumps(sections, ensure_ascii=False, indent=2)}"
+        f"Bạn là trợ lý AI của thư viện SmartBook. Dưới đây là bản số liệu sáng nay của {scope}.\n"
+        "Viết BẰNG TIẾNG VIỆT một đoạn tối đa 3 câu gợi ý việc nên ưu tiên hôm nay. Số liệu đã được "
+        "trình bày riêng, nên TUYỆT ĐỐI KHÔNG viết chữ số nào, không nêu tên sách hay tên người, "
+        "không suy đoán nguyên nhân hay xu hướng, không dùng tiêu đề hay danh sách.\n\n"
+        f"{facts}"
     )
+
+
+def _compose_report(facts: str, comment: str | None, scope: str) -> str:
+    if not comment:
+        return f"{facts}\n\nAI không phản hồi nên bản tin này không có phần nhận định."
+    comment = comment.strip()
+    # a figure in the comment is unchecked: drop the comment (the scope name may hold one, "Quận 1")
+    if any(ch.isdigit() for ch in comment.replace(scope, "").replace(scope[:1].upper() + scope[1:], "")):
+        return facts
+    return f"{facts}\n\n## Nhận định của AI\n{comment}"
 
 
 async def _generate_with_text_llm(prompt: str) -> str | None:
@@ -128,14 +214,11 @@ async def write_briefing(scope: str, warehouse_id: str | None, requested_by: str
     if requested_by and all(isinstance(v, dict) and "error" in v for v in sections.values()):
         raise BriefingUnavailable("analytics")
 
-    reply = await _generate_with_text_llm(_build_prompt(today, sections, scope))
-    if not reply:
-        if requested_by:
-            raise BriefingUnavailable("llm")
-        reply = (
-            "Khong the tao bao cao tu dong dem nay (AI khong phan hoi). "
-            "Vui long xem truc tiep cac trang phan tich."
-        )
+    facts = _report_facts(sections, whole_system=warehouse_id is None)
+    comment = await _generate_with_text_llm(_build_prompt(facts, scope))
+    if requested_by and not comment:
+        raise BriefingUnavailable("llm")
+    reply = _compose_report(facts, comment, scope)
 
     report_title = f"Báo cáo thủ thư AI – {scope[:1].upper() + scope[1:]} – {today}"
     action = await create_pending_action(
