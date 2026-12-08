@@ -725,8 +725,8 @@ def _one_book_reasons(r: dict, best: dict, n) -> list[str]:
     left = best.get("remaining_shortage_qty") or 0
     if excluded and left:
         costs = [s.get("unit_cost") for s in r.get("top_shortages") or [] if isinstance(s.get("unit_cost"), (int, float))]
-        full = sum(s["shortage_qty"] * s["unit_cost"] for s in r.get("top_shortages") or []
-                   if isinstance(s.get("unit_cost"), (int, float)) and s.get("shortage_qty"))
+        import copilot_rebalance_decision as _rd
+        full = _rd.excluded_source_cost(r)  # numbers_in grounds the same figure
         budget = r.get("budget_vnd")
         money = (f" Mua đủ {n(left)} bản cần khoảng {n(full)} ₫" if full else "") + \
                 (f"; ngân sách {n(budget)} ₫ không đủ mua 1 bản (rẻ nhất {n(min(costs))} ₫)"
