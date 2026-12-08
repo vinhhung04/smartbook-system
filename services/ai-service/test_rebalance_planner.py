@@ -266,6 +266,23 @@ class NaturalPhrasingTests(unittest.TestCase):
         self.assertIn("BUDGET_OPTIMIZATION", self._reb(plans[-1])["focus"])
         self.assertEqual(self._reb(plans[-1])["budget_vnd"], 200000)
 
+    def test_photo_questions_in_everyday_words_get_the_books_plan(self):
+        # prod 2026-12-08, cover photo first: these went to a catalog search or asked "kho nào?"
+        for q in ("Kho HCM có đang thiếu cuốn này không?", "Lấy từ kho nào về được?",
+                  "Cuốn này có cần điều chuyển không?"):
+            plan = cp.build_plan(f'{q} (sách "{self.T}")', None, WAREHOUSES, NOW)
+            self.assertEqual(plan.intent, "INVENTORY_REBALANCING_QUERY", q)
+            self.assertFalse(plan.clarification_needed, q)
+            calls = [c["args"] for c in plan.required_tools if c["name"] == TOOL]
+            self.assertTrue(calls and calls[-1].get("book_title") == self.T, q)
+        plan = cp.build_plan(f'Sách này còn bao nhiêu bản, ở kho nào? (sách "{self.T}")', None, WAREHOUSES, NOW)
+        self.assertNotEqual(plan.intent, "INVENTORY_REBALANCING_QUERY")
+
+    def test_a_source_that_will_not_send_is_excluded(self):
+        for q in ("Nếu Đà Nẵng không cho chuyển thì làm sao?", "Đà Nẵng không chịu chuyển thì sao?"):
+            plans, _ = converse([self.START, q])
+            self.assertEqual(self._reb(plans[-1])["whatif"].get("exclude_source_warehouses"), ["Kho Da Nang"], q)
+
     def test_why_not_hanoi_before_any_rebalancing_talk_is_about_sources(self):
         first = f'Đây là sách gì? Sách này còn bao nhiêu bản, ở kho nào? (sách "{self.T}")'
         plans, state = converse([first])
