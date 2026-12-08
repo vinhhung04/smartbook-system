@@ -172,13 +172,23 @@ def numbers_in(collected: dict) -> list[float]:
     """The what-if differences comparison_brief shows the model (e.g. "giảm 15,3 điểm %"),
     so quoting them is grounded (live 2026-11-26: 15,3 was flagged)."""
     found = results(collected)
+    # the fact sheet's "mua đủ … cần khoảng X ₫" (prod 2026-12-08: quoting it forced a worse retry)
+    costs = [c for r in found if isinstance(r, dict) and (c := excluded_source_cost(r))]
     if len(found) < 2 or not all(isinstance(r, dict) and not r.get("error") for r in (found[0], found[-1])):
-        return []
+        return costs
     cmp = _comparison(found[0], found[-1])
     diffs = [cmp["diff"], (cmp.get("executable") or {}).get("diff") or {}]
     for code, option in (found[-1].get("options") or {}).items():
         diffs.append(_diff((found[0].get("options") or {}).get(code) or {}, option))
-    return [abs(v) for d in diffs for v in d.values() if isinstance(v, (int, float))]
+    return costs + [abs(v) for d in diffs for v in d.values() if isinstance(v, (int, float))]
+
+
+def excluded_source_cost(result: dict) -> float | None:
+    """One book's plan with a source excluded: the cost of buying every copy still short at unit cost."""
+    if not result.get("book") or not (result.get("what_if") or {}).get("exclude_source_warehouses"):
+        return None
+    return sum(s["shortage_qty"] * s["unit_cost"] for s in result.get("top_shortages") or []
+               if isinstance(s.get("unit_cost"), (int, float)) and s.get("shortage_qty")) or None
 
 
 def comparison_brief(collected: dict) -> str | None:
