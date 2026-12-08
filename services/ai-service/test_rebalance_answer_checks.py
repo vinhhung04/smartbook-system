@@ -410,3 +410,8 @@ class OneBookExplanationTests(unittest.TestCase):
     def test_a_stripped_bullet_leaves_no_empty_marker(self):
         answer = "Bước tiếp theo:\n1.  Trao đổi sai.\n2.  Tăng ngân sách."
         self.assertEqual(rd.strip_sentences(answer, ["Trao đổi sai."]), "Bước tiếp theo:\n2.  Tăng ngân sách.")
+
+    def test_the_excluded_source_purchase_cost_is_grounded(self):
+        r = self._result(0, 0, 7, {"exclude_source_warehouses": ["Kho Đà Nẵng"]}, 100000)
+        self.assertIn(1225000, rd.numbers_in({"analyze_inventory_rebalancing": r}))
+        self.assertEqual(rd.numbers_in({"analyze_inventory_rebalancing": self._result(10, 7, 0)}), [])
