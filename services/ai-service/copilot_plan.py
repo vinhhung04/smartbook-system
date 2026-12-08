@@ -892,7 +892,7 @@ _REB_FOCUS_RULES = [
     ("TRANSFER_QUANTITY", _R(r"\bso luong (dieu )?chuyen\b|\bchuyen (duoc )?(toi da )?bao nhieu\b|"
                              r"\b(so luong|muc|la) an toan\b")),
     ("TRANSFER_OPPORTUNITY", _R(r"\b(dieu chuyen|chuyen kho|chuyen hang|dieu phoi|san se|can doi|nguon hang|nguon sach|noi bo)\b|"
-                                r"\bchuyen (sach|ve|sang|qua|tu)\b|\btan dung\b|\blay (sach|hang)\b|\bbu (cho|sang|vao)\b|"
+                                r"\bchuyen (sach|ve|sang|qua|tu)\b|\btan dung\b|\blay (sach|hang)\b|\blay (tu|o) (kho|dau|chi nhanh)\b|\bbu (cho|sang|vao)\b|"
                                 r"\bho tro\b")),
     ("SURPLUS_DETECTION", _R(r"\b(du thua|thua sach|om (nhieu|qua nhieu|rat nhieu) (sach|hang)|ton (qua|rat|kha) nhieu)\b")),
     ("SHORTAGE_DETECTION", _R(r"\b(thieu|het hang|het sach|can bo sung|bo sung hang)\b")),
@@ -929,7 +929,7 @@ _REB_HIGH = _R(r"\b(chi|uu tien)\b.{0,20}\b(high|uu tien cao|muc cao)\b|\bsach h
 _REB_ONLY_PAIR = _R(r"\bchi (cho phep |duoc )?(dieu )?chuyen (giua|tu)\b")
 _REB_RESET = _R(r"\b(bo|xoa|huy) (cac |moi |het )?(gia dinh|dieu kien)\b")
 _REB_CLOSED_AFTER = r"(ngung hoat dong|dong cua|tam dong|ngung)"
-_REB_BLOCKED_AFTER = r"(khong (the |duoc )?(dieu )?chuyen|khong chuyen duoc|khong ho tro)"
+_REB_BLOCKED_AFTER = r"(khong (the |duoc |cho |chiu |muon )?(dieu )?chuyen|khong chuyen duoc|khong ho tro)"
 _REB_BLOCKED_BEFORE = r"(tru|bo|loai|khong lay (sach |hang )?(tu |o )?|khong dung)"
 
 
@@ -1177,7 +1177,8 @@ def _plan_rebalance(message: str, text: str, caps: list[str], budgets: list[floa
     if question is None and wh.get("ambiguous") and not named:
         question = f"Có nhiều kho khớp với tên bạn nêu: {_warehouse_names(wh['ambiguous'])}. Bạn muốn bổ sung cho kho nào?"
     if question is None and primary in ("TRANSFER_OPPORTUNITY", "TRANSFER_QUANTITY") and not dests and not sources \
-            and not _REB_ALL.search(text) and not in_topic and len(warehouses) > 1:
+            and not _REB_ALL.search(text) and not in_topic and len(warehouses) > 1 \
+            and not _book_title_in(text, message):  # one book: analytics finds the warehouses short of it
         question = "Bạn muốn bổ sung sách cho kho nào? Hoặc tôi có thể phân tích cơ hội điều chuyển giữa tất cả các kho bạn được xem."
     plan = QueryPlan(intent="INVENTORY_REBALANCING_QUERY", normalized=text, capabilities=caps,
                      is_followup=in_topic and followup and REBALANCE not in detect_capabilities(text))
@@ -1333,7 +1334,7 @@ class SemanticHint:
 
 _RISK_WORDS = re.compile(r"\b(rui ro|het hang|duoi nguong|thieu sach)\b")
 _BOOK_REB_FOCUS = {"CREATE_DRAFT", "BUDGET_OPTIMIZATION", "DECISION_COMPARISON", "HYBRID_DECISION",
-                   "TRANSFER_OPPORTUNITY", "TRANSFER_QUANTITY"}
+                   "TRANSFER_OPPORTUNITY", "TRANSFER_QUANTITY", "SHORTAGE_DETECTION"}
 # "Tạo đề xuất nhập sách X": a purchase request for the book, not its rebalancing plan
 # "Hà Nội còn sách mà sao không dùng?", "sao không lấy ở Hà Nội": why a warehouse is not a source
 _WHY_NOT_USED = _R(r"\b(sao|tai sao|vi sao)\b.{0,25}\b(khong|chua)\b.{0,15}\b(dung|lay|chuyen|dieu chuyen)\b")
