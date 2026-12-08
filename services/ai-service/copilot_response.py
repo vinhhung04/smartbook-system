@@ -702,6 +702,42 @@ _PERM_VI = {"EXECUTABLE": "bạn tự tạo được", "COLLABORATIVE": "cần M
             "PROPOSAL_ONLY": "chỉ đề xuất (kho chỉ xem)"}
 
 
+def _one_book_reasons(r: dict, best: dict, n) -> list[str]:
+    """Why a one-book plan moves that many copies, and what an excluded source leaves (live 2026-12-08:
+    "sao không lấy hết từ Đà Nẵng" missed that HCM only needs 7; "Đà Nẵng không cho chuyển" gave 0%
+    with no reason and no next step)."""
+    if not r.get("book") or not best:
+        return []
+    rows = {d.get("warehouse"): d for d in r.get("diagnosis") or []}
+    lines = []
+    for t in (best.get("transfers") or [])[:3]:
+        dst, src = rows.get(t.get("to_warehouse")) or {}, rows.get(t.get("from_warehouse")) or {}
+        short, extra = dst.get("shortage_qty"), src.get("surplus_qty")
+        if short is None or extra is None:
+            continue
+        limit = (f"vì {t['to_warehouse']} chỉ thiếu {n(short)} bản (chuyển nhiều hơn thì kho đích dư)"
+                 if t.get("quantity", 0) >= short else
+                 f"vì {t['from_warehouse']} chỉ dư {n(extra)} bản (chuyển thêm thì kho nguồn xuống dưới mức cần giữ)")
+        lines.append(f"LÝ DO SỐ BẢN ĐIỀU CHUYỂN (đã tính sẵn): chuyển {n(t.get('quantity'))} bản từ {t['from_warehouse']} "
+                     f"{limit}; {t['from_warehouse']} dư {n(extra)} bản (tồn {n(src.get('available_qty'))}, mức cần giữ "
+                     f"{n(t.get('source_protected_qty'))}). Khi được hỏi vì sao không chuyển hết / chuyển thêm, nêu lý do này trước.")
+    excluded = (r.get("what_if") or {}).get("exclude_source_warehouses") or []
+    left = best.get("remaining_shortage_qty") or 0
+    if excluded and left:
+        costs = [s.get("unit_cost") for s in r.get("top_shortages") or [] if isinstance(s.get("unit_cost"), (int, float))]
+        full = sum(s["shortage_qty"] * s["unit_cost"] for s in r.get("top_shortages") or []
+                   if isinstance(s.get("unit_cost"), (int, float)) and s.get("shortage_qty"))
+        budget = r.get("budget_vnd")
+        money = (f" Mua đủ {n(left)} bản cần khoảng {n(full)} ₫" if full else "") + \
+                (f"; ngân sách {n(budget)} ₫ không đủ mua 1 bản (rẻ nhất {n(min(costs))} ₫)"
+                 if budget is not None and costs and budget < min(costs) else "")
+        lines.append(f"KẾT LUẬN ĐÃ TÍNH SẴN CHO GIẢ ĐỊNH không lấy từ {', '.join(excluded)}: không còn kho nguồn nào khác "
+                     f"dư cuốn này đủ để chuyển, nên còn thiếu {n(left)} bản.{money}. Câu trả lời phải nêu lý do này và việc "
+                     "người dùng có thể làm tiếp: tăng ngân sách mua mới (nêu số tiền trên) hoặc trao đổi lại với "
+                     f"{', '.join(excluded)}; không chỉ liệt kê ba phương án.")
+    return lines
+
+
 def _render_rebalancing(r: dict) -> str:
     """Every figure the answer may use, already computed by analytics."""
     def n(v):
@@ -732,8 +768,11 @@ def _render_rebalancing(r: dict) -> str:
     own = [w.get("warehouse") for w in r.get("scope") or [] if w.get("access") == "WRITE"]
     other = [w.get("warehouse") for w in r.get("scope") or [] if w.get("access") != "WRITE"]
     if own:
-        lines.append(f"Người dùng TỰ thao tác được tại: {', '.join(own)} (không cần ai phối hợp hay phê duyệt ở các kho này)."
+        # transfers are created REQUESTED and still go through approval (rebalance_actions.execute)
+        lines.append(f"Người dùng TỰ tạo được yêu cầu tại: {', '.join(own)} (không cần Manager kho khác phối hợp); yêu "
+                     "cầu tạo ra vẫn ở trạng thái chờ duyệt theo quy trình kho, không nói là không cần duyệt."
                      + (f" Chỉ {', '.join(other)} cần Manager kho đó phối hợp." if other else ""))
+    lines += _one_book_reasons(r, best0, n)
     if r.get("budget_vnd") is not None:
         lines.append(f"Ngân sách mua mới: {n(r['budget_vnd'])} ₫")
         import copilot_rebalance_decision as _rd

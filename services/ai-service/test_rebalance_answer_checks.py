@@ -343,3 +343,70 @@ class DemoWordingTests(unittest.TestCase):
                          ["Nên điều chuyển hay mua thêm cuốn này?", "So sánh ba phương án cho cuốn này"])
         reader = SimpleNamespace(is_superuser=False, permissions=["catalog.read"])
         self.assertNotIn("Nên điều chuyển hay mua thêm cuốn này?", cr._followups(plan, {}, reader, []))
+
+
+class OneBookExplanationTests(unittest.TestCase):
+    """Live LLM re-run of 2026-12-08 (cover photo, rebalance.manager): figures right, reasons missing."""
+    T = "7 Thói Quen Hiệu Quả - Bìa Cứng (Tái Bản 2022)"
+    SCOPE = [{"warehouse": "Kho HCM Chính", "access": "WRITE"}, {"warehouse": "Kho Đà Nẵng", "access": "WRITE"},
+             {"warehouse": "Kho Hà Nội", "access": "READ"}]
+
+    def _result(self, dn_surplus, transfer, remaining, what_if=None, budget=None):
+        best = {"label": "Chỉ điều chuyển", "total_shortage_qty": 7, "covered_qty": 7 - remaining,
+                "remaining_shortage_qty": remaining, "transfer_qty": transfer, "purchase_qty": 0,
+                "purchase_cost_vnd": 0, "shortage_covered_pct": round(100 * (7 - remaining) / 7, 1),
+                "remaining_budget_vnd": budget,
+                "transfers": [{"title": self.T, "quantity": transfer, "from_warehouse": "Kho Đà Nẵng",
+                               "to_warehouse": "Kho HCM Chính", "source_available_after": 12 - transfer,
+                               "source_protected_qty": 2, "permission": "EXECUTABLE"}] if transfer else []}
+        return {"book": {"title": self.T}, "scope": self.SCOPE, "what_if": what_if or {}, "budget_vnd": budget,
+                "options": {"TRANSFER_ONLY": best}, "recommendation": {"best_business_option": "TRANSFER_ONLY"},
+                "top_shortages": [{"title": self.T, "shortage_qty": 7, "unit_cost": 175000}],
+                "diagnosis": [{"warehouse": "Kho HCM Chính", "access": "WRITE", "available_qty": 0, "shortage_variants": 1,
+                               "shortage_qty": 7, "surplus_qty": 0},
+                              {"warehouse": "Kho Đà Nẵng", "access": "WRITE", "available_qty": 12, "shortage_variants": 0,
+                               "shortage_qty": 0, "surplus_qty": dn_surplus}]}
+
+    def test_fact_sheet_says_why_only_that_many_copies_move(self):
+        import copilot_response as cr
+        text = cr._render_rebalancing(self._result(10, 7, 0))
+        self.assertIn("Kho HCM Chính chỉ thiếu 7 bản", text)
+        self.assertIn("Kho Đà Nẵng dư 10 bản", text)
+
+    def test_fact_sheet_says_what_an_excluded_source_leaves(self):
+        import copilot_response as cr
+        text = cr._render_rebalancing(self._result(0, 0, 7, {"exclude_source_warehouses": ["Kho Đà Nẵng"]}, 100000))
+        self.assertIn("không lấy từ Kho Đà Nẵng", text)
+        self.assertIn("1.225.000 ₫", text)  # 7 copies x 175.000 ₫
+        self.assertIn("không đủ mua 1 bản", text)
+
+    def test_fact_sheet_does_not_say_requests_skip_approval(self):
+        import copilot_response as cr
+        text = cr._render_rebalancing(self._result(10, 7, 0))
+        self.assertNotIn("phê duyệt ở các kho này", text)
+        self.assertIn("chờ duyệt", text)
+
+    def test_no_approval_needed_is_said_as_no_other_manager_needed(self):
+        cases = {
+            "Bạn có thể tự tạo yêu cầu điều chuyển ngay mà không cần chờ phê duyệt hay phối hợp với Manager kho khác.":
+                "Bạn có thể tự tạo yêu cầu điều chuyển ngay mà không cần phối hợp với Manager kho khác.",
+            "Bạn tự tạo được, không cần ai phối hợp hay phê duyệt ở các kho này.":
+                "Bạn tự tạo được, không cần ai phối hợp ở các kho này.",
+            "Bạn có thể tạo yêu cầu ngay mà không cần chờ phê duyệt.":
+                "Bạn có thể tạo yêu cầu ngay mà không cần Manager kho khác phối hợp.",
+        }
+        for wrong, right in cases.items():
+            self.assertEqual(rd.reader_text(wrong), right)
+        kept = "Yêu cầu được tạo ở trạng thái chờ duyệt."
+        self.assertEqual(rd.reader_text(kept), kept)
+
+    def test_talking_to_an_excluded_source_is_not_a_permission_error(self):
+        sentence = "1.  **Trao đổi lại với Quản lý Kho Đà Nẵng:** Đây là cách nhanh nhất để bù 7 bản."
+        collected = {"analyze_inventory_rebalancing": {"scope": self.SCOPE,
+                                                       "what_if": {"exclude_source_warehouses": ["Kho Đà Nẵng"]}}}
+        self.assertEqual(rd.permission_issues(sentence, collected), [])
+        self.assertTrue(rd.permission_issues(sentence, {"analyze_inventory_rebalancing": {"scope": self.SCOPE}}))
+
+    def test_a_stripped_bullet_leaves_no_empty_marker(self):
+        answer = "Bước tiếp theo:\n1.  Trao đổi sai.\n2.  Tăng ngân sách."
+        self.assertEqual(rd.strip_sentences(answer, ["Trao đổi sai."]), "Bước tiếp theo:\n2.  Tăng ngân sách.")

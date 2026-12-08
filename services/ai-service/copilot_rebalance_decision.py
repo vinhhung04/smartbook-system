@@ -242,9 +242,11 @@ def _write_aliases(collected: dict) -> dict[str, str]:
     from copilot_plan import normalize_query
     found = results(collected)
     current = found[-1] if found and isinstance(found[-1], dict) else {}
+    # "Nếu Đà Nẵng không cho chuyển": talking to that warehouse again is the advice (2026-12-08)
+    excluded = set((current.get("what_if") or {}).get("exclude_source_warehouses") or [])
     aliases = {}
     for w in current.get("scope") or []:
-        if w.get("access") != "WRITE" or not w.get("warehouse"):
+        if w.get("access") != "WRITE" or not w.get("warehouse") or w["warehouse"] in excluded:
             continue
         name = normalize_query(w["warehouse"])
         aliases[name] = w["warehouse"]
@@ -278,14 +280,15 @@ def permission_instruction(sentences: list[str], collected: dict) -> str | None:
     if not sentences:
         return None
     own = sorted(set(_write_aliases(collected).values()))
-    return ("Sai về quyền: người dùng có toàn quyền tại " + ", ".join(own) + ", nên không cần Manager hay quản lý nào "
-            "phối hợp / phê duyệt ở các kho này; chỉ kho \"chỉ xem\" mới cần phối hợp. Viết lại các câu: "
+    return ("Sai về quyền: người dùng có toàn quyền tại " + ", ".join(own) + ", nên không cần Manager hay quản lý kho khác "
+            "phối hợp ở các kho này (yêu cầu tạo ra vẫn chờ duyệt theo quy trình); chỉ kho \"chỉ xem\" mới cần phối hợp. Viết lại các câu: "
             + " | ".join(s.strip()[:160] for s in sentences))
 
 
 def strip_sentences(answer: str, sentences: list[str]) -> str:
     for s in sentences:
         answer = _drop_heading_bullets(answer, s).replace(s, "")
+    answer = re.sub(r"(?m)^\s*(?:[*\-•]|\d+\.)\s*\n", "", answer + "\n").rstrip("\n")  # a bullet left with nothing
     return re.sub(r"\n{3,}", "\n\n", answer).strip()
 
 
@@ -318,6 +321,10 @@ _OVERCLAIM = [
     (re.compile(r"(?i)\blà tối ưu\b(?! hóa| hoá| hơn)"), "được xếp hạng cao nhất"),
     (re.compile(r"(?i)\btối ưu\b(?= (?:nguồn lực|chi phí|ngân sách))"), "tận dụng"),
     (re.compile(r"(?i)\b(phương án|lựa chọn|giải pháp) duy nhất\b"), r"\1"),
+    # a created transfer is REQUESTED and still waits for approval: "no approval needed" is wrong (2026-12-08)
+    (re.compile(r"(?i)\bkhông cần (?:chờ )?(?:ai )?(?:phê )?duyệt (?:hay|hoặc|và) "), "không cần "),
+    (re.compile(r"(?i)\b(phối hợp) (?:hay|hoặc|và) (?:chờ )?(?:phê )?duyệt\b"), r"\1"),
+    (re.compile(r"(?i)\bkhông cần (?:chờ )?(?:ai )?phê duyệt\b"), "không cần Manager kho khác phối hợp"),
 ]
 
 
