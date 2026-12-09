@@ -1,4 +1,5 @@
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Smartphone } from 'lucide-react';
 import { SocketProvider } from '@/lib/socket';
 import { useAuthUser } from '@/hooks/useAuthUser';
 import { RouteErrorBoundary } from '@/components/route-error-boundary';
@@ -6,13 +7,21 @@ import { PublicHeader } from './public-header';
 import { AIChatbot } from '@/components/ai-chatbot';
 
 const FOOTER_LINK = 'inline-flex min-h-9 items-center rounded-sm text-[14px] text-indigo-100/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300/70';
+const FOOTER_CTA = 'mt-2 inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-brand-ink shadow-sm transition-colors hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-ink';
 
-function FooterColumn({ label, links }: { label: string; links: Array<{ to: string; label: string }> }) {
+function FooterColumn({ label, links }: { label: string; links: Array<{ to: string; label: string; highlight?: boolean }> }) {
   return (
     <nav aria-label={label}>
       <h2 className="mb-2 text-[14px] font-semibold text-white">{label}</h2>
       <ul>
-        {links.map((link) => <li key={link.to + link.label}><Link to={link.to} className={FOOTER_LINK}>{link.label}</Link></li>)}
+        {links.map((link) => (
+          <li key={link.to + link.label}>
+            <Link to={link.to} className={link.highlight ? FOOTER_CTA : FOOTER_LINK}>
+              {link.highlight ? <Smartphone className="h-4 w-4" aria-hidden="true" /> : null}
+              {link.label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );
@@ -54,6 +63,7 @@ function PublicFooter() {
               ? [{ to: '/customer', label: 'Sách của tôi' }]
               : [{ to: '/customer/login', label: 'Đăng nhập' }, { to: '/customer/register', label: 'Đăng ký' }]),
             { to: '/login', label: 'Đăng nhập nhân viên' },
+            { to: '/app', label: 'Tải ứng dụng Android', highlight: true },
           ]}
         />
       </div>

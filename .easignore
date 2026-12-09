@@ -6,6 +6,15 @@
 .codegraph/
 .github/skills/
 .worktrees/
+# Large local folders the mobile build never reads (archive limit is 2 GB).
+artifacts/
+research-inputs/
+thesis/
+docs/
+test-results/
+playwright-report/
+.taste-skill/
+.venv/
 
 node_modules/
 .env
