@@ -200,6 +200,7 @@ export const router = createBrowserRouter([
       { path: "branches", lazy: { Component: async () => (await import("@/components/pages/public/branches")).PublicBranchesPage } },
       { path: "branches/:id", lazy: { Component: async () => (await import("@/components/pages/public/branch-detail")).PublicBranchDetailPage } },
       { path: "membership", lazy: { Component: async () => (await import("@/components/pages/public/membership")).PublicMembershipPage } },
+      { path: "app", lazy: { Component: async () => (await import("@/components/pages/public/mobile-app")).PublicMobileAppPage } },
       { path: "new-arrivals", loader: () => redirect("/books?sort=newest") },
       { path: "popular", loader: () => redirect("/books?sort=popular") },
       { path: "*", lazy: { Component: async () => (await import("@/components/pages/not-found")).NotFoundPage } },

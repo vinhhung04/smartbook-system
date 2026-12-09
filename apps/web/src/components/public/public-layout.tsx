@@ -54,6 +54,7 @@ function PublicFooter() {
               ? [{ to: '/customer', label: 'Sách của tôi' }]
               : [{ to: '/customer/login', label: 'Đăng nhập' }, { to: '/customer/register', label: 'Đăng ký' }]),
             { to: '/login', label: 'Đăng nhập nhân viên' },
+            { to: '/app', label: 'Tải ứng dụng' },
           ]}
         />
       </div>
