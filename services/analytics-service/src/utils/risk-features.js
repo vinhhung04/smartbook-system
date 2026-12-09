@@ -99,8 +99,8 @@ function toLateReturnSample(row) {
  *   query for the exact column set this expects.
  * @returns {{features: number[], label: 0|1|null, at: Date}|null}
  *   null for CANCELLED reservations and for ones that never had a pickup
- *   code issued (nothing to learn a no-show label from), and for ones with
- *   no terminal outcome yet.
+ *   code issued (nothing to learn a no-show label from). label is null while
+ *   the code is still waiting to be used (scored, excluded from training).
  */
 function toNoShowSample(row) {
   if (row.status === 'CANCELLED' || !row.pickup_code_issued_at) return null;
@@ -117,7 +117,7 @@ function toNoShowSample(row) {
   } else if (row.status === 'EXPIRED') {
     label = 1; // code issued, never used, hold expired -> no-show
   } else {
-    return null; // still pending (e.g. READY_FOR_PICKUP) - no terminal outcome yet
+    label = null; // still waiting (READY_FOR_PICKUP): scored, not trained on
   }
 
   const features = NO_SHOW_FEATURES.map((name) => {

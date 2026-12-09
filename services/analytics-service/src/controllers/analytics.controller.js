@@ -1661,7 +1661,7 @@ async function getNoShowScoringRows(warehouseIds) {
 
 async function trainNoShowModel() {
   const rows = await getNoShowTrainingRows();
-  const samples = rows.map(toNoShowSample).filter(Boolean);
+  const samples = rows.map(toNoShowSample).filter((sample) => sample && sample.label !== null);
   return trainAndEvaluate(samples, { featureNames: NO_SHOW_FEATURES });
 }
 
