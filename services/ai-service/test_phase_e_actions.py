@@ -423,6 +423,18 @@ class ReservationDraftCatalogTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(planned["payload"]["variant_id"])
         self.assertTrue(planned["requires_review"])
 
+    async def test_a_question_about_the_hold_rule_plans_no_reservation(self):
+        import agent_planner
+        import nlu
+        message = "Đặt giữ sách thì được giữ trong bao lâu?"
+        with patch.object(nlu.query_rewrite, "rewrite", AsyncMock(side_effect=lambda q, h: SimpleNamespace(
+                query=q, original=q, status="UNCHANGED"))):
+            intent_info = await nlu.classify_user_message(message)
+        self.assertEqual(intent_info["source"], "rule_policy")
+        planned = await agent_planner.plan_agent_action(
+            message, intent_info, {"raw": {}, "sources": []}, CUSTOMER, auth_header="Bearer cust")
+        self.assertIsNone(planned)
+
 
 if __name__ == "__main__":
     unittest.main()

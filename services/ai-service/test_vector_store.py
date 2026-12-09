@@ -110,6 +110,8 @@ class KeywordTermsTest(unittest.TestCase):
     def test_question_words_are_dropped_content_words_kept(self):
         self.assertEqual(vector_store.keyword_terms("Sách nào của nhà văn Tô Hoài?"), ["nha", "van", "to", "hoai"])
         self.assertEqual(vector_store.keyword_terms("Có sách nào không?"), [])
+        self.assertEqual(vector_store.keyword_terms("Hai gói khác nhau ở điểm nào?"), ["hai", "goi", "khac", "nhau"])
+        self.assertEqual(vector_store.keyword_terms("Thư viện có địa điểm nào?"), ["thu", "vien", "dia", "diem"])
 
     def test_coverage_counts_whole_words_not_substrings(self):
         self.assertEqual(vector_store.keyword_coverage(["to", "hoai"], "Dế Mèn phiêu lưu ký - Tô Hoài"), 1.0)

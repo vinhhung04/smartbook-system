@@ -62,6 +62,26 @@ class FindRelevantTest(unittest.TestCase):
     def test_empty_query_returns_empty(self):
         self.assertEqual(faq_retrieval.find_relevant("   "), [])
 
+    def test_keyword_arm_gets_the_content_words_only(self):
+        # the default keyword mode ANDs every word: "các", "ở", "điểm nào" kept it empty
+        with mock.patch.object(embeddings, "embed_text", return_value=None), \
+                mock.patch.object(self.store, "search_keyword", wraps=self.store.search_keyword) as spy:
+            faq_retrieval.find_relevant("Các gói thành viên khác nhau ở điểm nào?")
+        self.assertEqual(spy.call_args.args[1], "goi thanh vien khac nhau")
+
+    def test_a_section_only_the_keyword_arm_found_reaches_the_answer(self):
+        content = "## Nap tien vao vi the nao?\nChon menh gia va thanh toan qua cong VNPay."
+        doc = run(self.store.upsert_document(
+            corpus=vector_store.CORPUS_DOC, source_id="phi-phat", title="phi-phat",
+            content=content, content_hash="h2", metadata={}))
+        run(self.store.upsert_chunks([Chunk(doc, vector_store.CORPUS_DOC, 1, content, "c2", [0.0, -1.0], "test-model")]))
+        # semantic picks the fine section of "phi-phat", only the keyword arm sees the top-up one
+        with mock.patch.object(embeddings, "embed_text", return_value=embeddings.EmbedResult(vector=[0.0, 1.0], model="test-model", provider="openrouter")):
+            matches = faq_retrieval.find_relevant("nap tien vao vi", threshold=0.5)
+        entry = next(m.entry for m in matches if m.entry["id"] == "phi-phat")
+        self.assertIn("5000d", entry["answer"])
+        self.assertIn("cong VNPay", entry["answer"])
+
     def test_keyword_arm_surfaces_entry_semantic_arm_cannot(self):
         """I3: INTERNAL_DOC la hybrid, khong con semantic-only.
 
