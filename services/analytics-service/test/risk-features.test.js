@@ -105,6 +105,9 @@ test('CANCELLED reservations and reservations with no pickup code ever issued ar
   assert.equal(toNoShowSample(baseNoShowRow({ pickup_code_issued_at: null })), null);
 });
 
-test('a reservation with no terminal outcome yet is excluded (null)', () => {
-  assert.equal(toNoShowSample(baseNoShowRow({ status: 'READY_FOR_PICKUP', pickup_code_used_at: null })), null);
+// The dashboard scores exactly these waiting reservations, so they need features (label null, like an open loan).
+test('a reservation waiting for pickup keeps its features with a null label', () => {
+  const waiting = toNoShowSample(baseNoShowRow({ status: 'READY_FOR_PICKUP', pickup_code_used_at: null }));
+  assert.equal(waiting.label, null);
+  assert.equal(waiting.features.length, NO_SHOW_FEATURES.length);
 });
