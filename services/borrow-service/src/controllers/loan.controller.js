@@ -760,16 +760,21 @@ async function reviewLoanRenewal(req, res) {
           renewalCountMap.set(item.id, existingCount + 1);
         }
 
+        const renewedAt = Date.now();
+        let anyStillOverdue = false;
         for (const item of renewableItems) {
           const oldDueDate = new Date(item.due_date);
           const updatedDueDate = new Date(oldDueDate.getTime() + extensionDays * 24 * 60 * 60 * 1000);
           if (updatedDueDate.getTime() > new Date(newDueDate).getTime()) {
             newDueDate = updatedDueDate;
           }
+          // An overdue copy renewed past today is on time again (the sweep marks it OVERDUE once more if it lapses).
+          const stillOverdue = updatedDueDate.getTime() <= renewedAt;
+          if (stillOverdue) anyStillOverdue = true;
 
           await tx.loan_items.update({
             where: { id: item.id },
-            data: { due_date: updatedDueDate },
+            data: { due_date: updatedDueDate, ...(item.status === 'OVERDUE' && !stillOverdue ? { status: 'BORROWED' } : {}) },
           });
 
           const renewal = await tx.loan_renewals.create({
@@ -787,7 +792,7 @@ async function reviewLoanRenewal(req, res) {
 
         await tx.loan_transactions.update({
           where: { id: loan.id },
-          data: { due_date: newDueDate },
+          data: { due_date: newDueDate, ...(loan.status === 'OVERDUE' && !anyStillOverdue ? { status: 'BORROWED' } : {}) },
         });
       }
 
