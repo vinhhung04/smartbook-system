@@ -757,7 +757,7 @@ async function createPurchaseOrder(req, res) {
       return { data: po };
     });
 
-    if (result.invalid) return res.status(400).json({ message: result.message });
+    if (result.invalid) return res.status(result.statusCode || 400).json({ message: result.message });
     return res.status(201).json({
       message: "Purchase order created successfully",
       data: {
