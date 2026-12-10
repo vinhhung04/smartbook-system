@@ -325,6 +325,13 @@ async function convertPurchaseRequestToPO(req, res) {
     if (request.purchase_order_id || request.status === 'CONVERTED') {
       return res.status(400).json({ message: 'Yêu cầu đã được chuyển thành đơn đặt hàng' });
     }
+    const openRfq = await prisma.rfq_items.findFirst({
+      where: { purchase_request_id: request.id, rfqs: { status: 'OPEN' } },
+      select: { rfqs: { select: { rfq_number: true } } },
+    });
+    if (openRfq) {
+      return res.status(409).json({ message: `Yêu cầu đang chờ báo giá ở ${openRfq.rfqs.rfq_number}. Chốt hoặc hủy yêu cầu báo giá trước.` });
+    }
     const { supplier_id, book_variant_id: overrideVariantId } = req.body;
 
     // Manager có thể cung cấp book_variant_id khi convert nếu request chưa có

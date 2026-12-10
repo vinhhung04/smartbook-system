@@ -1,4 +1,5 @@
 import { inventoryAPI } from './http-clients';
+import type { SupplierQuote } from './supplier';
 import type { SupplierPortalInvoicePayload, SupplierPortalOrder, SupplierPortalRedeliveryPayload } from './supplier-portal';
 
 export interface SupplierAccountResponse {
@@ -13,7 +14,29 @@ export interface SupplierAccountResponse {
   };
 }
 
+export interface SupplierQuotePayload {
+  variant_id: string;
+  unit_cost: number;
+  min_order_qty?: number | null;
+  lead_time_days?: number | null;
+  valid_from?: string | null;
+  note?: string | null;
+}
+
 export const supplierAccountService = {
+  listQuotes: async (): Promise<SupplierQuote[]> =>
+    (await inventoryAPI.get('/api/supplier-account/quotes')).data.data as SupplierQuote[],
+
+  saveQuote: async (payload: SupplierQuotePayload): Promise<SupplierQuote> =>
+    (await inventoryAPI.put('/api/supplier-account/quotes', payload)).data.data as SupplierQuote,
+
+  deleteQuote: async (variantId: string) => {
+    await inventoryAPI.delete(`/api/supplier-account/quotes/${variantId}`);
+  },
+
+  searchQuoteVariants: async (q: string): Promise<Array<{ variant_id: string; isbn13: string | null; title: string | null }>> =>
+    (await inventoryAPI.get('/api/supplier-account/quote-variants', { params: { q } })).data.data,
+
   getOrders: async (): Promise<SupplierAccountResponse> => {
     const response = await inventoryAPI.get('/api/supplier-account/orders');
     return response.data as SupplierAccountResponse;

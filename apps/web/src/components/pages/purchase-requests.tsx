@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardCheck, RefreshCw, Check, ArrowRight, Search } from "lucide-react";
+import { ClipboardCheck, RefreshCw, Check, ArrowRight, Search, Send } from "lucide-react";
 import { toast } from "sonner";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { PageWrapper, FadeItem } from "../motion-utils";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
@@ -20,7 +20,9 @@ import { cn } from "@/components/ui/utils";
 import { getPaginationRange } from "@/lib/pagination";
 import { getApiErrorMessage } from "@/services/api";
 import { purchaseRequestService, type PurchaseRequest } from "@/services/purchase-requests";
-import { supplierService, type Supplier } from "@/services/supplier";
+import { supplierService, type Supplier, type SupplierQuote } from "@/services/supplier";
+import { SupplierQuoteChips } from "@/components/procurement/supplier-quote-chips";
+import { RfqInviteDialog } from "@/components/procurement/rfq-invite-dialog";
 import { purchaseOrderService, type VariantSearchItem } from "@/services/purchase-order";
 import { userService } from "@/services/user";
 import { getStatusVariant, PURCHASE_REQUEST_STATUS_LABELS } from "@/lib/status-registry";
@@ -65,6 +67,7 @@ interface RowAction {
 export function PurchaseRequestsPage() {
   const [requests, setRequests] = useState<PurchaseRequest[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [quotes, setQuotes] = useState<SupplierQuote[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -72,6 +75,10 @@ export function PurchaseRequestsPage() {
   const [rowAction, setRowAction] = useState<RowAction | null>(null);
   const [approveTarget, setApproveTarget] = useState<PurchaseRequest | null>(null);
   const [acting, setActing] = useState(false);
+  const navigate = useNavigate();
+  // Approved, catalog-linked requests picked for a request for quotation.
+  const [rfqSelection, setRfqSelection] = useState<Set<string>>(new Set());
+  const [rfqOpen, setRfqOpen] = useState(false);
   const [variantQuery, setVariantQuery] = useState("");
   const [variantResults, setVariantResults] = useState<VariantSearchItem[]>([]);
   const [searchingVariant, setSearchingVariant] = useState(false);
@@ -218,11 +225,30 @@ export function PurchaseRequestsPage() {
     count: statusFilter === "ALL" && !loading ? (key === "ALL" ? requests.length : counts[key] ?? 0) : undefined,
   }));
   const actionTarget = rowAction ? requests.find((r) => r.id === rowAction.id) ?? null : null;
+  // Supplier quotes for the book being converted, so the manager compares prices before picking a supplier.
+  const quoteVariantId = rowAction?.type === "convert" ? (actionTarget?.book_variant_id || rowAction.variantId || "") : "";
+  useEffect(() => {
+    let cancelled = false;
+    setQuotes([]);
+    if (quoteVariantId) {
+      supplierService.getQuotes([quoteVariantId])
+        .then((rows) => { if (!cancelled) setQuotes(rows); })
+        .catch(() => undefined); // comparison is optional, converting still works
+    }
+    return () => { cancelled = true; };
+  }, [quoteVariantId]);
   const closeAction = () => {
     if (acting) return;
     setRowAction(null);
     if (rowAction?.type === "convert") { setVariantQuery(""); setVariantResults([]); }
   };
+  const canQuote = (req: PurchaseRequest) => req.status === "APPROVED" && !req.purchase_order_id && Boolean(req.book_variant_id);
+  const rfqRequests = requests.filter((req) => rfqSelection.has(req.id) && canQuote(req));
+  const toggleRfq = (id: string) => setRfqSelection((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   const titleOf = (req: PurchaseRequest) => req.book_variants?.books?.title || req.book_title_hint || null;
 
   return (
@@ -257,7 +283,14 @@ export function PurchaseRequestsPage() {
                 className="h-10 w-full rounded-md border border-input bg-input-background pl-9 pr-3 text-[14px] outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-border dark:bg-muted/40 sm:h-9"
               />
             </div>
-            {!loading ? <p className="text-[13px] tabular-nums text-muted-foreground">{filteredRequests.length} yêu cầu</p> : null}
+            <div className="flex items-center gap-3">
+              {rfqRequests.length > 0 ? (
+                <Button type="button" size="sm" onClick={() => setRfqOpen(true)} data-testid="rfq-invite-button" className="gap-1.5">
+                  <Send className="h-3.5 w-3.5" /> Mời báo giá ({rfqRequests.length})
+                </Button>
+              ) : null}
+              {!loading ? <p className="text-[13px] tabular-nums text-muted-foreground">{filteredRequests.length} yêu cầu</p> : null}
+            </div>
           </div>
 
           <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-tab-${statusFilter}`} aria-busy={loading}>
@@ -297,6 +330,15 @@ export function PurchaseRequestsPage() {
                       <TableRow key={req.id} className="hover:bg-muted/30">
                         <TableCell className="whitespace-normal py-3.5 pl-5 pr-3 align-top">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {canQuote(req) ? (
+                              <input
+                                type="checkbox"
+                                checked={rfqSelection.has(req.id)}
+                                onChange={() => toggleRfq(req.id)}
+                                aria-label={`Chọn ${req.request_number} để mời báo giá`}
+                                className="h-4 w-4 accent-primary"
+                              />
+                            ) : null}
                             <p className={cn("text-[14px] font-semibold", title ? "text-foreground" : "italic text-muted-foreground")}>{title || "Chưa xác định sách"}</p>
                             {!req.book_variant_id ? (
                               <span className="rounded border border-border px-1.5 py-px text-[11px] text-muted-foreground" title="Nhân viên nhập tên sách, cần chọn đầu sách khi chuyển thành PO">Nhập tay</span>
@@ -455,7 +497,7 @@ export function PurchaseRequestsPage() {
                   <p className="text-[12px] text-muted-foreground">Nhân viên gửi yêu cầu sẽ thấy lý do này.</p>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="min-w-0 space-y-4">
                   {/* Nếu request chưa có book_variant_id, yêu cầu chọn biến thể */}
                   {!actionTarget.book_variant_id && (
                     <div className="space-y-1.5">
@@ -516,6 +558,12 @@ export function PurchaseRequestsPage() {
                       )}
                     </div>
                   )}
+                  <SupplierQuoteChips
+                    quotes={quotes}
+                    selectedSupplierId={rowAction.value}
+                    onSelect={(supplierId) => setRowAction({ ...rowAction, value: supplierId })}
+                    orderedQty={actionTarget.quantity_requested}
+                  />
                   <div className="space-y-1.5">
                     <label htmlFor="pr-convert-supplier" className="text-[13px] font-medium text-foreground">Nhà cung cấp</label>
                     <select
@@ -556,6 +604,14 @@ export function PurchaseRequestsPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <RfqInviteDialog
+        requests={rfqRequests}
+        suppliers={suppliers}
+        open={rfqOpen}
+        onOpenChange={setRfqOpen}
+        onCreated={(rfqId) => { setRfqOpen(false); setRfqSelection(new Set()); navigate(`/rfqs/${rfqId}`); }}
+      />
 
       <ConfirmDialog
         open={!!approveTarget}

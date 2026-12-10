@@ -17,6 +17,8 @@ import { invoiceFirstStage } from "@/lib/invoice-first-stage";
 import { DISCREPANCY_TYPE_LABEL, SUPPLIER_PROPOSAL_LABEL, supplierResponseMeta } from "@/lib/procurement-document-status";
 import { SupplierFigures, SupplierSection, SupplierShell, SupplierTabs } from "./supplier-shell";
 import { SUPPLIER_INPUT } from "./supplier-status";
+import { SupplierQuotesSection } from "./supplier-quotes";
+import { SupplierRfqsSection } from "./supplier-rfqs";
 
 type InvoiceLines = Record<string, number>;
 type OrderGroup = "waiting" | "delivering" | "shortage" | "done";
@@ -279,6 +281,7 @@ export function SupplierAccountPage() {
         </>
       }
     >
+      <SupplierRfqsSection />
       <div>
         <h1 className="font-display text-[28px] font-semibold leading-tight tracking-tight text-foreground">Đơn hàng của bạn</h1>
         <p className="mt-1 text-[14px] text-muted-foreground">
@@ -581,6 +584,7 @@ export function SupplierAccountPage() {
         </div>
       ) : null}
 
+      <SupplierQuotesSection />
       <ConfirmDialog
         open={confirmState.open}
         onOpenChange={(open) => setConfirmState((s) => ({ ...s, open }))}
