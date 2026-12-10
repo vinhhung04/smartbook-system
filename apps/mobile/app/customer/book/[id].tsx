@@ -28,7 +28,7 @@ export default function CustomerBookDetailScreen() {
   const [isReserving, setIsReserving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [branchId, setBranchId] = useState<string | null>(null);
-  const [publicBranches, setPublicBranches] = useState<Array<{ id: string; name: string }>>([]);
+  const [publicBranches, setPublicBranches] = useState<{ id: string; name: string }[]>([]);
   const engagement = useBookEngagement(id);
   const reserveLock = useSubmitLock();
 

@@ -38,8 +38,8 @@ export async function getCatalogPage(params: CustomerCatalogSearchParams, page: 
 }
 
 /** Every branch readers can pick up from (GET /public/catalog/branches), names only. */
-export async function getPublicBranches(): Promise<Array<{ id: string; name: string }>> {
-  const result = await apiFetch<{ data: Array<{ id: string; name: string }> }>('/public/catalog/branches');
+export async function getPublicBranches(): Promise<{ id: string; name: string }[]> {
+  const result = await apiFetch<{ data: { id: string; name: string }[] }>('/public/catalog/branches');
   return (result.data ?? []).map((branch) => ({ id: branch.id, name: branch.name }));
 }
 
