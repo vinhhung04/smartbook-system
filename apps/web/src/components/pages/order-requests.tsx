@@ -41,6 +41,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/components/ui/utils";
 import { getPaginationRange } from "@/lib/pagination";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 type RequestType = "outbound" | "transfer";
 type PageTab = "queue" | "compose";
@@ -272,10 +274,13 @@ export function OrderRequestsPage() {
     [draftLines],
   );
 
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
   const filteredRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
     return requests.filter((row) => {
       if (typeFilter !== "all" && row.task_type !== typeFilter) return false;
+      if (!inDateRange(row.requested_at)) return false;
       if (statusFilter === "pending" && !isPendingStatus(row.status)) return false;
       if (statusFilter === "approved" && !isApprovedStatus(row.status)) return false;
       if (statusFilter === "rejected" && !isRejectedStatus(row.status)) return false;
@@ -285,7 +290,7 @@ export function OrderRequestsPage() {
       }
       return true;
     });
-  }, [requests, search, statusFilter, typeFilter]);
+  }, [requests, search, statusFilter, typeFilter, inDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
 
@@ -986,7 +991,7 @@ export function OrderRequestsPage() {
                 )}
               </div>
               <div className="border-b border-border px-4 py-3">
-                <FilterBar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Tìm mã yêu cầu hoặc mã kho" />
+                <FilterBar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Tìm mã yêu cầu hoặc mã kho" filters={<DateRangeFilter range={dateRange} label="Ngày yêu cầu" />} />
               </div>
 
               <Table className="table-fixed">

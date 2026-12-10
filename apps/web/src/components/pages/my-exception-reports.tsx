@@ -21,6 +21,8 @@ import { myWarehouseTaskService, type MyWarehouseTask } from "@/services/my-ware
 import { authService } from "@/services/auth";
 import { canAccess, ROUTE_ACCESS } from "@/lib/rbac";
 import { getStatusVariant, getWarehouseTaskStatusLabel } from "@/lib/status-registry";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 // The task types the exception-report API accepts (VALID_TASK_TYPES in the controller).
 const TASK_TYPES = [
@@ -373,7 +375,9 @@ export function MyExceptionReportsPage() {
 
   useEffect(() => { void load("initial"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setPage(1); }, [search, statusFilter]);
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
+  useEffect(() => { setPage(1); }, [search, statusFilter, inDateRange]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { ALL: reports.length };
@@ -385,13 +389,14 @@ export function MyExceptionReportsPage() {
     const query = search.trim().toLowerCase();
     return reports.filter((r) => {
       if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
+      if (!inDateRange(r.created_at)) return false;
       if (query) {
         const haystack = `${r.report_number} ${r.note} ${r.warehouses?.code || ""} ${r.warehouses?.name || ""} ${exceptionLabel(r.exception_type)} ${taskTypeLabel(r.task_type)}`.toLowerCase();
         if (!haystack.includes(query)) return false;
       }
       return true;
     });
-  }, [reports, search, statusFilter]);
+  }, [reports, search, statusFilter, inDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredReports.length / PAGE_SIZE));
   const pagedReports = filteredReports.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -589,6 +594,7 @@ export function MyExceptionReportsPage() {
                     className="h-10 w-full rounded-md border border-input bg-input-background pl-9 pr-3 text-[14px] outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-border dark:bg-muted/40 sm:h-9"
                   />
                 </div>
+                <div className="mt-2"><DateRangeFilter range={dateRange} label="Ngày gửi" /></div>
               </div>
 
               <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${PANEL_ID}-tab-${statusFilter}`} aria-busy={loading || refreshing}>

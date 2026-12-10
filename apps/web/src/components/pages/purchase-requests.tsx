@@ -26,6 +26,8 @@ import { RfqInviteDialog } from "@/components/procurement/rfq-invite-dialog";
 import { purchaseOrderService, type VariantSearchItem } from "@/services/purchase-order";
 import { userService } from "@/services/user";
 import { getStatusVariant, PURCHASE_REQUEST_STATUS_LABELS } from "@/lib/status-registry";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 const REASONS: Record<string, string> = {
   LOW_STOCK: "Tồn kho thấp",
@@ -116,14 +118,17 @@ export function PurchaseRequestsPage() {
     return () => { if (variantSearchTimer.current) clearTimeout(variantSearchTimer.current); };
   }, [variantQuery]);
 
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
   const filteredRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return requests;
-    return requests.filter((req) => {
+    const dated = requests.filter((req) => inDateRange(req.created_at));
+    if (!query) return dated;
+    return dated.filter((req) => {
       const haystack = `${req.request_number} ${req.warehouses?.code || ""} ${req.book_variants?.books?.title || ""} ${req.book_title_hint || ""}`.toLowerCase();
       return haystack.includes(query);
     });
-  }, [requests, search]);
+  }, [requests, search, inDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
 
@@ -283,6 +288,7 @@ export function PurchaseRequestsPage() {
                 className="h-10 w-full rounded-md border border-input bg-input-background pl-9 pr-3 text-[14px] outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-border dark:bg-muted/40 sm:h-9"
               />
             </div>
+            <DateRangeFilter range={dateRange} label="Ngày gửi" />
             <div className="flex items-center gap-3">
               {rfqRequests.length > 0 ? (
                 <Button type="button" size="sm" onClick={() => setRfqOpen(true)} data-testid="rfq-invite-button" className="gap-1.5">

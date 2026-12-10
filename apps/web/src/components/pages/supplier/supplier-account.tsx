@@ -19,6 +19,8 @@ import { SupplierFigures, SupplierSection, SupplierShell, SupplierTabs } from ".
 import { SUPPLIER_INPUT } from "./supplier-status";
 import { SupplierQuotesSection } from "./supplier-quotes";
 import { SupplierRfqsSection } from "./supplier-rfqs";
+import { DateRangeFilter } from "../borrow-shared/date-range-filter";
+import { useDateRange } from "../borrow-shared/use-date-range";
 
 type InvoiceLines = Record<string, number>;
 type OrderGroup = "waiting" | "delivering" | "shortage" | "done";
@@ -52,6 +54,7 @@ export function SupplierAccountPage() {
   const navigate = useNavigate();
   const [supplierName, setSupplierName] = useState("");
   const [orders, setOrders] = useState<SupplierPortalOrder[]>([]);
+  const dateRange = useDateRange();
   const [selectedPoId, setSelectedPoId] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -248,7 +251,8 @@ export function SupplierAccountPage() {
     acc[group] = (acc[group] || 0) + 1;
     return acc;
   }, {});
-  const visibleOrders = groupFilter === "all" ? orders : orders.filter((order) => groupOf(order) === groupFilter);
+  const visibleOrders = (groupFilter === "all" ? orders : orders.filter((order) => groupOf(order) === groupFilter))
+    .filter((order) => dateRange.contains(order.dispatch.sent_at));
   // invoice-first orders open on whatever the next step needs (e.g. the invoice before any delivery)
   const nextStepTab = selectedOrder && selectedOrder.purchase_order.procurement_flow === "INVOICE_FIRST" ? invoiceFirstStage(selectedOrder)?.tab : null;
   const defaultTab: AccountTab = selectedOrder
@@ -329,10 +333,11 @@ export function SupplierAccountPage() {
                   </button>
                 ))}
               </div>
+              <div className="mt-2"><DateRangeFilter range={dateRange} label="Ngày gửi đơn" /></div>
             </div>
             <ul className="max-h-[40vh] divide-y divide-border overflow-y-auto lg:max-h-[60vh]">
               {visibleOrders.length === 0 ? (
-                <li className="px-4 py-6 text-[13px] text-muted-foreground">Không có đơn nào ở nhóm này.</li>
+                <li className="px-4 py-6 text-[13px] text-muted-foreground">Không có đơn nào ở nhóm này{dateRange.active ? " trong khoảng ngày đã chọn" : ""}.</li>
               ) : visibleOrders.map((order) => {
                 const active = selectedOrder.purchase_order.id === order.purchase_order.id;
                 return (

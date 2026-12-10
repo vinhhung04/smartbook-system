@@ -36,6 +36,8 @@ import { LinkCatalogBookDialog, type UnlinkedLine } from "@/components/procureme
 const UNASSIGNED = "__unassigned__";
 import { getPaginationRange } from "@/lib/pagination";
 import { getStatusVariant } from "@/lib/status-registry";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 function formatDate(value?: string | null) {
   if (!value) return "-";
@@ -97,10 +99,13 @@ function SupplierDeliveryListView() {
     setPage(1);
   }, [search, status, supplierId, warehouseId]);
 
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
   const filteredRows = useMemo(() => {
     let result = status === "ALL" ? rows : rows.filter((row) => row.status === status);
     if (supplierId) result = result.filter((row) => row.supplier_id === supplierId);
     if (warehouseId) result = result.filter((row) => row.warehouse_id === warehouseId);
+    result = result.filter((row) => inDateRange(row.invoice_date || row.created_at));
     const query = search.trim().toLowerCase();
     if (query) {
       result = result.filter((row) =>
@@ -110,7 +115,7 @@ function SupplierDeliveryListView() {
       );
     }
     return result;
-  }, [rows, search, status, supplierId, warehouseId]);
+  }, [rows, search, status, supplierId, warehouseId, inDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const pagedRows = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -141,8 +146,8 @@ function SupplierDeliveryListView() {
           ].filter(Boolean).join(", ")})` : ""}${lateCount ? `, ${lateCount} đã quá ngày dự kiến` : ""}. ${statusCounts.get("RECEIVED") ?? 0} hóa đơn đã nhận đủ.`
         : `Không còn hóa đơn nào chờ nhận. ${statusCounts.get("RECEIVED") ?? 0} hóa đơn đã nhận đủ.`;
   const activeStatusLabel = status === "ALL" ? "Tất cả hóa đơn" : supplierDeliveryStatusLabel(status);
-  const hasFilters = status !== "ALL" || Boolean(supplierId) || Boolean(warehouseId) || search.trim() !== "";
-  const clearFilters = () => { setStatus("ALL"); setSupplierId(""); setWarehouseId(""); setSearch(""); };
+  const hasFilters = status !== "ALL" || Boolean(supplierId) || Boolean(warehouseId) || search.trim() !== "" || dateRange.active;
+  const clearFilters = () => { setStatus("ALL"); setSupplierId(""); setWarehouseId(""); setSearch(""); dateRange.setFrom(""); dateRange.setTo(""); };
 
   const railButton = (active: boolean, onClick: () => void, label: string, count: number, attention = false) => (
     <button
@@ -267,6 +272,7 @@ function SupplierDeliveryListView() {
                           </SelectContent>
                         </Select>
                       </div>
+                      <DateRangeFilter range={dateRange} label="Ngày hóa đơn" />
                       {hasFilters && (
                         <Button variant="ghost" size="sm" onClick={clearFilters} className="text-muted-foreground">
                           <X className="h-3.5 w-3.5" />Xóa lọc

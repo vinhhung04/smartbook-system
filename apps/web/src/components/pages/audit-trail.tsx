@@ -15,6 +15,10 @@ import { PageWrapper, FadeItem } from '../motion-utils';
 import { useMediaQuery } from './ai-import/use-media-query';
 import { cn } from '@/components/ui/utils';
 import { actionLabel, ENTITY_LABELS } from '@/lib/borrow-audit-labels';
+import { userService } from '@/services/user';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DateRangeFilter } from './borrow-shared/date-range-filter';
+import { useDateRange } from './borrow-shared/use-date-range';
 
 interface AuditLog {
   id: string;
@@ -131,6 +135,9 @@ export function AuditTrailPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [entityFilter, setEntityFilter] = useState('');
   const [searchAction, setSearchAction] = useState('');
+  const [actorFilter, setActorFilter] = useState('');
+  const [actors, setActors] = useState<Array<{ id: string; label: string }>>([]);
+  const dateRange = useDateRange();
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const closeLog = useCallback(() => setSelectedLog(null), []);
@@ -144,6 +151,9 @@ export function AuditTrailPage() {
       const params: Record<string, string | number> = { page, pageSize: 20 };
       if (entityFilter) params.entity_type = entityFilter;
       if (searchAction) params.action_name = searchAction;
+      if (actorFilter) params.actor_user_id = actorFilter;
+      if (dateRange.params.from) params.from = dateRange.params.from;
+      if (dateRange.params.to) params.to = dateRange.params.to;
 
       const resp = await gatewayAPI.get('/borrow/audit-logs', { params });
       setLogs(resp.data?.data || []);
@@ -153,9 +163,17 @@ export function AuditTrailPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, entityFilter, searchAction]);
+  }, [page, entityFilter, searchAction, actorFilter, dateRange.params.from, dateRange.params.to]);
 
   useEffect(() => { void loadLogs(); }, [loadLogs]);
+  useEffect(() => { setPage(1); }, [dateRange.params.from, dateRange.params.to]);
+  useEffect(() => {
+    userService.getAll()
+      .then((resp) => setActors(((resp?.data || []) as Array<{ id: string; full_name?: string; username?: string }>)
+        .map((u) => ({ id: u.id, label: u.full_name && u.username ? `${u.full_name} (${u.username})` : u.full_name || u.username || u.id }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'vi'))))
+      .catch(() => setActors([]));
+  }, []);
 
   const groups = useMemo(() => {
     const byDay = new Map<string, { label: string; items: AuditLog[] }>();
@@ -211,6 +229,20 @@ export function AuditTrailPage() {
                 onSearchChange={(value) => { setSearchAction(value); setPage(1); }}
                 searchPlaceholder="Tìm theo mã hành động, ví dụ MARK_ITEM_OVERDUE..."
                 showSearchClear
+                filters={(
+                  <>
+                    <Select value={actorFilter || '__all__'} onValueChange={(v) => { setActorFilter(v === '__all__' ? '' : v); setPage(1); }}>
+                      <SelectTrigger size="sm" className="w-[200px]" aria-label="Lọc theo người thực hiện">
+                        <SelectValue placeholder="Mọi người thực hiện" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__all__">Mọi người thực hiện</SelectItem>
+                        {actors.map((actor) => <SelectItem key={actor.id} value={actor.id}>{actor.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <DateRangeFilter range={dateRange} label="Ngày" />
+                  </>
+                )}
               />
             </div>
             {loading ? (
