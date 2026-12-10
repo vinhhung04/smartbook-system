@@ -128,6 +128,17 @@ def asks_about_own_data(message: str) -> bool:
     return refers_to_self(message) and not is_policy_question(message)
 
 
+_RECORD_CODE = re.compile(r"\b[a-z]{2,6}-[a-z0-9]+(?:-[a-z0-9]+)+\b")
+
+
+def names_loaded_record(message: str, personal_summary: str) -> bool:
+    """'Đơn PO-20261125-JWN7BH đang ở trạng thái nào?' names one of the asker's own
+    records by its number; when that number is in the data loaded for them, the
+    question is answered from it rather than abstained on for want of a document."""
+    summary = (personal_summary or "").lower()
+    return any(code in summary for code in _RECORD_CODE.findall((message or "").lower()))
+
+
 def _iso_date(value: datetime) -> str:
     return value.date().isoformat()
 

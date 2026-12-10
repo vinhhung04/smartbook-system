@@ -31,6 +31,7 @@ from intent import (
     RESERVATION_QUERY,
     TOP_BORROWED_BOOKS_QUERY,
     asks_about_own_data,
+    names_loaded_record,
     detect_intent,
     is_information_seeking,
     normalize_text,
@@ -3681,7 +3682,8 @@ async def _prepare_chat_turn(request: Request, req: ChatRequest) -> dict:
         intent_info.get("intent") == GENERAL_QUERY
         and retrieval.get("retrieval_status") == retrieval_confidence.NO_EVIDENCE
         and is_information_seeking(req.message)
-        and not (personal.get("summary") and asks_about_own_data(req.message))
+        and not (personal.get("summary") and (asks_about_own_data(req.message)
+                                              or names_loaded_record(req.message, personal["summary"])))
         and not image_used  # the recognised photo is the evidence of this turn
     ):
         turn["abstain"] = True
