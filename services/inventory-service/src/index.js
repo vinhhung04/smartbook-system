@@ -37,6 +37,7 @@ const packingRoutes = require('./routes/packing.routes');
 const orderRequestRoutes = require('./routes/order-request.routes');
 const outboundRoutes = require('./routes/outbound.routes');
 const supplierRoutes = require('./routes/supplier.routes');
+const rfqRoutes = require('./routes/rfq.routes');
 const storageSuggestionRoutes = require('./routes/storage-suggestion.routes');
 const reslottingSuggestionRoutes = require('./routes/reslotting-suggestion.routes');
 const purchaseOrderRoutes = require('./routes/purchase-order.routes');
@@ -458,6 +459,7 @@ app.use('/api/supplier-deliveries', rejectInvalidUuidParams(supplierDeliveryRout
 app.use('/api/supplier-account', rejectInvalidUuidParams(supplierAccountRoutes));
 app.use('/api/procurement-documents', rejectInvalidUuidParams(procurementDocumentRoutes));
 app.use('/api/purchase-requests', rejectInvalidUuidParams(purchaseRequestRoutes));
+app.use('/api/rfqs', rejectInvalidUuidParams(rfqRoutes));
 app.use('/api/stock-alerts', rejectInvalidUuidParams(stockAlertRoutes));
 app.use('/api/stock-balances', rejectInvalidUuidParams(stockBalanceRoutes));
 app.use('/api/stock-audits', rejectInvalidUuidParams(stockAuditRoutes));

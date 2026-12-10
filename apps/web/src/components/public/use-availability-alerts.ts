@@ -24,7 +24,8 @@ export function useAvailabilityAlerts() {
       .then((res) => {
         if (!alive || !Array.isArray(res?.data)) return;
         setActive(new Set(res.data
-          .filter((item: { status: string }) => item.status === 'ACTIVE')
+          // the book-wide alert; per-branch ones are managed on the book page
+          .filter((item: { status: string; warehouse_id?: string | null }) => item.status === 'ACTIVE' && !item.warehouse_id)
           .map((item: { book_id: string }) => item.book_id)));
       })
       .catch(() => { /* buttons still work; state is just unknown */ });

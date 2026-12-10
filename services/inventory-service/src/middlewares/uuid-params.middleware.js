@@ -19,6 +19,7 @@ const UUID_PARAMS = [
   'fileId',
   'grId',
   'responseId',
+  'rfqId',
 ];
 
 function rejectInvalidUuidParams(router) {

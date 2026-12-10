@@ -148,3 +148,25 @@ test('customers report per-status counts alongside the page', async () => {
   assert.ok(group.where.OR);
   assert.deepEqual(res.body.meta.status_counts, { BORROWED: 4, OVERDUE: 2 });
 });
+
+test('reservations and customers filter by a date range and reject a reversed one', async () => {
+  const from = '2026-12-01T00:00:00.000Z';
+  const to = '2026-12-08T00:00:00.000Z';
+  const range = { gte: new Date(from), lt: new Date(to) };
+
+  calls.length = 0;
+  await listReservations({ query: { from, to } }, response());
+  assert.deepEqual(lastCall('loan_reservations', 'findMany').args.where.reserved_at, range);
+  assert.deepEqual(lastCall('loan_reservations', 'groupBy').args.where.reserved_at, range, 'tab counts honour the range');
+
+  await listCustomers({ query: { from, to, q: 'Khoa' } }, response());
+  const where = lastCall('customers', 'findMany').args.where;
+  assert.deepEqual(where.created_at, range);
+  assert.ok(where.OR, 'the search still applies');
+
+  for (const list of [listReservations, listCustomers]) {
+    const bad = response();
+    await list({ query: { from: to, to: from } }, bad);
+    assert.equal(bad.statusCode, 400);
+  }
+});

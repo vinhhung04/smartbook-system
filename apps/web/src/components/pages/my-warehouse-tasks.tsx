@@ -21,6 +21,8 @@ import { canAccess, ROUTE_ACCESS } from "@/lib/rbac";
 import { myWarehouseTaskService, type AvailableWarehouseTask, type MyWarehouseTask } from "@/services/my-warehouse-tasks";
 import { putawayService, type PutawayReceiptSummary } from "@/services/putaway";
 import { getWarehouseTaskStatusLabel, getWarehouseTaskStatusVariant } from "@/lib/status-registry";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 const TASK_TYPE_LABELS: Record<string, string> = {
   RECEIVING: "Tiếp nhận hàng",
@@ -203,23 +205,26 @@ export function MyWarehouseTasksPage() {
     [viewTasks],
   );
 
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
   const filtered = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return viewTasks.filter((task) => {
       if (activeType !== ALL && task.type !== activeType) return false;
       if (activeWarehouse !== ALL && task.warehouse !== activeWarehouse) return false;
+      if (!inDateRange(task.created_at)) return false;
       if (!query) return true;
       const related = getRelatedEntityDisplay(task);
       return [task.title, task.warehouse, TASK_TYPE_LABELS[task.type], related?.ref_number]
         .filter(Boolean).join(" ").toLowerCase().includes(query);
     });
-  }, [viewTasks, activeType, activeWarehouse, searchQuery]);
+  }, [viewTasks, activeType, activeWarehouse, searchQuery, inDateRange]);
 
-  const isFiltering = activeType !== ALL || activeWarehouse !== ALL || searchQuery.trim() !== "";
+  const isFiltering = activeType !== ALL || activeWarehouse !== ALL || searchQuery.trim() !== "" || dateRange.active;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  useEffect(() => { setPage(1); }, [view, activeType, activeWarehouse, searchQuery]);
+  useEffect(() => { setPage(1); }, [view, activeType, activeWarehouse, searchQuery, inDateRange]);
   useEffect(() => { setPage((current) => Math.min(current, totalPages)); }, [totalPages]);
   useEffect(() => {
     // Drop a filter that has nothing left in the newly selected view.
@@ -397,7 +402,7 @@ export function MyWarehouseTasksPage() {
           icon={Search}
           title="Không có task khớp bộ lọc"
           description="Thử từ khóa khác hoặc bỏ bớt bộ lọc."
-          action={<Button size="sm" variant="outline" onClick={() => { setSearchQuery(""); setActiveType(ALL); setActiveWarehouse(ALL); }}>Bỏ lọc</Button>}
+          action={<Button size="sm" variant="outline" onClick={() => { setSearchQuery(""); setActiveType(ALL); setActiveWarehouse(ALL); dateRange.setFrom(""); dateRange.setTo(""); }}>Bỏ lọc</Button>}
         />
       );
     }
@@ -581,6 +586,7 @@ export function MyWarehouseTasksPage() {
                     className="h-10 w-full rounded-md border border-input bg-input-background pl-9 pr-3 text-[14px] outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-border dark:bg-muted/40 sm:h-9"
                   />
                 </div>
+                <DateRangeFilter range={dateRange} label="Ngày giao" />
                 <div className="flex gap-2">
                   <Select value={activeType} onValueChange={setActiveType}>
                     <SelectTrigger className={cn("h-10 min-w-0 flex-1 sm:h-9 sm:w-52 sm:flex-none", darkFieldClass)} aria-label="Lọc theo loại công việc">

@@ -144,25 +144,38 @@ for (const book of books) {
   const start = hashInt(`${key}:b`) % BRANCH_SITES.length;
   for (let i = 0; i < branchCount; i += 1) {
     const site = BRANCH_SITES[(start + i * 2) % BRANCH_SITES.length];
-    rows.push([site, sku, BRANCH_SHELVES[hashInt(`${key}:${site}:s`) % BRANCH_SHELVES.length], 2 + (hashInt(`${key}:${site}:q`) % 4)]);
+    rows.push([site, sku, null, 2 + (hashInt(`${key}:${site}:q`) % 4)]);
   }
   // 1–2 warehouses, 6–15 copies.
   const whStart = hashInt(`${key}:w`) % WAREHOUSE_SITES.length;
   for (let i = 0; i < 1 + (hashInt(`${key}:nw`) % 2); i += 1) {
     const site = WAREHOUSE_SITES[(whStart + i) % WAREHOUSE_SITES.length];
-    const loc = site.startsWith("WH-HCM") || site.startsWith("WH-HN") ? "EXP-A-01" : `A-01-00${1 + (hashInt(`${key}:${site}:s`) % 2)}`;
-    rows.push([site, sku, loc, 6 + (hashInt(`${key}:${site}:q`) % 10)]);
+    rows.push([site, sku, null, 6 + (hashInt(`${key}:${site}:q`) % 10)]);
   }
 }
 sql.push(`INSERT INTO sb_open_stock (site_code, sku, location_code, qty) VALUES\n${rows.map((r) => `  (${q(r[0])}, ${q(r[1])}, ${q(r[2])}, ${r[3]})`).join(",\n")};`);
 sql.push(`-- Every existing book with a cover also opens on two of the new branches (2–4 copies).
 INSERT INTO sb_open_stock (site_code, sku, location_code, qty)
-SELECT site.code, v.sku, 'BR-SHELF-0' || (1 + abs(hashtext(v.sku || site.code)) % 3), 2 + abs(hashtext(v.sku || site.code || 'q')) % 3
+SELECT site.code, v.sku, NULL, 2 + abs(hashtext(v.sku || site.code || 'q')) % 3
 FROM book_variants v
 JOIN books b ON b.id = v.book_id AND b.is_active
 CROSS JOIN (VALUES ${BRANCHES.map((b, i) => `(${q(b.code)}, ${i})`).join(", ")}) AS site(code, idx)
 WHERE v.is_active AND v.cover_image_url IS NOT NULL AND v.sku NOT IN (SELECT sku FROM sb_open_stock)
   AND (abs(hashtext(v.sku)) % ${BRANCHES.length} = site.idx OR abs(hashtext(v.sku)) % ${BRANCHES.length} = (site.idx + 1) % ${BRANCHES.length});
+
+-- Spread each site's opening stock over its own compartments OPEN-01, OPEN-02, … (capacity 100):
+-- a line goes to bucket ceil(running total / 85), so a compartment holds at most 85 + 14 copies
+-- (one line is at most 15). Compartments are only created for lines not posted yet.
+UPDATE sb_open_stock o SET location_code = 'OPEN-' || lpad(x.bucket::text, 2, '0')
+FROM (SELECT site_code, sku, (sum(qty) OVER (PARTITION BY site_code ORDER BY sku ROWS UNBOUNDED PRECEDING) - 1) / 85 + 1 AS bucket
+        FROM sb_open_stock) x
+WHERE x.site_code = o.site_code AND x.sku = o.sku;
+INSERT INTO locations (id, warehouse_id, location_code, location_type, barcode, capacity_qty, is_pickable)
+SELECT DISTINCT md5('smartbook-expansion:location:' || w.code || ':' || s.location_code)::uuid, w.id, s.location_code, 'SHELF_COMPARTMENT',
+       'LOC-' || w.code || '-' || s.location_code, 100, true
+FROM sb_open_stock s JOIN warehouses w ON w.code = s.site_code
+WHERE NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.idempotency_key = 'expansion-open:' || s.site_code || ':' || s.sku)
+ON CONFLICT DO NOTHING;
 
 -- One posted manual receipt per site carries the opening stock.
 INSERT INTO goods_receipts (id, receipt_number, warehouse_id, source_type, status, received_at, note)

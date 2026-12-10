@@ -3,7 +3,7 @@ import {
   Sparkles, ThumbsUp, BookMarked, Users, Shield,
   UserRound, CalendarClock, HandCoins, Layers3,
   MapPinned, ListOrdered, Inbox, Hand, Truck, Activity, Receipt, BarChart3, ScrollText, Crown, ClipboardCheck, ClipboardList,
-  ShoppingCart, AlertTriangle, PackageCheck, MessageCircle, Gauge,
+  ShoppingCart, AlertTriangle, PackageCheck, MessageCircle, Gauge, FileQuestion,
 } from "lucide-react";
 import { ROUTE_ACCESS } from "@/lib/rbac";
 
@@ -53,6 +53,7 @@ export const navGroups = [
     items: [
       { to: "/purchase-orders", icon: ClipboardCheck, labelKey: "sidebar.purchase_orders", access: ROUTE_ACCESS.purchaseRead },
       { to: "/purchase-requests", icon: ShoppingCart, labelKey: "sidebar.purchase_requests", access: ROUTE_ACCESS.purchaseRequestManage },
+      { to: "/rfqs", icon: FileQuestion, labelKey: "sidebar.rfqs", access: ROUTE_ACCESS.purchaseRead },
       { to: "/supplier-deliveries", icon: Truck, labelKey: "sidebar.supplier_deliveries", access: ROUTE_ACCESS.supplierDeliveries },
       { to: "/suppliers", icon: Truck, labelKey: "sidebar.suppliers", access: ROUTE_ACCESS.suppliers },
     ],

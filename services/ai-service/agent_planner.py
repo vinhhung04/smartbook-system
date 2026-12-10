@@ -1147,7 +1147,9 @@ async def plan_agent_action(
     """
     normalized = normalize_text(message)
 
-    if not _wants_action(normalized):
+    # nlu already ruled this a question about the rules with no request marker:
+    # "Đặt giữ sách thì được giữ bao lâu?" contains "giu sach" but asks for nothing.
+    if intent_info.get("source") == "rule_policy" or not _wants_action(normalized):
         return None
 
     intent = intent_info.get("intent", "")

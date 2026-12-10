@@ -1,7 +1,10 @@
 const express = require('express');
 const { authorizeManagerDecision, authorizeManagerRead } = require('../middlewares/auth.middleware');
 const { prisma } = require('../lib/prisma');
+const { compare: compareSupplierQuotes } = require('../controllers/supplier-quote.controller');
 const router = express.Router();
+
+router.get('/quotes', authorizeManagerRead(['inventory.supplier.read', 'inventory.purchase.read']), compareSupplierQuotes);
 
 router.get('/', authorizeManagerRead(['inventory.supplier.read', 'inventory.purchase.read']), async (req, res) => {
   try {

@@ -26,6 +26,8 @@ import { cn } from '@/components/ui/utils';
 import { getPickingTaskStatusVariant, getStatusVariant, getWarehouseTaskStatusLabel } from '@/lib/status-registry';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 const PAGE_SIZE = 10;
 const READY_STATUSES = new Set(['READY_FOR_OUTBOUND', 'READY_TO_SHIP']);
@@ -115,10 +117,13 @@ export function OutboundPage() {
     return { total: queue.length, ready, processing: queue.length - ready, unassigned };
   }, [queue]);
 
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
   const filteredQueue = useMemo(() => {
+    const dated = queue.filter((item) => inDateRange(item.created_at));
     const statusFiltered = statusFilter === 'ALL'
-      ? queue
-      : queue.filter((item) => (statusFilter === 'READY' ? READY_STATUSES.has(item.status) : !READY_STATUSES.has(item.status)));
+      ? dated
+      : dated.filter((item) => (statusFilter === 'READY' ? READY_STATUSES.has(item.status) : !READY_STATUSES.has(item.status)));
 
     const keyword = query.trim().toLowerCase();
     if (!keyword) return statusFiltered;
@@ -129,7 +134,7 @@ export function OutboundPage() {
       || String(item.target_warehouse_code || '').toLowerCase().includes(keyword)
       || taskLabel(item.task_type).toLowerCase().includes(keyword)
     ));
-  }, [queue, query, statusFilter]);
+  }, [queue, query, statusFilter, inDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredQueue.length / PAGE_SIZE));
   const pagedQueue = useMemo(
@@ -669,7 +674,7 @@ export function OutboundPage() {
                   onSearchChange={setQuery}
                   searchPlaceholder="Mã đơn, mã kho hoặc loại đơn"
                   showSearchClear
-                  filters={(
+                  filters={(<>
                     <div className="flex flex-wrap items-center gap-2 @4xl/page:hidden">
                       {warehouseSelect}
                       <div className="max-w-full overflow-x-auto">
@@ -682,7 +687,8 @@ export function OutboundPage() {
                         />
                       </div>
                     </div>
-                  )}
+                    <DateRangeFilter range={dateRange} label="Ngày tạo" />
+                  </>)}
                 />
               </div>
 

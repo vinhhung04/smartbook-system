@@ -48,6 +48,7 @@ function resolveBreadcrumb(pathname: string): { crumbs: Crumb[]; color: string }
   if (pathname.startsWith("/book/")) return { crumbs: [{ labelKey: "breadcrumb.catalog", to: "/catalog" }, { labelKey: "breadcrumb.book_detail" }], color: "text-blue-600" };
   if (pathname.startsWith("/orders/")) return { crumbs: [{ labelKey: "breadcrumb.goods_receipts", to: "/orders" }, { labelKey: "breadcrumb.order_detail" }], color: "text-indigo-600" };
   if (pathname.startsWith("/purchase-orders/")) return { crumbs: [{ labelKey: "sidebar.purchase_orders", to: "/purchase-orders" }, { labelKey: "breadcrumb.purchase_order_detail" }], color: "text-indigo-600" };
+  if (pathname.startsWith("/rfqs/")) return { crumbs: [{ labelKey: "sidebar.rfqs", to: "/rfqs" }, { labelKey: "breadcrumb.rfq_detail" }], color: "text-indigo-600" };
   if (pathname.startsWith("/putaway/")) return { crumbs: [{ labelKey: "sidebar.putaway", to: "/putaway" }, { labelKey: "breadcrumb.putaway_detail" }], color: "text-violet-600" };
   if (pathname.startsWith("/stock-audits/")) return { crumbs: [{ labelKey: "sidebar.stock_audits", to: "/stock-audits" }, { labelKey: "breadcrumb.stock_audit_detail" }], color: "text-violet-700" };
   if (pathname.startsWith("/borrow/loans/")) return { crumbs: [{ labelKey: "sidebar.loans", to: "/borrow/loans" }, { labelKey: "breadcrumb.loan_detail" }], color: "text-emerald-600" };

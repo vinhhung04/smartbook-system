@@ -20,6 +20,8 @@ import { type StageTab } from './borrow-shared/stage-tabs';
 import { ListFooter } from './borrow-shared/list-footer';
 import { BorrowFormDialog } from './borrow-shared/borrow-form-dialog';
 import { sumCounts, useServerList } from './borrow-shared/use-server-list';
+import { DateRangeFilter } from './borrow-shared/date-range-filter';
+import { useDateRange } from './borrow-shared/use-date-range';
 import { useBookTitles } from './borrow-shared/use-book-titles';
 
 const PAGE_SIZE = 20;
@@ -67,6 +69,7 @@ export function BorrowLoansPage() {
   const tab: TabKey = isTabKey(tabParam) ? tabParam : 'active';
   const activeTab = TABS.find((item) => item.key === tab) ?? TABS[0];
 
+  const dateRange = useDateRange();
   const list = useServerList(borrowService.getLoans, {
     pageSize: PAGE_SIZE,
     errorMessage: 'Không tải được danh sách phiếu mượn',
@@ -74,6 +77,7 @@ export function BorrowLoansPage() {
       ...(activeTab.statuses.length ? { status: activeTab.statuses.join(',') } : {}),
       // Loans still out: earliest due first, so the longest-overdue are on top.
       ...(tab === 'active' || tab === 'overdue' ? { sort: 'due_date' } : {}),
+      ...dateRange.params,
     },
   });
   const bookTitle = useBookTitles();
@@ -323,6 +327,7 @@ export function BorrowLoansPage() {
                   onSearchChange={list.setSearch}
                   searchPlaceholder="Tìm phiếu mượn..."
                   showSearchClear
+                  filters={<DateRangeFilter range={dateRange} label="Ngày mượn" />}
                 />
               </div>
 

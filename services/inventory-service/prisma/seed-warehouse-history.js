@@ -107,7 +107,7 @@ async function loadContext(db) {
   const warehouses = await db.$queryRawUnsafe(
     `SELECT id::text, code, name FROM warehouses WHERE is_active ORDER BY code`);
   const locations = await db.$queryRawUnsafe(
-    `SELECT id::text, warehouse_id::text, location_type, is_pickable FROM locations WHERE is_active ORDER BY location_code, id`);
+    `SELECT id::text, warehouse_id::text, location_type, is_pickable, capacity_qty FROM locations WHERE is_active ORDER BY location_code, id`);
   const demoIds = new Set();
   const variants = await db.$queryRawUnsafe(
     `SELECT id::text, sku, unit_cost::float AS unit_cost, list_price::float AS list_price
@@ -190,6 +190,11 @@ function generate(ctx, staff, loans) {
   const variantById = new Map(ctx.variants.map((v) => [v.id, v]));
   const whById = new Map(ctx.warehouses.map((w) => [w.id, w]));
   const locWh = new Map(ctx.locations.map((l) => [l.id, l.warehouse_id]));
+  // a compartment holds at most its capacity_qty, clamped to 100 like the service (location-capacity.service.js)
+  const capOf = new Map(ctx.locations.map((l) => [l.id, l.capacity_qty > 0 ? Math.min(l.capacity_qty, 100) : 100]));
+  const occupied = new Map();
+  for (const b of ctx.balances) occupied.set(b.location_id, (occupied.get(b.location_id) || 0) + b.on_hand_qty);
+  const room = (locationId) => capOf.get(locationId) - (occupied.get(locationId) || 0);
   // balance model: key variant|location -> quantities as of the moment being simulated
   const bal = new Map();
   for (const b of ctx.balances) bal.set(`${b.variant_id}|${b.location_id}`, { ...b, available: b.available_qty, on_hand: b.on_hand_qty });
@@ -198,9 +203,12 @@ function generate(ctx, staff, loans) {
     if (!bal.has(key)) bal.set(key, { variant_id: variantId, location_id: locationId, warehouse_id: locWh.get(locationId), on_hand: 0, available: 0, borrowed_qty: 0, isNew: true });
     return bal.get(key);
   };
-  const shelfFor = (variantId, w) => {
-    const held = w.shelves.filter((s) => bal.get(`${variantId}|${s}`)?.on_hand > 0);
-    return held.length ? held.reduce((a, b) => (bal.get(`${variantId}|${a}`).on_hand >= bal.get(`${variantId}|${b}`).on_hand ? a : b)) : pick(w.shelves);
+  // where `qty` copies of a title go: the shelf already holding most of it if that has room, else the
+  // shelf with the most room left (qty 0 = taking copies away, room does not matter)
+  const shelfFor = (variantId, w, qty = 0) => {
+    const held = w.shelves.filter((s) => bal.get(`${variantId}|${s}`)?.on_hand > 0 && room(s) >= qty);
+    if (held.length) return held.reduce((a, b) => (bal.get(`${variantId}|${a}`).on_hand >= bal.get(`${variantId}|${b}`).on_hand ? a : b));
+    return w.shelves.reduce((a, b) => (room(a) >= room(b) ? a : b));
   };
   const demand = new Map();
   for (const l of loans) demand.set(l.variant_id, (demand.get(l.variant_id) || 0) + 1);
@@ -219,6 +227,7 @@ function generate(ctx, staff, loans) {
     if (effect) {
       const b = balAt(row.variant_id, effect.location_id);
       b.on_hand += effect.on_hand || 0;
+      occupied.set(effect.location_id, (occupied.get(effect.location_id) || 0) + (effect.on_hand || 0));
       b.available += effect.available || 0;
       b.borrowed_qty += effect.borrowed || 0;
       metadata.sim_effect = { variant_id: row.variant_id, location_id: effect.location_id, warehouse_id: b.warehouse_id,
@@ -283,7 +292,7 @@ function generate(ctx, staff, loans) {
         out.goods_receipts.push(gr);
         const putawayAt = addHours(receivedAt, int(1, 5));
         for (const l of lines) {
-          const shelf = shelfFor(l.variant.id, w);
+          const shelf = shelfFor(l.variant.id, w, l.received);
           const itemId = crypto.randomUUID();
           const damaged = chance(0.05) ? 1 : 0;
           out.goods_receipt_items.push({ id: itemId, goods_receipt_id: gr.id, variant_id: l.variant.id, location_id: shelf,
@@ -357,7 +366,7 @@ function generate(ctx, staff, loans) {
         out.goods_receipts.push(gr);
         const putawayAt = addHours(receiveAt, int(1, 4));
         for (const { b, qty } of items) {
-          const shelf = shelfFor(b.variant_id, to);
+          const shelf = shelfFor(b.variant_id, to, qty);
           const itemId = crypto.randomUUID();
           const cost = variantById.get(b.variant_id)?.unit_cost || 0;
           out.goods_receipt_items.push({ id: itemId, goods_receipt_id: gr.id, variant_id: b.variant_id, location_id: shelf,
@@ -434,7 +443,9 @@ function generate(ctx, staff, loans) {
     const open = !returnAt && ['BORROWED', 'OVERDUE'].includes(loan.status);
     const staffId = loan.handled_by && loan.handled_by !== FALLBACK_USER ? loan.handled_by : staff.staff(w.id);
     events.push({ at: borrowAt, run: () => {
-      const shelf = shelfFor(loan.variant_id, w);
+      const from = shelfFor(loan.variant_id, w);
+      // no free copy to lend there: the open loan adds one on hand, so it needs a shelf with room
+      const shelf = balAt(loan.variant_id, from).available >= 1 ? from : shelfFor(loan.variant_id, w, 1);
       const b = balAt(loan.variant_id, shelf);
       if (borrowAt >= START) {
         movement({ movement_type: 'BORROW', warehouse_id: w.id, variant_id: loan.variant_id, from_location_id: shelf,
@@ -502,6 +513,18 @@ async function reversePreviousRun(tx) {
            SUM((metadata->'sim_effect'->>'borrowed')::int)::int AS borrowed
       FROM stock_movements WHERE movement_number LIKE 'SIM-%' AND metadata ? 'sim_effect' GROUP BY 1, 2`);
   for (const e of effects) {
+    // the row may have been moved off an over-full compartment since (MANUAL_RELOCATION moves whole rows): follow it
+    for (let hop = 0; hop < 5; hop += 1) {
+      const [here] = await tx.$queryRawUnsafe(
+        'SELECT 1 FROM stock_balances WHERE variant_id = $1::uuid AND location_id = $2::uuid', e.variant_id, e.location_id);
+      if (here) break;
+      const [moved] = await tx.$queryRawUnsafe(`
+        SELECT to_location_id::text AS location_id FROM stock_movements
+         WHERE reference_type = 'MANUAL_RELOCATION' AND variant_id = $1::uuid AND from_location_id = $2::uuid
+         ORDER BY created_at DESC LIMIT 1`, e.variant_id, e.location_id);
+      if (!moved) break;
+      e.location_id = moved.location_id;
+    }
     await tx.$executeRawUnsafe(`
       UPDATE stock_balances SET on_hand_qty = GREATEST(on_hand_qty - $3, 0), available_qty = GREATEST(available_qty - $4, 0),
              borrowed_qty = GREATEST(borrowed_qty - $5, 0), updated_at = NOW()

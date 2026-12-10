@@ -3,7 +3,7 @@ import { PageWrapper, FadeItem } from '../motion-utils';
 import { motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { NavLink, useParams } from 'react-router';
-import { ArrowLeft, Edit, ScanBarcode, Sparkles, MapPin, BookOpen, Loader2, Info } from 'lucide-react';
+import { ArrowLeft, Edit, ScanBarcode, Sparkles, MapPin, BookOpen, Loader2, Info, Ban, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { bookService } from '@/services/book';
 import { getApiErrorMessage } from '@/services/api.ts';
@@ -12,6 +12,8 @@ import { canAccess, ROUTE_ACCESS } from '@/lib/rbac';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { AskAiPanel } from '@/components/ai-experience/ask-ai-panel';
 import { classifyCode } from './ai-import/utils';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Textarea } from '@/components/ui/textarea';
 
 interface BookLocation {
   warehouse_name: string;
@@ -42,6 +44,8 @@ interface BookDetailData {
   variant_count?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
+  purchasing_stopped_at?: string | null;
+  purchasing_stop_reason?: string | null;
 }
 
 interface EditForm {
@@ -135,6 +139,10 @@ export function BookDetailPage() {
   const canEditBook = Boolean(book && (canManageCatalog || (canCompleteIncompleteBook && book.is_incomplete)));
   // AI import (managers) completes this very book: its duplicate check matches the code
   const canUseAiImport = canAccess(currentUser, ROUTE_ACCESS.managerStockDecision);
+  // same check as PUT /api/books/:id/purchasing
+  const canStopPurchasing = canAccess(currentUser, { roles: ["ADMIN", "MANAGER"], permissions: ["inventory.catalog.write"] });
+  const [purchasingDialog, setPurchasingDialog] = useState(false);
+  const [stopReason, setStopReason] = useState("");
 
   const loadBook = useCallback(async () => {
     if (!id) return;
@@ -153,6 +161,20 @@ export function BookDetailPage() {
   }, [id]);
 
   useEffect(() => { void loadBook(); }, [loadBook]);
+
+  const togglePurchasing = async () => {
+    if (!book) return;
+    const stopping = !book.purchasing_stopped_at;
+    try {
+      await bookService.setPurchasingStop(book.id, stopping, stopping ? stopReason.trim() || undefined : undefined);
+      toast.success(stopping ? "Đã ngừng nhập sách này" : "Đã cho nhập lại sách này");
+      setPurchasingDialog(false);
+      setStopReason("");
+      await loadBook();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Không cập nhật được trạng thái nhập"));
+    }
+  };
 
   const totalStock = useMemo(() => {
     return (book?.locations || []).reduce((sum, location) => sum + Number(location.quantity || 0), 0);
@@ -302,7 +324,7 @@ export function BookDetailPage() {
             </p>
             {book.isbn ? <p className="mt-2 font-mono text-[12px] text-muted-foreground">ISBN {book.isbn}</p> : null}
 
-            {canEditBook || canCreateReceivingDraft ? (
+            {canEditBook || canCreateReceivingDraft || canStopPurchasing ? (
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 {canEditBook ? (
                   <Button variant="outline" onClick={() => setShowEditModal(true)}>
@@ -312,6 +334,13 @@ export function BookDetailPage() {
                 {canCreateReceivingDraft ? (
                   <Button asChild>
                     <NavLink to="/orders/new"><ScanBarcode className="h-3.5 w-3.5" /> Tạo phiếu nhập</NavLink>
+                  </Button>
+                ) : null}
+                {canStopPurchasing ? (
+                  <Button variant="outline" onClick={() => setPurchasingDialog(true)}>
+                    {book.purchasing_stopped_at
+                      ? <><RotateCcw className="h-3.5 w-3.5" /> Cho nhập lại</>
+                      : <><Ban className="h-3.5 w-3.5" /> Ngừng nhập</>}
                   </Button>
                 ) : null}
               </div>
@@ -334,6 +363,19 @@ export function BookDetailPage() {
             {canEditBook ? (
               <button onClick={() => setShowEditModal(true)} className="shrink-0 font-semibold underline underline-offset-4 hover:opacity-80">Bổ sung</button>
             ) : null}
+          </div>
+        </FadeItem>
+      ) : null}
+
+      {book.purchasing_stopped_at ? (
+        <FadeItem>
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-[13px] text-foreground">
+            <Ban className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <p className="flex-1">
+              <span className="font-semibold">Ngừng nhập từ {formatDate(book.purchasing_stopped_at)}</span>
+              {book.purchasing_stop_reason ? <>: {book.purchasing_stop_reason}</> : null}.
+              {' '}Sách vẫn cho mượn bình thường nhưng không tạo được đề xuất nhập, yêu cầu báo giá hay đơn mua mới.
+            </p>
           </div>
         </FadeItem>
       ) : null}
@@ -590,6 +632,29 @@ export function BookDetailPage() {
           </motion.div>
         </div>
       )}
+      <ConfirmDialog
+        open={purchasingDialog}
+        onOpenChange={(open) => { setPurchasingDialog(open); if (!open) setStopReason(""); }}
+        title={book.purchasing_stopped_at ? "Cho nhập lại sách này?" : "Ngừng nhập sách này?"}
+        description={book.purchasing_stopped_at
+          ? "Sách sẽ lại được đề xuất nhập khi tồn thấp và có thể lên yêu cầu báo giá, đơn mua."
+          : "Sách vẫn cho mượn và giữ nguyên tồn kho. Hệ thống sẽ không đề xuất nhập nữa và từ chối đề xuất nhập, yêu cầu báo giá, đơn mua mới cho sách này."}
+        confirmLabel={book.purchasing_stopped_at ? "Cho nhập lại" : "Ngừng nhập"}
+        onConfirm={togglePurchasing}
+      >
+        {book.purchasing_stopped_at ? null : (
+          <div className="space-y-1.5">
+            <label htmlFor="purchasing-stop-reason" className="text-[13px] font-medium text-foreground">Lý do (không bắt buộc)</label>
+            <Textarea
+              id="purchasing-stop-reason"
+              value={stopReason}
+              maxLength={500}
+              onChange={(e) => setStopReason(e.target.value)}
+              placeholder="Ví dụ: NXB đã ngừng phát hành, các nhà cung cấp đều hết hàng"
+            />
+          </div>
+        )}
+      </ConfirmDialog>
     </PageWrapper>
   );
 }

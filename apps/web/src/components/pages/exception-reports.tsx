@@ -28,6 +28,8 @@ import { exceptionReportService, type ExceptionReport } from "@/services/excepti
 import { userService, type WarehouseStaffOption } from "@/services/user";
 import { getStatusVariant } from "@/lib/status-registry";
 import { timeAgo } from "@/lib/time-ago";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 const TASK_TYPE_LABELS: Record<string, string> = {
   RECEIVING: "Tiếp nhận",
@@ -143,7 +145,9 @@ export function ExceptionReportsPage() {
     }).catch(() => {});
   }, []);
 
-  useEffect(() => { setPage(1); }, [query, statusFilter]);
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
+  useEffect(() => { setPage(1); }, [query, statusFilter, inDateRange]);
 
   const stats = useMemo(() => ({
     total: reports.length,
@@ -154,7 +158,7 @@ export function ExceptionReportsPage() {
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    const byStatus = statusFilter === "ALL" ? reports : reports.filter((r) => r.status === statusFilter);
+    const byStatus = (statusFilter === "ALL" ? reports : reports.filter((r) => r.status === statusFilter)).filter((r) => inDateRange(r.created_at));
     if (!keyword) return byStatus;
     return byStatus.filter((r) => (
       r.report_number.toLowerCase().includes(keyword)
@@ -164,7 +168,7 @@ export function ExceptionReportsPage() {
       || (TASK_TYPE_LABELS[r.task_type] || r.task_type).toLowerCase().includes(keyword)
       || (EXCEPTION_TYPE_LABELS[r.exception_type] || r.exception_type).toLowerCase().includes(keyword)
     ));
-  }, [reports, query, statusFilter]);
+  }, [reports, query, statusFilter, inDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -279,7 +283,7 @@ export function ExceptionReportsPage() {
                 })}
               </div>
               <div className="border-b border-border px-3 py-3">
-                <FilterBar searchValue={query} onSearchChange={setQuery} searchPlaceholder="Mã, kho, mô tả hoặc loại" showSearchClear />
+                <FilterBar searchValue={query} onSearchChange={setQuery} searchPlaceholder="Mã, kho, mô tả hoặc loại" showSearchClear filters={<DateRangeFilter range={dateRange} label="Ngày báo" />} />
               </div>
 
               {loading ? (

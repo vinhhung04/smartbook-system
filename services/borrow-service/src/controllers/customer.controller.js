@@ -1,7 +1,7 @@
 const { prisma } = require('../lib/prisma');
 const { writeAuditLog } = require('../lib/audit');
 const { assignDefaultMembership, resolveActiveMembership, countActiveBorrowedItems, computeMembershipEndDate, resolveRenewalStart } = require('../services/membership.service');
-const { parseStatusFilter, searchTerm, countByStatus } = require('../lib/list-query');
+const { parseStatusFilter, searchTerm, countByStatus, parseReportFilters } = require('../lib/list-query');
 
 function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || ''));
@@ -122,18 +122,23 @@ async function listCustomers(req, res) {
   const q = searchTerm(req.query);
   const status = parseStatusFilter(req.query.status);
   const pagination = parsePagination(req.query);
+  const report = parseReportFilters(req.query);
+  if (!report) return res.status(400).json({ message: 'Bộ lọc ngày không hợp lệ' });
 
   // Everything except the status condition; per-status counts are taken over this.
-  const whereWithoutStatus = q
-    ? {
-        OR: [
-          { full_name: { contains: q, mode: 'insensitive' } },
-          { customer_code: { contains: q, mode: 'insensitive' } },
-          { email: { contains: q, mode: 'insensitive' } },
-          { phone: { contains: q, mode: 'insensitive' } },
-        ],
-      }
-    : {};
+  const whereWithoutStatus = {
+    ...(report.date && { created_at: report.date }),
+    ...(q
+      ? {
+          OR: [
+            { full_name: { contains: q, mode: 'insensitive' } },
+            { customer_code: { contains: q, mode: 'insensitive' } },
+            { email: { contains: q, mode: 'insensitive' } },
+            { phone: { contains: q, mode: 'insensitive' } },
+          ],
+        }
+      : {}),
+  };
   const where = status ? { ...whereWithoutStatus, status } : whereWithoutStatus;
 
   try {

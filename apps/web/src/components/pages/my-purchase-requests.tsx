@@ -23,6 +23,8 @@ import { bookService } from "@/services/book";
 import { authService } from "@/services/auth";
 import { canAccess, ROUTE_ACCESS } from "@/lib/rbac";
 import { getStatusVariant, PURCHASE_REQUEST_STATUS_LABELS } from "@/lib/status-registry";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 const PAGE_SIZE = 10;
 const PANEL_ID = "purchase-request-list";
@@ -244,8 +246,10 @@ export function MyPurchaseRequestsPage() {
     return map;
   }, [requests]);
 
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
   const filteredRequests = useMemo(() => {
-    const base = statusFilter === "ALL" ? requests : requests.filter((req) => String(req.status).toUpperCase() === statusFilter);
+    const base = (statusFilter === "ALL" ? requests : requests.filter((req) => String(req.status).toUpperCase() === statusFilter)).filter((req) => inDateRange(req.created_at));
     const query = search.trim().toLowerCase();
     if (!query) return base;
     return base.filter((req) => {
@@ -253,12 +257,12 @@ export function MyPurchaseRequestsPage() {
         .filter(Boolean).join(" ").toLowerCase();
       return haystack.includes(query);
     });
-  }, [requests, statusFilter, search]);
+  }, [requests, statusFilter, search, inDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
   const pagedRequests = filteredRequests.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  useEffect(() => { setPage(1); }, [search, statusFilter]);
+  useEffect(() => { setPage(1); }, [search, statusFilter, inDateRange]);
   useEffect(() => { setPage((current) => Math.min(current, totalPages)); }, [totalPages]);
 
   // An open request for the same book and warehouse is probably a duplicate.
@@ -433,6 +437,7 @@ export function MyPurchaseRequestsPage() {
                 className="h-10 w-full rounded-md border border-input bg-input-background pl-9 pr-3 text-[14px] outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-border dark:bg-muted/40 sm:h-9"
               />
             </div>
+            <DateRangeFilter range={dateRange} label="Ngày gửi" />
             {!loading ? <p className="text-[13px] tabular-nums text-muted-foreground">{filteredRequests.length} yêu cầu</p> : null}
           </div>
 

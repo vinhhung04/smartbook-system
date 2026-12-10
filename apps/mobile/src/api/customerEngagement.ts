@@ -18,19 +18,21 @@ export function removeFromWishlist(bookId: string) {
   return apiFetch<{ message: string }>(`/my/wishlists/${encodeURIComponent(bookId)}`, { method: 'DELETE' });
 }
 
-export type AvailabilityAlert = { id: string; book_id: string; status: 'ACTIVE' | 'NOTIFIED' | string; notified_at: string | null; created_at: string };
+/** warehouse_id null = any branch; else only that branch's restock notifies. */
+export type AvailabilityAlert = { id: string; book_id: string; warehouse_id?: string | null; status: 'ACTIVE' | 'NOTIFIED' | string; notified_at: string | null; created_at: string };
 
 export function getMyAvailabilityAlerts() {
   return apiFetch<{ data: AvailabilityAlert[] }>('/my/availability-alerts');
 }
 
 /** 409 = the book is already available (reserve instead); 503 = availability could not be verified. */
-export function subscribeAvailabilityAlert(bookId: string) {
-  return apiFetch<{ data: AvailabilityAlert }>('/my/availability-alerts', { method: 'POST', body: { book_id: bookId } });
+export function subscribeAvailabilityAlert(bookId: string, warehouseId?: string) {
+  return apiFetch<{ data: AvailabilityAlert }>('/my/availability-alerts', { method: 'POST', body: { book_id: bookId, ...(warehouseId ? { warehouse_id: warehouseId } : {}) } });
 }
 
-export function unsubscribeAvailabilityAlert(bookId: string) {
-  return apiFetch<{ message: string }>(`/my/availability-alerts/${encodeURIComponent(bookId)}`, { method: 'DELETE' });
+export function unsubscribeAvailabilityAlert(bookId: string, warehouseId?: string) {
+  const query = warehouseId ? `?warehouse_id=${encodeURIComponent(warehouseId)}` : '';
+  return apiFetch<{ message: string }>(`/my/availability-alerts/${encodeURIComponent(bookId)}${query}`, { method: 'DELETE' });
 }
 
 export type CustomerNotification = {

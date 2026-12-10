@@ -989,7 +989,8 @@ async function getInventorySnapshot(wh = null) {
       COALESCE(SUM(sb.reserved_qty), 0) AS reserved_qty,
       COALESCE(SUM(sb.borrowed_qty), 0) AS borrowed_qty,
       COALESCE(MAX(sb.reorder_point), 0) AS reorder_point,
-      bv.unit_cost
+      bv.unit_cost,
+      b.purchasing_stopped_at IS NOT NULL AS purchasing_stopped
     FROM book_variants bv
     JOIN books b ON b.id = bv.book_id
     LEFT JOIN LATERAL (
@@ -1176,6 +1177,7 @@ const getReorderSuggestions = asyncHandler(async (req, res) => {
   }, dailySeriesByVariant.get(row.variant_id) || [], resolveItemLeadTime(row.variant_id, leadTimeHistory, ranges), options);
 
   const candidates = inventoryRows
+    .filter((row) => !row.purchasing_stopped) // "Ngừng nhập": cannot be ordered
     .map((row) => suggest(row))
     .filter((item) => {
       if (priority !== 'ALL' && item.priority !== priority) return false;

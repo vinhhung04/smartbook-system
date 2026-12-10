@@ -7,6 +7,7 @@ const {
   findBookByIsbn13,
   createIncompleteBook,
   updateBookDetails,
+  setBookPurchasingStop,
   deleteBook,
 } = require('../controllers/book.controller');
 const {
@@ -28,6 +29,7 @@ router.get('/isbn13/:isbn13', canReadCatalog, findBookByIsbn13);
 router.post('/incomplete', canCreateIncompleteFromReceiving, createIncompleteBook);
 router.get('/:id', canReadCatalog, getBookById);
 router.patch('/:id', canUpdateCatalogDetails, updateBookDetails);
+router.put('/:id/purchasing', canWriteCatalog, setBookPurchasingStop);
 router.delete('/:id', canWriteCatalog, deleteBook);
 
 module.exports = router;

@@ -11,6 +11,8 @@ const {
   respondSupplierAccountOrder,
   proposeSupplierAccountShortageAction,
 } = require("../controllers/supplier-portal.controller");
+const supplierQuotes = require("../controllers/supplier-quote.controller");
+const rfqs = require("../controllers/rfq.controller");
 const { supplier: supplierDocuments } = require("../controllers/procurement-document.controller");
 const { handleDocumentUpload } = require("../services/procurement-document-storage.service");
 const { authorizeAnyPermission } = require("../middlewares/auth.middleware");
@@ -27,6 +29,18 @@ router.post("/orders/:poId/shortage-reports/:reportId/cannot-fulfill", canWriteS
 router.post("/orders/:poId/shortage-reports/:reportId/redelivery-invoice", canWriteSupplierPortal, createSupplierAccountRedeliveryInvoice);
 router.post("/orders/:poId/respond", canWriteSupplierPortal, respondSupplierAccountOrder);
 router.post("/orders/:poId/shortage-reports/:reportId/propose", canWriteSupplierPortal, proposeSupplierAccountShortageAction);
+
+// Price quotes: the supplier keeps its own price list, SmartBook compares across suppliers.
+router.get("/quotes", canUseSupplierPortal, supplierQuotes.listOwn);
+router.put("/quotes", canWriteSupplierPortal, supplierQuotes.upsertOwn);
+router.delete("/quotes/:variantId", canWriteSupplierPortal, supplierQuotes.deleteOwn);
+router.get("/quote-variants", canUseSupplierPortal, supplierQuotes.searchVariants);
+
+// Requests for quotation the supplier was invited to (sealed: own answers only).
+router.get("/rfqs", canUseSupplierPortal, rfqs.supplierList);
+router.get("/rfqs/:rfqId", canUseSupplierPortal, rfqs.supplierGet);
+router.put("/rfqs/:rfqId/answer", canWriteSupplierPortal, rfqs.supplierAnswer);
+router.post("/rfqs/:rfqId/decline", canWriteSupplierPortal, rfqs.supplierDecline);
 
 // Shared procurement documents (same records SmartBook sees; supplier only sees its own POs).
 router.get("/orders/:poId/documents", canUseSupplierPortal, supplierDocuments.list);

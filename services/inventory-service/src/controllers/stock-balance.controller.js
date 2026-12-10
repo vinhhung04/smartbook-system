@@ -70,6 +70,8 @@ async function getLowStockByWarehouse(req, res) {
       INNER JOIN book_variants bv ON bv.id = sb.variant_id
       INNER JOIN books         b  ON b.id  = bv.book_id
       WHERE  w.is_active = true
+        -- "Ngừng nhập" titles cannot be reordered, so they are not reorder candidates
+        AND  b.purchasing_stopped_at IS NULL
       ${warehouseFilter}
       GROUP BY
         sb.warehouse_id, sb.variant_id,

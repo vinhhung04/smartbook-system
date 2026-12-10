@@ -13,6 +13,8 @@ import { getBorrowLabel } from '@/lib/status-registry';
 import { WALLET_TOPUP_AMOUNTS } from '@/lib/wallet-topup';
 import { CustomerPageHeader } from './_shared/customer-page-header';
 import { FineCard } from './_shared/fine-card';
+import { DateRangeFilter } from '../borrow-shared/date-range-filter';
+import { useDateRange } from '../borrow-shared/use-date-range';
 
 // Ledger amounts are stored positive; the entry type says which way the money went
 // for the available balance (CAPTURE leaves it unchanged: it uses held money).
@@ -27,6 +29,7 @@ export function CustomerFinesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const dateRange = useDateRange();
   const [accountSnapshot, setAccountSnapshot] = useState<any | null>(null);
   const [ledgerRows, setLedgerRows] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +96,8 @@ export function CustomerFinesPage() {
   const fines: any[] = data?.fines || [];
   const openFines = fines.filter((fine) => remainingOf(fine) > 0);
   const settledFines = fines.filter((fine) => remainingOf(fine) <= 0);
+  // Unpaid fines always stay listed; the day range narrows the settled ones only.
+  const shownSettled = settledFines.filter((fine) => dateRange.contains(fine.issued_at));
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
@@ -181,7 +186,9 @@ export function CustomerFinesPage() {
           {settledFines.length > 0 && (
             <SectionCard title="Đã thanh toán / miễn giảm" subtitle={`${settledFines.length} phiếu phạt`}>
               <div className="space-y-3">
-                {settledFines.map((fine: any) => <FineCard key={fine.id} fine={fine} />)}
+                <DateRangeFilter range={dateRange} label="Ngày phát sinh" />
+                {shownSettled.length === 0 && <p className="text-[13px] text-muted-foreground">Không có phiếu phạt trong khoảng ngày này.</p>}
+                {shownSettled.map((fine: any) => <FineCard key={fine.id} fine={fine} />)}
               </div>
             </SectionCard>
           )}

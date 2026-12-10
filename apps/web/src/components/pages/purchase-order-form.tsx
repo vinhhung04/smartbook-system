@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Link2, Plus, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { purchaseOrderService, type PurchaseOrderLinePayload, type VariantSearchItem } from "@/services/purchase-order";
-import { supplierService, type Supplier } from "@/services/supplier";
+import { supplierService, type Supplier, type SupplierQuote } from "@/services/supplier";
+import { formatCurrency } from "./goods-receipt-format";
+import { SupplierQuoteChips } from "@/components/procurement/supplier-quote-chips";
 import { warehouseService, type Warehouse } from "@/services/warehouse";
 import { getApiErrorMessage } from "@/services/api";
 import { Button, IconButton } from "@/components/ui/button";
@@ -58,6 +60,17 @@ export function PurchaseOrderFormPage() {
   const [activeLineKey, setActiveLineKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [quotes, setQuotes] = useState<SupplierQuote[]>([]);
+  const quotedVariantKey = useMemo(() => [...new Set(lines.map((l) => l.variant_id).filter(Boolean))].sort().join(","), [lines]);
+
+  // Supplier price quotes for the linked lines, to compare suppliers before choosing one.
+  useEffect(() => {
+    let cancelled = false;
+    supplierService.getQuotes(quotedVariantKey ? quotedVariantKey.split(",") : [])
+      .then((rows) => { if (!cancelled) setQuotes(rows); })
+      .catch(() => { if (!cancelled) setQuotes([]); }); // comparison is optional, the form still works
+    return () => { cancelled = true; };
+  }, [quotedVariantKey]);
 
   useEffect(() => {
     const load = async () => {
@@ -210,6 +223,9 @@ export function PurchaseOrderFormPage() {
   const totalQty = lines.reduce((sum, line) => sum + (Number(line.ordered_qty) || 0), 0);
   const linkedLines = lines.filter((line) => line.variant_id).length;
   const supplierName = suppliers.find((supplier) => supplier.id === supplierId)?.name;
+  const quotesFor = (variantId: string) => quotes.filter((q) => q.variant_id === variantId);
+  const quotedLines = lines.filter((line) => line.variant_id && quotesFor(line.variant_id).some((q) => q.supplier_id === supplierId));
+  const estimatedTotal = quotedLines.reduce((sum, line) => sum + Number(line.ordered_qty || 0) * (quotesFor(line.variant_id!).find((q) => q.supplier_id === supplierId)?.unit_cost || 0), 0);
   const warehouseName = warehouses.find((warehouse) => warehouse.id === warehouseId);
   const fieldLabel = "mb-1.5 block text-[13px] font-medium text-foreground";
 
@@ -360,6 +376,11 @@ export function PurchaseOrderFormPage() {
                             </button>
                           </p>
                         ) : null}
+                        {line.variant_id && quotesFor(line.variant_id).length > 0 ? (
+                          <div className="mt-2 pl-8">
+                            <SupplierQuoteChips quotes={quotesFor(line.variant_id)} selectedSupplierId={supplierId} onSelect={setSupplierId} orderedQty={Number(line.ordered_qty)} />
+                          </div>
+                        ) : null}
                         <div className="mt-2 grid grid-cols-2 gap-3 pl-8 @2xl/page:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                           <div className="col-span-2 @2xl/page:col-span-1">
                             <label htmlFor={fieldId("title")} className={small}>Tên sách <span aria-hidden="true">*</span></label>
@@ -418,6 +439,9 @@ export function PurchaseOrderFormPage() {
               <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Số đầu sách</dt><dd className="text-right tabular-nums text-foreground">{lines.length}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Đã có trong danh mục</dt><dd className="text-right tabular-nums text-foreground">{linkedLines} / {lines.length}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Tổng số cuốn</dt><dd className="text-right tabular-nums text-foreground">{totalQty.toLocaleString("vi-VN")}</dd></div>
+              {supplierId && quotedLines.length > 0 ? (
+                <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Ước tính theo báo giá ({quotedLines.length}/{lines.length} dòng)</dt><dd className="text-right font-mono tabular-nums text-foreground">{formatCurrency(estimatedTotal)}</dd></div>
+              ) : null}
             </dl>
             <p className="mt-4 border-t border-border pt-4 text-[13px] text-muted-foreground">
               Chưa có giá: nhà cung cấp đề xuất đơn giá cho từng sách, SmartBook duyệt trước khi lập hóa đơn.

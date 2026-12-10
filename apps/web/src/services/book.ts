@@ -66,6 +66,12 @@ export const bookService = {
     return response.data;
   },
 
+  /** "Ngừng nhập": the book stays lendable but can no longer be ordered. */
+  setPurchasingStop: async (id: string, stopped: boolean, reason?: string) => {
+    const response = await inventoryAPI.put(`/api/books/${id}/purchasing`, { stopped, reason });
+    return response.data;
+  },
+
   delete: async (id: string) => {
     await inventoryAPI.delete(`/api/books/${id}`);
   },
