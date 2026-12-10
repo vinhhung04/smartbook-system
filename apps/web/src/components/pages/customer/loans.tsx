@@ -9,6 +9,8 @@ import { cn } from '@/components/ui/utils';
 import { CustomerPageHeader } from './_shared/customer-page-header';
 import { LoanCard } from './_shared/loan-card';
 import { visualEnhancementTokens } from './_shared/visual-enhancement-tokens';
+import { DateRangeFilter } from '../borrow-shared/date-range-filter';
+import { useDateRange } from '../borrow-shared/use-date-range';
 
 const FETCH_PAGE_SIZE = 100;
 const MAX_FETCH_PAGES = 5;
@@ -61,7 +63,10 @@ export function CustomerLoansPage() {
       }),
     [rows],
   );
-  const historyLoans = useMemo(() => rows.filter((r) => !OPEN_STATUSES.includes(String(r.status).toUpperCase())), [rows]);
+  // Open loans always stay listed; the day range narrows the history only.
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
+  const historyLoans = useMemo(() => rows.filter((r) => !OPEN_STATUSES.includes(String(r.status).toUpperCase()) && inDateRange(r.borrow_date)), [rows, inDateRange]);
   const overdueCount = openLoans.filter((r) => r.status === 'OVERDUE').length;
 
   const shown = view === 'open' ? openLoans : view === 'history' ? historyLoans : [...openLoans, ...historyLoans];
@@ -102,13 +107,14 @@ export function CustomerLoansPage() {
             options={[
               { value: 'open', label: `Đang mượn (${openLoans.length})` },
               { value: 'history', label: `Lịch sử (${historyLoans.length})` },
-              { value: 'all', label: `Tất cả (${rows.length})` },
+              { value: 'all', label: `Tất cả (${openLoans.length + historyLoans.length})` },
             ]}
             gradientClassName=""
             className="w-max"
           />
         </div>
       )}
+      {!loading && !error && rows.length > 0 && view !== 'open' && <DateRangeFilter range={dateRange} label="Lịch sử, ngày mượn" />}
 
       {loading ? (
         <div className="space-y-3" aria-busy="true">

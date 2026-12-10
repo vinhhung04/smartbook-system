@@ -56,7 +56,7 @@ export function CustomerWishlistPage() {
       }
       if (alertResp.status === 'fulfilled') {
         const alertList = Array.isArray(alertResp.value?.data) ? alertResp.value.data : [];
-        setAlerts(new Set(alertList.filter((a: any) => a.status === 'ACTIVE').map((a: any) => a.book_id)));
+        setAlerts(new Set(alertList.filter((a: any) => a.status === 'ACTIVE' && !a.warehouse_id).map((a: any) => a.book_id)));
       }
     } finally {
       setLoading(false);

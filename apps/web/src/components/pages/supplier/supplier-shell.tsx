@@ -30,7 +30,7 @@ export function SupplierShell({ supplierName, access, actions, children }: {
       </header>
       <main className="mx-auto max-w-7xl space-y-5 px-5 py-6">
         <p className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
-          Tại đây bạn xác nhận đơn, gửi hóa đơn và phiếu giao hàng, xử lý báo thiếu. Việc kiểm đếm và nhập kho do nhân viên kho SmartBook thực hiện, kết quả hiện lại ở mục chứng từ.
+          Tại đây bạn xác nhận đơn, gửi báo giá, hóa đơn và phiếu giao hàng, xử lý báo thiếu. Việc kiểm đếm và nhập kho do nhân viên kho SmartBook thực hiện, kết quả hiện lại ở mục chứng từ.
         </p>
         {children}
       </main>

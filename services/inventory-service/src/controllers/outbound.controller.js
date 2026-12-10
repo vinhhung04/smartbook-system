@@ -275,6 +275,7 @@ async function listOutboundQueue(req, res) {
           task_id: order.id,
           order_number: order.outbound_number,
           status: order.status,
+          created_at: order.created_at,
           source_warehouse_id: order.warehouse_id,
           source_warehouse_code: order.warehouses?.code || null,
           source_warehouse_name: order.warehouses?.name || null,
@@ -297,6 +298,7 @@ async function listOutboundQueue(req, res) {
         task_id: order.id,
         order_number: order.transfer_number,
         status: order.status,
+        created_at: order.created_at,
         source_warehouse_id: order.from_warehouse_id,
         source_warehouse_code:
           order.warehouses_transfer_orders_from_warehouse_idTowarehouses

@@ -9,7 +9,7 @@ const { readBorrowOperation, prepareBorrowOperation, prepareBorrowOperationInTra
 const { writeAuditLog } = require('../lib/audit');
 const { createNotificationRecord } = require('../lib/notifications');
 const { createPickupQrValue, generateUniquePickupCode } = require('../utils/pickup-code');
-const { parseStatusFilter, searchTerm, countByStatus } = require('../lib/list-query');
+const { parseStatusFilter, searchTerm, countByStatus, parseReportFilters } = require('../lib/list-query');
 const {
   requireWarehouseReadAccess,
   requireWarehouseWriteAccess,
@@ -58,6 +58,8 @@ async function listReservations(req, res) {
   const pagination = parsePagination(req.query);
   const q = searchTerm(req.query);
   const status = parseStatusFilter(req.query.status);
+  const report = parseReportFilters(req.query);
+  if (!report) return res.status(400).json({ message: 'Bộ lọc ngày không hợp lệ' });
 
   try {
     const scopeWhere = await scopedWarehouseWhere(req.user);
@@ -65,6 +67,7 @@ async function listReservations(req, res) {
     // Everything except the status condition; per-status counts are taken over this.
     const whereWithoutStatus = {
       ...scopeWhere,
+      ...(report.date && { reserved_at: report.date }),
       ...(typeof customer_id === 'string' && customer_id ? { customer_id } : {}),
       ...(q
         ? {

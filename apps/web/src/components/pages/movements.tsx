@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/components/ui/utils";
 import { exportToCsv } from "@/lib/export-utils";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 // The API's `type` folds loan reservations (RESERVE/RELEASE) and shelf moves into
 // "transfer". Neither changes how many copies the warehouse holds, so the ledger
@@ -153,12 +155,14 @@ export function MovementsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleDayCount, setVisibleDayCount] = useState(DAY_GROUP_PAGE_SIZE);
+  // A picked day range is fetched from the server (the list holds only the latest 500 rows).
+  const dateRange = useDateRange();
 
   const loadMovements = async () => {
     try {
       setLoading(true);
       const [response, staff] = await Promise.all([
-        stockMovementService.getAll(),
+        stockMovementService.getAll(dateRange.params),
         userService.getWarehouseStaff().catch(() => null),
       ]);
       setMovements(response);
@@ -170,7 +174,9 @@ export function MovementsPage() {
     }
   };
 
-  useEffect(() => { void loadMovements(); }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void loadMovements(); }, [dateRange.params.from, dateRange.params.to]);
+  useEffect(() => { if (dateRange.active) setRangeFilter("ALL"); }, [dateRange.active]);
   useEffect(() => { setVisibleDayCount(DAY_GROUP_PAGE_SIZE); }, [kindFilter, rangeFilter, searchQuery, warehouseFilter]);
 
   const personName = (userId?: string | null) => {
@@ -248,12 +254,14 @@ export function MovementsPage() {
 
   const visibleDayGroups = dayGroups.slice(0, visibleDayCount);
   const hasMoreDays = dayGroups.length > visibleDayCount;
-  const hasFilters = kindFilter !== "all" || rangeFilter !== "ALL" || !!warehouseFilter || !!searchQuery.trim();
+  const hasFilters = kindFilter !== "all" || rangeFilter !== "ALL" || dateRange.active || !!warehouseFilter || !!searchQuery.trim();
   const capped = movements.length >= API_LIMIT;
 
   const clearFilters = () => {
     setKindFilter("all");
     setRangeFilter("ALL");
+    dateRange.setFrom("");
+    dateRange.setTo("");
     setWarehouseFilter("");
     setSearchQuery("");
   };
@@ -264,7 +272,7 @@ export function MovementsPage() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const history = await stockMovementService.getAll({ full: 1 });
+      const history = await stockMovementService.getAll({ full: 1, ...dateRange.params });
       const inScope = applyScope(toRows(history));
       const list = kindFilter === "all" ? inScope : inScope.filter((r) => r.kind === kindFilter);
       if (list.length === 0) { toast.error("Không có biến động nào để xuất"); return; }
@@ -429,8 +437,9 @@ export function MovementsPage() {
                   filters={
                     <>
                       <div className="max-w-full overflow-x-auto">
-                        <SegmentedControl options={RANGE_OPTIONS} value={rangeFilter} onChange={setRangeFilter} layoutId="move-range-filter" className="w-max whitespace-nowrap" />
+                        <SegmentedControl options={RANGE_OPTIONS} value={rangeFilter} onChange={(v) => { setRangeFilter(v); dateRange.setFrom(""); dateRange.setTo(""); }} layoutId="move-range-filter" className="w-max whitespace-nowrap" />
                       </div>
+                      <DateRangeFilter range={dateRange} label="Khoảng ngày" />
                       <div className="flex flex-wrap items-center gap-2 @4xl/page:hidden">
                         <Select value={kindFilter} onValueChange={(v) => setKindFilter(v as Kind | "all")}>
                           <SelectTrigger size="sm" className="w-[190px]" aria-label="Loại biến động">

@@ -143,6 +143,8 @@ function mapBookSummary(book) {
     is_incomplete: Boolean(book.metadata?.is_incomplete),
     // Lets consumers such as ai-service recommendations skip deactivated titles.
     is_active: book.is_active !== false,
+    purchasing_stopped_at: book.purchasing_stopped_at || null,
+    purchasing_stop_reason: book.purchasing_stop_reason || null,
     variant_count: variants.length,
     created_at: book.created_at,
     updated_at: book.updated_at,
@@ -898,6 +900,52 @@ async function updateBookDetails(req, res) {
   }
 }
 
+/** PUT /api/books/:id/purchasing { stopped, reason? }: "Ngừng nhập" on or off. */
+async function setBookPurchasingStop(req, res) {
+  const bookId = parseId(req.params.id);
+  if (!bookId) return res.status(400).json({ message: 'Mã sách không hợp lệ' });
+  const stopped = req.body?.stopped;
+  if (typeof stopped !== 'boolean') return res.status(400).json({ message: 'stopped phải là true hoặc false' });
+  const reason = stopped ? String(req.body?.reason || '').trim() || null : null;
+  if (reason && reason.length > 500) return res.status(400).json({ message: 'Lý do tối đa 500 ký tự' });
+
+  try {
+    const book = await prisma.books.findUnique({
+      where: { id: bookId },
+      select: { id: true, title: true, purchasing_stopped_at: true, purchasing_stop_reason: true },
+    });
+    if (!book) return res.status(404).json({ message: 'Không tìm thấy sách' });
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.books.update({
+        where: { id: bookId },
+        data: {
+          // keep the original date when only the reason changes
+          purchasing_stopped_at: stopped ? (book.purchasing_stopped_at || new Date()) : null,
+          purchasing_stop_reason: reason,
+          updated_at: new Date(),
+        },
+        select: { id: true, purchasing_stopped_at: true, purchasing_stop_reason: true },
+      });
+      await tx.inventory_audit_logs.create({
+        data: {
+          actor_user_id: parseId(req.user?.id || req.user?.sub),
+          action_name: stopped ? 'BOOK_PURCHASING_STOPPED' : 'BOOK_PURCHASING_RESUMED',
+          entity_type: 'BOOK',
+          entity_id: bookId,
+          before_data: { purchasing_stopped_at: book.purchasing_stopped_at, purchasing_stop_reason: book.purchasing_stop_reason },
+          after_data: { title: book.title, purchasing_stopped_at: row.purchasing_stopped_at, purchasing_stop_reason: row.purchasing_stop_reason },
+        },
+      });
+      return row;
+    });
+    return res.json({ data: updated });
+  } catch (error) {
+    console.error('setBookPurchasingStop error:', error);
+    return res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
 async function deleteBook(req, res) {
   const bookId = parseId(req.params.id);
 
@@ -941,5 +989,6 @@ module.exports = {
   findBookByIsbn13,
   createIncompleteBook,
   updateBookDetails,
+  setBookPurchasingStop,
   deleteBook,
 };

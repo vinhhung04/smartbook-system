@@ -30,13 +30,13 @@ export function FilterBar({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-center",
+        "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center",
         className,
       )}
     >
       {/* Search input */}
       {onSearchChange !== undefined && (
-        <div className="relative flex-1 max-w-sm">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
           <input
             type="text"

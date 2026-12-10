@@ -115,6 +115,7 @@ model book_variants {
   picking_task_items          picking_task_items[]
   packing_task_items          packing_task_items[]
 
+  rfq_items            rfq_items[]
   @@index([book_id], map: "idx_book_variants_book_id")
   @@index([isbn13], map: "idx_book_variants_isbn13")
   transfer_discrepancy_items transfer_discrepancy_items[]
@@ -134,6 +135,9 @@ model books {
   country_of_origin String?           @db.VarChar(100)
   default_language  String?           @db.VarChar(10)
   is_active         Boolean           @default(true)
+  /// "Ngừng nhập": still lendable, but no new purchase requests, RFQs or purchase orders.
+  purchasing_stopped_at  DateTime?    @db.Timestamptz(6)
+  purchasing_stop_reason String?      @db.VarChar(500)
   metadata          Json              @default("{}")
   created_at        DateTime          @default(now()) @db.Timestamptz(6)
   updated_at        DateTime          @default(now()) @db.Timestamptz(6)
@@ -688,6 +692,7 @@ model purchase_orders {
   suppliers            suppliers              @relation(fields: [supplier_id], references: [id], onUpdate: NoAction)
   warehouses           warehouses             @relation(fields: [warehouse_id], references: [id], onUpdate: NoAction)
 
+  rfq_items            rfq_items[]
   @@index([status, order_date], map: "idx_purchase_orders_status")
 }
 
@@ -863,7 +868,11 @@ model supplier_variants {
   default_cost   Decimal       @default(0) @db.Decimal(12, 2)
   min_order_qty  Int           @default(1)
   is_preferred   Boolean       @default(false)
+  /// Supplier price quote: effective date and free-text terms, maintained from the supplier account.
+  valid_from     DateTime?     @db.Date
+  note           String?
   created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime      @default(now()) @db.Timestamptz(6)
   suppliers      suppliers     @relation(fields: [supplier_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   book_variants  book_variants @relation(fields: [variant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -891,6 +900,8 @@ model suppliers {
   purchase_order_supplier_responses purchase_order_supplier_responses[]
   procurement_documents procurement_documents[]
   supplier_returns  supplier_returns[]
+  rfq_suppliers     rfq_suppliers[]
+  rfq_quotes        rfq_quotes[]
 }
 
 model supplier_order_dispatches {
@@ -1120,6 +1131,7 @@ model warehouses {
   packing_tasks                                                 packing_tasks[]
   discrepancies_from transfer_discrepancies[] @relation("TransferDiscrepancyFromWarehouse")
   discrepancies_to transfer_discrepancies[] @relation("TransferDiscrepancyToWarehouse")
+  rfqs                 rfqs[]
 }
 
 /// This table stores AI-assisted smart receiving drafts created from OCR-scanned invoices/receiving notes.
@@ -1207,6 +1219,7 @@ model purchase_requests {
   book_variants         book_variants?  @relation(fields: [book_variant_id], references: [id], onUpdate: NoAction)
   purchase_orders       purchase_orders? @relation(fields: [purchase_order_id], references: [id], onUpdate: NoAction)
 
+  rfq_items             rfq_items[]
   @@index([created_by_user_id], map: "idx_purchase_requests_user")
   @@index([status, created_at], map: "idx_purchase_requests_status")
 }
@@ -1575,4 +1588,80 @@ model transfer_discrepancy_resolutions {
   discrepancy transfer_discrepancies @relation(fields: [discrepancy_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   discrepancy_item transfer_discrepancy_items @relation(fields: [discrepancy_item_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   redelivery_transfer transfer_orders? @relation("TransferDiscrepancyRedelivery", fields: [redelivery_transfer_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// Request for quotation: several suppliers price the same books; SmartBook awards per book.
+/// status: OPEN | AWARDED | CANCELLED. The deadline is soft: suppliers cannot answer after it,
+/// the manager can still award or extend.
+model rfqs {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rfq_number         String          @unique @db.VarChar(40)
+  warehouse_id       String          @db.Uuid
+  status             String          @default("OPEN") @db.VarChar(20)
+  response_deadline  DateTime        @db.Timestamptz(6)
+  note               String?
+  created_by_user_id String          @db.Uuid
+  awarded_at         DateTime?       @db.Timestamptz(6)
+  created_at         DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime        @default(now()) @db.Timestamptz(6)
+  warehouses         warehouses      @relation(fields: [warehouse_id], references: [id], onUpdate: NoAction)
+  rfq_items          rfq_items[]
+  rfq_suppliers      rfq_suppliers[]
+
+  @@index([status, created_at], map: "idx_rfqs_status_created")
+}
+
+model rfq_items {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rfq_id              String             @db.Uuid
+  variant_id          String             @db.Uuid
+  quantity            Int
+  /// The approved purchase request this line came from (AI or staff).
+  purchase_request_id String?            @db.Uuid
+  /// Purchase order created when this line was awarded.
+  purchase_order_id   String?            @db.Uuid
+  rfqs                rfqs               @relation(fields: [rfq_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  book_variants       book_variants      @relation(fields: [variant_id], references: [id], onUpdate: NoAction)
+  purchase_requests   purchase_requests? @relation(fields: [purchase_request_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  purchase_orders     purchase_orders?   @relation(fields: [purchase_order_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  rfq_quotes          rfq_quotes[]
+
+  @@unique([rfq_id, variant_id])
+  @@index([purchase_request_id], map: "idx_rfq_items_purchase_request")
+}
+
+/// One invited supplier. status: INVITED | RESPONDED | DECLINED.
+model rfq_suppliers {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rfq_id         String    @db.Uuid
+  supplier_id    String    @db.Uuid
+  status         String    @default("INVITED") @db.VarChar(20)
+  decline_reason String?
+  responded_at   DateTime? @db.Timestamptz(6)
+  email_sent_at  DateTime? @db.Timestamptz(6)
+  email_error    String?   @db.VarChar(500)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  rfqs           rfqs      @relation(fields: [rfq_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  suppliers      suppliers @relation(fields: [supplier_id], references: [id], onUpdate: NoAction)
+
+  @@unique([rfq_id, supplier_id])
+  @@index([supplier_id], map: "idx_rfq_suppliers_supplier")
+}
+
+/// A supplier's answer for one RFQ line; sealed (never shown to other suppliers).
+model rfq_quotes {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rfq_item_id    String    @db.Uuid
+  supplier_id    String    @db.Uuid
+  unit_cost      Decimal   @db.Decimal(12, 2)
+  available_qty  Int
+  lead_time_days Int?
+  valid_until    DateTime? @db.Date
+  note           String?
+  awarded        Boolean   @default(false)
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+  rfq_items      rfq_items @relation(fields: [rfq_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  suppliers      suppliers @relation(fields: [supplier_id], references: [id], onUpdate: NoAction)
+
+  @@unique([rfq_item_id, supplier_id])
 }

@@ -1,10 +1,11 @@
 const crypto = require("node:crypto");
+const { purchasingStopError } = require("../services/purchasing-stop.service");
 
 const { prisma } = require("../lib/prisma");
 const { snapshotFromVariant, poItemTitle, poItemCode, isInvoiceFirst } = require("../services/purchase-order-line.service");
 const { FulfillmentError, loadInvoiceFulfillment, normalizeDeliveryAgainstInvoice } = require("../services/invoice-fulfillment.service");
 
-const { parseId, toInt, normalizeText, normalizeIsbn13 } = require("../utils/validation");
+const { parseId, toInt, normalizeText, normalizeIsbn13, parseDateRange } = require("../utils/validation");
 const { claimApprovedOrderForDispatch, emailPurchaseOrderDispatch } = require("../services/purchase-order-dispatch.service");
 const { sendMail } = require("../lib/email-sender");
 const { registerDeliveryNote } = require("../services/procurement-document.service");
@@ -410,6 +411,8 @@ async function normalizePurchaseOrderPayload(tx, body) {
     if (variantCount !== linkedVariantIds.length) {
       return { invalid: true, message: "Có ấn bản không hợp lệ hoặc đã ngừng hoạt động" };
     }
+    const stopped = await purchasingStopError(tx, linkedVariantIds);
+    if (stopped) return { invalid: true, statusCode: 409, message: stopped };
   }
 
   return {
@@ -640,8 +643,11 @@ async function getPurchaseOrders(req, res) {
   const search = normalizeText(req.query.search);
   const view = String(req.query.view || "all").trim().toLowerCase();
   const userId = parseId(req.user?.id);
+  const range = parseDateRange(req.query);
+  if (!range) return res.status(400).json({ message: "Bộ lọc ngày không hợp lệ" });
 
   const where = {};
+  if (range.date) where.created_at = range.date;
   if (status && status.toUpperCase() !== "ALL") where.status = status.toUpperCase();
   if (supplierId) where.supplier_id = supplierId;
   if (warehouseId) {

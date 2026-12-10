@@ -29,6 +29,8 @@ import { getApiErrorMessage } from '@/services/api';
 import { type StageTab } from './borrow-shared/stage-tabs';
 import { ListFooter } from './borrow-shared/list-footer';
 import { sumCounts, useServerList } from './borrow-shared/use-server-list';
+import { DateRangeFilter } from './borrow-shared/date-range-filter';
+import { useDateRange } from './borrow-shared/use-date-range';
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: 'Tiền mặt',
@@ -72,10 +74,11 @@ export function BorrowFinesPage() {
   const tab: TabKey = isTabKey(tabParam) ? tabParam : 'open';
   const activeTab = TABS.find((item) => item.key === tab) ?? TABS[0];
 
+  const dateRange = useDateRange();
   const list = useServerList(borrowService.getFines, {
     pageSize: PAGE_SIZE,
     errorMessage: 'Không tải được danh sách tiền phạt',
-    params: activeTab.statuses.length ? { status: activeTab.statuses.join(',') } : {},
+    params: { ...(activeTab.statuses.length ? { status: activeTab.statuses.join(',') } : {}), ...dateRange.params },
   });
 
   // Money totals cover every fine, not just the page on screen.
@@ -338,6 +341,7 @@ export function BorrowFinesPage() {
                   onSearchChange={list.setSearch}
                   searchPlaceholder="Tìm theo tên, mã khách hoặc mã phiếu mượn..."
                   showSearchClear
+                  filters={<DateRangeFilter range={dateRange} label="Ngày phạt" />}
                 />
               </div>
 

@@ -117,7 +117,10 @@ async def _find_relevant_async(
             ]
             if embed_result is not None else []
         )
-        keyword = await store.search_keyword(vector_store.CORPUS_DOC, query, k=top_k)
+        # The default keyword mode ANDs every word, so "các", "ở", "nào", "làm sao" in a natural
+        # question kept the keyword arm empty; AND over the content words only.
+        keyword_query = " ".join(vector_store.keyword_terms(query)) or query
+        keyword = await store.search_keyword(vector_store.CORPUS_DOC, keyword_query, k=top_k)
         fused = fusion.reciprocal_rank_fusion([semantic, keyword], limit=top_k)
         signals = confidence.extract_signals(
             vector_store.CORPUS_DOC, semantic, keyword, fused, semantic_available=embed_result is not None,
@@ -125,7 +128,15 @@ async def _find_relevant_async(
         )
         result = confidence.evaluate(signals, confidence.DOC_CONFIDENCE)
         confidence.log_decision(result)
-        matches = [FAQMatch(entry=_entry_from_hit(hit), score=hit.score) for hit in fused]
+        matches = []
+        for hit in fused:
+            entry = _entry_from_hit(hit)
+            # RRF keeps one chunk per document (the semantic one): a different section the
+            # keyword arm matched ("nạp tiền vào ví" under "Thanh toán VNPay") would be lost.
+            extra = next((h for h in keyword if h.source_id == hit.source_id), None)
+            if extra is not None and extra.chunk_id != hit.chunk_id:
+                entry["answer"] = f"{entry['answer']}\n\n{extra.content.strip()}"
+            matches.append(FAQMatch(entry=entry, score=hit.score))
         return matches, result
     finally:
         if engine is not None:

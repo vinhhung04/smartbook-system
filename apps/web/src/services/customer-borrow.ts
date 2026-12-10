@@ -134,13 +134,14 @@ export const customerBorrowService = {
     return response.data;
   },
 
-  async subscribeAvailabilityAlert(bookId: string) {
-    const response = await gatewayAPI.post('/my/availability-alerts', { book_id: bookId });
+  /** Without warehouseId: any branch. With it: only when that branch has the book. */
+  async subscribeAvailabilityAlert(bookId: string, warehouseId?: string) {
+    const response = await gatewayAPI.post('/my/availability-alerts', { book_id: bookId, ...(warehouseId ? { warehouse_id: warehouseId } : {}) });
     return response.data;
   },
 
-  async unsubscribeAvailabilityAlert(bookId: string) {
-    const response = await gatewayAPI.delete(`/my/availability-alerts/${bookId}`);
+  async unsubscribeAvailabilityAlert(bookId: string, warehouseId?: string) {
+    const response = await gatewayAPI.delete(`/my/availability-alerts/${bookId}`, { params: warehouseId ? { warehouse_id: warehouseId } : undefined });
     return response.data;
   },
 

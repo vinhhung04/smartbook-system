@@ -54,7 +54,13 @@ _TERM_RE = re.compile(r"[a-z0-9]+")
 def keyword_terms(query: str) -> list[str]:
     """Tu noi dung cua cau hoi, da bo dau, giu thu tu, khong trung lap."""
     terms: list[str] = []
-    for token in _TERM_RE.findall(normalize_text(query or "")):
+    tokens = _TERM_RE.findall(normalize_text(query or ""))
+    for i, token in enumerate(tokens):
+        # "khác nhau ở điểm nào/gì" asks "how": "điểm" there is part of the question, not
+        # a content word ("địa điểm nào" keeps it).
+        if (token == "diem" and tokens[i + 1:i + 2] in (["nao"], ["gi"])
+                and tokens[i - 1:i] != ["dia"]):
+            continue
         if len(token) >= 2 and token not in _KEYWORD_STOPWORDS and token not in terms:
             terms.append(token)
     return terms

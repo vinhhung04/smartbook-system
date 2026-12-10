@@ -28,6 +28,7 @@ export default function CustomerBookDetailScreen() {
   const [isReserving, setIsReserving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [branchId, setBranchId] = useState<string | null>(null);
+  const [publicBranches, setPublicBranches] = useState<{ id: string; name: string }[]>([]);
   const engagement = useBookEngagement(id);
   const reserveLock = useSubmitLock();
 
@@ -47,6 +48,10 @@ export default function CustomerBookDetailScreen() {
     setIsLoading(true);
     load().finally(() => setIsLoading(false));
   }, [load]);
+
+  useEffect(() => {
+    customerCatalogApi.getPublicBranches().then(setPublicBranches).catch(() => { /* the per-branch alerts just stay hidden */ });
+  }, []);
 
   const payload = book ? buildReservationPayload(book, branchId) : null;
   const chosenBranch = book?.locations.find((location) => location.warehouse_id === branchId) ?? null;
@@ -88,6 +93,7 @@ export default function CustomerBookDetailScreen() {
   if (isReservable) buttonLabel = chosenBranch && payload ? `Đặt trước tại ${chosenBranch.warehouse_name}` : 'Chọn chi nhánh nhận sách';
 
   const branchesWithStock = book ? book.locations.filter((location) => location.available_quantity > 0).length : 0;
+  const emptyBranches = book ? publicBranches.filter((branch) => !book.locations.some((location) => location.warehouse_id === branch.id && location.available_quantity > 0)) : [];
 
   if (isLoading) {
     return (
@@ -203,6 +209,31 @@ export default function CustomerBookDetailScreen() {
               </View>
             )}
           </View>
+
+          {emptyBranches.length > 0 && engagement.branchAlerts !== null ? (
+            <View style={{ gap: space.md }} testID="branch-alerts">
+              <SectionHeader title="Chi nhánh đang hết sách" caption="Nhận thông báo khi đúng chi nhánh bạn muốn có sách." />
+              <View style={{ gap: space.sm }}>
+                {emptyBranches.map((branch) => {
+                  const on = engagement.branchAlerts?.has(branch.id) ?? false;
+                  return (
+                    <Button
+                      key={branch.id}
+                      testID={`branch-alert-${branch.id}`}
+                      label={on ? `Sẽ báo khi ${branch.name} có sách` : `Báo khi ${branch.name} có sách`}
+                      icon={on ? 'notifications' : 'notifications-outline'}
+                      variant="secondary"
+                      size="md"
+                      loading={engagement.busy === `branch:${branch.id}`}
+                      disabled={engagement.busy !== null}
+                      onPress={() => void engagement.toggleBranchAlert(branch.id, branch.name)}
+                      accessibilityLabel={on ? `Hủy báo khi ${branch.name} có sách` : `Báo cho tôi khi ${branch.name} có sách`}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
 
           {book.description ? (
             <View style={{ gap: space.md }}>

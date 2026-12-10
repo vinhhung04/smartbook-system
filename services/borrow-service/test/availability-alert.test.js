@@ -14,6 +14,8 @@ const OTHER_BOOK_ID = '22222222-2222-4222-8222-222222222222';
 const VARIANT_ID = '33333333-3333-4333-8333-333333333333';
 const BRANCH_Q1 = { warehouse_id: 'aaaaaaaa-0000-4000-8000-000000000001', warehouse_name: 'Chi nhánh Quận 1', available_quantity: 2 };
 const LIBRARY = { warehouse_id: 'aaaaaaaa-0000-4000-8000-000000000002', warehouse_name: 'Thư viện Trung tâm', available_quantity: 1 };
+// a branch with no copy in branchAvailability
+const BRANCH_TD = { warehouse_id: 'aaaaaaaa-0000-4000-8000-000000000003', warehouse_name: 'Chi nhánh Thủ Đức', available_quantity: 1 };
 
 const branchAvailability = { book_id: BOOK_ID, title: 'Dế Mèn Phiêu Lưu Ký', available_quantity: 3, reservable: true, pickup_branches: [BRANCH_Q1, LIBRARY] };
 // What inventory reports when the only copies sit in an internal WAREHOUSE.
@@ -29,8 +31,9 @@ const stockChanged = (overrides = {}) => ({
 
 // ── in-memory store ──────────────────────────────────────────────────────────
 
+// a missing column reads as null, as in the database (alerts made before warehouse_id existed)
 function matches(row, where = {}) {
-  return Object.entries(where).every(([key, cond]) => row[key] === cond);
+  return Object.entries(where).every(([key, cond]) => (row[key] ?? null) === cond);
 }
 
 /** Transactions run one at a time (as Postgres serializes the conditional
@@ -53,6 +56,23 @@ function createStore(alerts = [], { failNotificationWrites = 0 } = {}) {
           const hits = target.availability_alerts.filter((row) => matches(row, where));
           hits.forEach((row) => Object.assign(row, data));
           return { count: hits.length };
+        },
+        async findFirst({ where }) {
+          const row = target.availability_alerts.find((item) => matches(item, where));
+          return row ? { ...row } : null;
+        },
+        // the unique index (customer_id, book_id, warehouse_id) NULLS NOT DISTINCT
+        async create({ data }) {
+          const key = { customer_id: data.customer_id, book_id: data.book_id, warehouse_id: data.warehouse_id ?? null };
+          if (target.availability_alerts.some((item) => matches(item, key))) throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+          const created = { id: `alert-${target.availability_alerts.length + 1}`, notified_at: null, created_at: new Date(), ...data };
+          target.availability_alerts.push(created);
+          return { ...created };
+        },
+        async update({ where, data }) {
+          const row = target.availability_alerts.find((item) => item.id === where.id);
+          Object.assign(row, data);
+          return { ...row };
         },
         async upsert({ where, create, update }) {
           const key = where.customer_id_book_id;
@@ -117,7 +137,7 @@ const notifiedCustomers = (store) => store.state.customer_notifications.map((n) 
 /** Loads wishlist.controller with stubbed prisma, session and inventory.
  *  `availability` is what inventory reports for the book: a value, a function
  *  of the book id, or an Error (inventory unreachable). */
-function loadControllerWith(store, availability = warehouseOnly) {
+function loadControllerWith(store, availability = warehouseOnly, { publicBranch = null } = {}) {
   const prismaPath = require.resolve('../src/lib/prisma');
   const customerControllerPath = require.resolve('../src/controllers/customer.controller');
   const inventoryPath = require.resolve('../src/services/inventory-integration.service');
@@ -132,6 +152,11 @@ function loadControllerWith(store, availability = warehouseOnly) {
   require.cache[inventoryPath] = {
     id: inventoryPath, filename: inventoryPath, loaded: true,
     exports: {
+      // only BRANCH_Q1, LIBRARY and BRANCH_TD are public branches here
+      getPublicBranch: async ({ warehouseId }) => {
+        if (publicBranch instanceof Error) throw publicBranch;
+        return [BRANCH_Q1, LIBRARY, BRANCH_TD].some((b) => b.warehouse_id === warehouseId) ? { id: warehouseId } : null;
+      },
       getBookPublicAvailability: async ({ bookId }) => {
         calls.push(bookId);
         const value = typeof availability === 'function' ? availability(bookId) : availability;
@@ -377,6 +402,84 @@ test('cancelling removes only the caller\'s alert, and a cancelled alert is neve
 
   await dispatch(store, branchAvailability, stockChanged());
   assert.deepEqual(notifiedCustomers(store), ['cust-b']);
+});
+
+// ── per-branch alerts ───────────────────────────────────────────────────────
+
+test('branch alert: book on other branches but not this one → 201, alert keeps the branch', async () => {
+  const store = createStore();
+  const { controller } = loadControllerWith(store, branchAvailability);
+  const res = await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: BRANCH_TD.warehouse_id.toUpperCase() });
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.body.data.warehouse_id, BRANCH_TD.warehouse_id);
+  // the book-wide alert is still refused while other branches hold copies
+  assert.equal((await subscribe(controller, 'cust-a')).statusCode, 409);
+});
+
+test('branch alert: refused while that branch has a copy, for a non-public branch and a bad id', async () => {
+  const store = createStore();
+  const { controller } = loadControllerWith(store, branchAvailability);
+  const here = await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: BRANCH_Q1.warehouse_id });
+  assert.equal(here.statusCode, 409);
+  assert.equal(here.body.message, 'Chi nhánh này đang có sách, bạn có thể đặt trước ngay.');
+  assert.equal((await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: 'bbbbbbbb-0000-4000-8000-000000000009' })).statusCode, 404);
+  assert.equal((await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: 'not-a-uuid' })).statusCode, 400);
+  assert.equal(store.state.availability_alerts.length, 0);
+});
+
+test('branch alert: branch check unreachable → 503, no alert (fail closed)', async () => {
+  const store = createStore();
+  const { controller } = loadControllerWith(store, branchAvailability, { publicBranch: new Error('down') });
+  assert.equal((await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: BRANCH_TD.warehouse_id })).statusCode, 503);
+  assert.equal(store.state.availability_alerts.length, 0);
+});
+
+test('branch alert: a copy reaching that branch between the checks → 409 and the alert is removed', async () => {
+  const store = createStore();
+  let call = 0;
+  const atTd = { ...branchAvailability, pickup_branches: [BRANCH_Q1, BRANCH_TD] };
+  const { controller } = loadControllerWith(store, () => (call++ === 0 ? branchAvailability : atTd));
+  assert.equal((await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: BRANCH_TD.warehouse_id })).statusCode, 409);
+  assert.equal(store.state.availability_alerts.length, 0);
+});
+
+test('book-wide and branch alerts coexist; cancelling one keeps the other', async () => {
+  const store = createStore();
+  const { controller } = loadControllerWith(store, warehouseOnly);
+  assert.equal((await subscribe(controller, 'cust-a')).statusCode, 201);
+  assert.equal((await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: BRANCH_TD.warehouse_id })).statusCode, 201);
+  assert.equal((await subscribe(controller, 'cust-a', BOOK_ID, { warehouse_id: BRANCH_TD.warehouse_id })).statusCode, 201);
+  assert.equal(store.state.availability_alerts.length, 2);
+
+  await controller.unsubscribeAvailabilityAlert({ user: { customer_id: 'cust-a' }, params: { bookId: BOOK_ID }, query: { warehouse_id: BRANCH_TD.warehouse_id } }, response());
+  assert.deepEqual(store.state.availability_alerts.map((row) => row.warehouse_id ?? null), [null]);
+  await controller.unsubscribeAvailabilityAlert({ user: { customer_id: 'cust-a' }, params: { bookId: BOOK_ID }, query: {} }, response());
+  assert.equal(store.state.availability_alerts.length, 0);
+});
+
+test('racing branch subscribes keep one alert per branch', async () => {
+  const store = createStore();
+  const { controller } = loadControllerWith(store, warehouseOnly);
+  const body = { warehouse_id: BRANCH_TD.warehouse_id };
+  const results = await Promise.all([subscribe(controller, 'cust-a', BOOK_ID, body), subscribe(controller, 'cust-a', BOOK_ID, body)]);
+  assert.deepEqual(results.map((res) => res.statusCode), [201, 201]);
+  assert.equal(store.state.availability_alerts.length, 1);
+});
+
+test('dispatch: a branch alert waits for its branch and names only that branch', async () => {
+  const store = createStore([alert('alert-td', 'cust-a', { warehouse_id: BRANCH_TD.warehouse_id }), alert('alert-any', 'cust-b')]);
+
+  await dispatch(store, branchAvailability, stockChanged());
+  assert.deepEqual(notifiedCustomers(store), ['cust-b']);
+  assert.equal(store.state.availability_alerts.find((row) => row.id === 'alert-td').status, 'ACTIVE');
+
+  await dispatch(store, { ...branchAvailability, pickup_branches: [BRANCH_Q1, BRANCH_TD] }, stockChanged({ warehouse_id: BRANCH_TD.warehouse_id }));
+  assert.deepEqual(notifiedCustomers(store), ['cust-a', 'cust-b']);
+  const sent = store.state.customer_notifications.find((n) => n.customer_id === 'cust-a');
+  assert.match(sent.body, /Chi nhánh Thủ Đức \(còn 1 cuốn\)/);
+  assert.doesNotMatch(sent.body, /Quận 1/);
+  assert.equal(sent.metadata.alert_warehouse_id, BRANCH_TD.warehouse_id);
+  assert.equal(store.state.availability_alerts.find((row) => row.id === 'alert-td').status, 'NOTIFIED');
 });
 
 // ── dispatch ─────────────────────────────────────────────────────────────────

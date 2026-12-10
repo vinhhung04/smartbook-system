@@ -363,12 +363,15 @@ model availability_alerts {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   customer_id String    @db.Uuid
   book_id     String    @db.Uuid
+  /// null = any public branch, else only this branch (inventory warehouses.id, logical reference)
+  warehouse_id String?  @db.Uuid
   status      String    @default("ACTIVE") @db.VarChar(20)
   notified_at DateTime? @db.Timestamptz(6)
   created_at  DateTime  @default(now()) @db.Timestamptz(6)
   customers   customers @relation(fields: [customer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@unique([customer_id, book_id], map: "uniq_availability_alerts_customer_book")
+  /// the database index is NULLS NOT DISTINCT (migration 20261210160000): one book-wide alert per reader and book
+  @@unique([customer_id, book_id, warehouse_id], map: "uniq_availability_alerts_customer_book_branch")
   @@index([book_id, status], map: "idx_availability_alerts_book_status")
 }
 

@@ -7,6 +7,7 @@ export interface OutboundQueueItem {
   task_id: string;
   order_number: string;
   status: string;
+  created_at?: string;
   source_warehouse_id: string;
   source_warehouse_code: string | null;
   source_warehouse_name: string | null;

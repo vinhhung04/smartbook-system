@@ -1,3 +1,4 @@
+const { parseDateRange } = require('../utils/validation');
 const { scopedWarehouseWhere, scopeErrorStatus } = require('../utils/warehouse-scope.utils');
 
 const { prisma } = require('../lib/prisma');
@@ -26,6 +27,9 @@ async function getStockMovements(req, res) {
     // Only movements of warehouses the caller may read: the 500-row window is
     // taken AFTER the filter, so another warehouse's rows never fill it.
     const where = await scopedWarehouseWhere(req.user, 'warehouse_id', req.query?.warehouse_id || null);
+    const range = parseDateRange(req.query);
+    if (!range) return res.status(400).json({ message: 'Bộ lọc ngày không hợp lệ' });
+    if (range.date) where.created_at = range.date;
     if (['1', 'true'].includes(String(req.query?.summary || ''))) {
       // The reports' in/out chart covers whole periods: the latest 500 rows reached back only a
       // few days once the warehouse had a year of history (2026-11-30). Only the fields it reads.

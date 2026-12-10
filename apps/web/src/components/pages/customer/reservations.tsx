@@ -11,6 +11,8 @@ import { cn } from '@/components/ui/utils';
 import { CustomerPageHeader } from './_shared/customer-page-header';
 import { ReservationCard } from './_shared/reservation-card';
 import { visualEnhancementTokens } from './_shared/visual-enhancement-tokens';
+import { DateRangeFilter } from '../borrow-shared/date-range-filter';
+import { useDateRange } from '../borrow-shared/use-date-range';
 
 const FETCH_PAGE_SIZE = 100;
 const MAX_FETCH_PAGES = 5;
@@ -75,7 +77,10 @@ export function CustomerReservationsPage() {
       }),
     [rows],
   );
-  const historyRows = useMemo(() => rows.filter((r) => !LIVE_STATUSES.includes(String(r.status).toUpperCase())), [rows]);
+  // Live reservations always stay listed; the day range narrows the history only.
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
+  const historyRows = useMemo(() => rows.filter((r) => !LIVE_STATUSES.includes(String(r.status).toUpperCase()) && inDateRange(r.reserved_at)), [rows, inDateRange]);
   const readyCount = liveRows.filter((r) => r.status === 'READY_FOR_PICKUP').length;
 
   const shown = view === 'live' ? liveRows : view === 'history' ? historyRows : [...liveRows, ...historyRows];
@@ -116,13 +121,14 @@ export function CustomerReservationsPage() {
             options={[
               { value: 'live', label: `Đang chờ (${liveRows.length})` },
               { value: 'history', label: `Lịch sử (${historyRows.length})` },
-              { value: 'all', label: `Tất cả (${rows.length})` },
+              { value: 'all', label: `Tất cả (${liveRows.length + historyRows.length})` },
             ]}
             gradientClassName=""
             className="w-max"
           />
         </div>
       )}
+      {!loading && !error && rows.length > 0 && view !== 'live' && <DateRangeFilter range={dateRange} label="Lịch sử, ngày đặt" />}
 
       {loading ? (
         <div className="space-y-3" aria-busy="true">

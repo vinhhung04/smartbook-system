@@ -50,13 +50,16 @@ async function dispatchAvailabilityAlerts(envelope, { prisma, getAvailability, c
 
   const alerts = await prisma.availability_alerts.findMany({
     where: { book_id: availability.book_id, status: 'ACTIVE', notified_at: null },
-    select: { id: true, customer_id: true },
+    select: { id: true, customer_id: true, warehouse_id: true },
     orderBy: [{ created_at: 'asc' }],
   });
 
-  const message = buildAlertNotification(availability, branches);
   let notified = 0;
   for (const alert of alerts) {
+    // a branch alert waits for that branch only, and its message names only that branch
+    const alertBranches = alert.warehouse_id ? branches.filter((branch) => branch.warehouse_id === alert.warehouse_id) : branches;
+    if (alertBranches.length === 0) continue;
+    const message = buildAlertNotification(availability, alertBranches);
     const sent = await prisma.$transaction(async (tx) => {
       const claim = await tx.availability_alerts.updateMany({
         where: { id: alert.id, status: 'ACTIVE', notified_at: null },
@@ -75,7 +78,8 @@ async function dispatchAvailabilityAlerts(envelope, { prisma, getAvailability, c
         metadata: {
           availability_alert_id: alert.id,
           event_id: envelope.event_id || null,
-          pickup_branches: branches.map((branch) => ({
+          alert_warehouse_id: alert.warehouse_id || null,
+          pickup_branches: alertBranches.map((branch) => ({
             warehouse_id: branch.warehouse_id,
             warehouse_name: branch.warehouse_name,
             available_quantity: branch.available_quantity,

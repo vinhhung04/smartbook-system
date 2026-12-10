@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/pagination";
 import { getPaginationRange } from "@/lib/pagination";
 import { cn } from "@/components/ui/utils";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 const MANAGER_ROLES = ["ADMIN", "MANAGER"];
 const PAGE_SIZE = 10;
@@ -108,6 +110,8 @@ function StockAuditListView() {
       .catch(() => {});
   }, [isManager]);
 
+  const dateRange = useDateRange();
+  const inDateRange = dateRange.contains;
   const filtered = useMemo(() => {
     const byStatus = statusFilter === "ALL"
       ? audits
@@ -115,14 +119,15 @@ function StockAuditListView() {
         ? audits.filter((a) => ["DRAFT", "IN_PROGRESS"].includes(a.status))
         : audits.filter((a) => a.status === statusFilter);
     const q = search.trim().toLowerCase();
-    if (!q) return byStatus;
-    return byStatus.filter(
+    const dated = byStatus.filter((a) => inDateRange(a.created_at));
+    if (!q) return dated;
+    return dated.filter(
       (a) =>
         a.audit_number.toLowerCase().includes(q) ||
         (a.warehouse_name || "").toLowerCase().includes(q) ||
         (a.warehouse_code || "").toLowerCase().includes(q),
     );
-  }, [audits, statusFilter, search]);
+  }, [audits, statusFilter, search, inDateRange]);
 
   const counts = useMemo(() => ({
     total: audits.length,
@@ -273,7 +278,7 @@ function StockAuditListView() {
             </h2>
             {!loading && audits.length > 0 && (
               <div className="w-full @xl:w-auto @xl:min-w-[18rem]">
-                <FilterBar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Số phiếu hoặc kho" showSearchClear />
+                <FilterBar searchValue={search} onSearchChange={setSearch} searchPlaceholder="Số phiếu hoặc kho" showSearchClear filters={<DateRangeFilter range={dateRange} label="Ngày tạo" />} />
               </div>
             )}
           </div>

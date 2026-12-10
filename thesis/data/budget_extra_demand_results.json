@@ -1,0 +1,2258 @@
+{
+  "protocol": {
+    "candidate": "SB_NOFLOOR_PROTECT",
+    "rates": [
+      "x1.5",
+      "x2",
+      "x3"
+    ],
+    "multipliers": [
+      0.5,
+      1,
+      1.5
+    ],
+    "seed": 20261501,
+    "exploratory": true
+  },
+  "claim": {
+    "wins": 12,
+    "runs": 12,
+    "holds": true
+  },
+  "meta": [
+    {
+      "label": "public",
+      "scenario": "REAL_HALF",
+      "rate": "x1.5",
+      "titles": 12079,
+      "real_loans": 267930,
+      "lost_requests_added": 134130,
+      "empty_title_days": 114262
+    },
+    {
+      "label": "public",
+      "scenario": "REAL_HALF",
+      "rate": "x2",
+      "titles": 12079,
+      "real_loans": 267930,
+      "lost_requests_added": 267556,
+      "empty_title_days": 114262
+    },
+    {
+      "label": "public",
+      "scenario": "REAL_HALF",
+      "rate": "x3",
+      "titles": 12079,
+      "real_loans": 267930,
+      "lost_requests_added": 535931,
+      "empty_title_days": 114262
+    },
+    {
+      "label": "public",
+      "scenario": "REAL_SINGLE",
+      "rate": "x1.5",
+      "titles": 12079,
+      "real_loans": 267930,
+      "lost_requests_added": 134130,
+      "empty_title_days": 114262
+    },
+    {
+      "label": "public",
+      "scenario": "REAL_SINGLE",
+      "rate": "x2",
+      "titles": 12079,
+      "real_loans": 267930,
+      "lost_requests_added": 267556,
+      "empty_title_days": 114262
+    },
+    {
+      "label": "public",
+      "scenario": "REAL_SINGLE",
+      "rate": "x3",
+      "titles": 12079,
+      "real_loans": 267930,
+      "lost_requests_added": 535931,
+      "empty_title_days": 114262
+    },
+    {
+      "label": "univ",
+      "scenario": "REAL_HALF",
+      "rate": "x1.5",
+      "titles": 7563,
+      "real_loans": 52389,
+      "lost_requests_added": 25953,
+      "empty_title_days": 458267
+    },
+    {
+      "label": "univ",
+      "scenario": "REAL_HALF",
+      "rate": "x2",
+      "titles": 7563,
+      "real_loans": 52389,
+      "lost_requests_added": 52256,
+      "empty_title_days": 458267
+    },
+    {
+      "label": "univ",
+      "scenario": "REAL_HALF",
+      "rate": "x3",
+      "titles": 7563,
+      "real_loans": 52389,
+      "lost_requests_added": 104795,
+      "empty_title_days": 458267
+    },
+    {
+      "label": "univ",
+      "scenario": "REAL_SINGLE",
+      "rate": "x1.5",
+      "titles": 7563,
+      "real_loans": 52389,
+      "lost_requests_added": 25953,
+      "empty_title_days": 458267
+    },
+    {
+      "label": "univ",
+      "scenario": "REAL_SINGLE",
+      "rate": "x2",
+      "titles": 7563,
+      "real_loans": 52389,
+      "lost_requests_added": 52256,
+      "empty_title_days": 458267
+    },
+    {
+      "label": "univ",
+      "scenario": "REAL_SINGLE",
+      "rate": "x3",
+      "titles": 7563,
+      "real_loans": 52389,
+      "lost_requests_added": 104795,
+      "empty_title_days": 458267
+    }
+  ],
+  "summary": [
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x1.5",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.962527607588737,
+        "production": 0.9185772504227773,
+        "best": 0.9170755824161607
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 4.545202517257629,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 54.811389090098615,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -9662,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 4.395035716595974,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 53.9779820678697,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -8743,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x1.5",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9784037038063819,
+        "production": 0.9488092927836766,
+        "best": 0.9565810022825354
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.1822701523846466,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 50.260721506863895,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -4607,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 118.47264805551072,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.9594411022705214,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 57.8120769022475,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -5731,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x1.5",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9832922107325368,
+        "production": 0.9645421529760749,
+        "best": 0.9737138791087947
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.9578331623742109,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 36.438741430831435,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -2031,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 160.80726277642185,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.875005775646188,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 52.8798540526453,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -3675,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 99.11225071225071,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x2",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9497243630367085,
+        "production": 0.8971829834208966,
+        "best": 0.8925152128435241
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 5.72091501931844,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 53.225346308682276,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -16336,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 5.2541379615811845,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 51.101832521456735,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -13970,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x2",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9718877554497073,
+        "production": 0.9378743586074371,
+        "best": 0.9436392256270826
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.8248529822624713,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 50.12090436464756,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -8045,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 117.67155991263269,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.4013396842270227,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 54.74936931008008,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -8862,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x2",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9788723756567247,
+        "production": 0.9560582210683403,
+        "best": 0.9661331098254867
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.2739265831237967,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 37.61569416498995,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -3623,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 160.33269353806782,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.2814154588384428,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 51.91905094207956,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -5850,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 98.87313913989048,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x3",
+      "multiplier": 0.5,
+      "best_baseline": "REORDER_POINT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9282491858126747,
+        "production": 0.864606876546066,
+        "best": 0.8445080172981438
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 8.374116851453085,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 53.85561818650033,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -35492,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 6.364230926660863,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 47.005569886466326,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -25458,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x3",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9595931732839779,
+        "production": 0.9214353722126319,
+        "best": 0.9203698101119396
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.922336317203823,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 49.25690021231423,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -16880,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 116.76799372425965,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.815780107134592,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 48.568677973780325,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -15014,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_HALF@x3",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9702465697353668,
+        "production": 0.9451268886476482,
+        "best": 0.9522521400224235
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.7994429712943294,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 37.68635855385762,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -7886,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 152.45472424319203,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.511968108771867,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 45.77775976000324,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -9922,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 98.50169163847269,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x1.5",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.8990232227181577,
+        "production": 0.8211998558398713,
+        "best": 0.8184414072246403
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 8.05818154935174,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 44.383366417264725,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -16955,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 7.782336687828639,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 43.52533788148952,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -15673,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x1.5",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9451082587119847,
+        "production": 0.8933538484285621,
+        "best": 0.9067117629120346
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.839649579995008,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 41.15898959881129,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -8076,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 117.38769006962005,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 5.175441028342254,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 48.52909319353581,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -10381,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x1.5",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9591315276353118,
+        "production": 0.925096799829965,
+        "best": 0.9424375999186789
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.6693927716632917,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 29.001444854711835,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -3532,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 156.39237785949663,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.4034727805346887,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 45.43828264758497,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -6848,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 97.91494323901408,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x2",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.8825050595907353,
+        "production": 0.799929813084749,
+        "best": 0.7864614210465346
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 9.604363854420072,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 44.97718352107732,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -27373,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 8.257524650598636,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 41.27313908141891,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -22338,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x2",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9364297347207174,
+        "production": 0.8810808784948655,
+        "best": 0.8906140332944921
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 4.581570142622537,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 41.88444167575144,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -12972,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 116.69928825622775,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 5.534885622585195,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 46.54327708219924,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -14803,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x2",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9539662421380434,
+        "production": 0.9173463894624228,
+        "best": 0.9341469564091557
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.9819285728887692,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 30.09623344370861,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -5585,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 153.70276526098093,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.6619852675620623,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 44.305206315182,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -9649,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 98.10303077985542,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x3",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.8588608496022495,
+        "production": 0.7749817586446228,
+        "best": 0.7411974337527362
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 11.766341584951334,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 45.4645475721813,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -50993,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 8.38790909576267,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 37.27657386902878,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -33835,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x3",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9224208503141073,
+        "production": 0.8695142460536385,
+        "best": 0.8636347457777936
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 5.878610453631361,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 43.10929853181077,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -25173,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 115.98274423142479,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 5.290660426046879,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 40.545885401571844,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -21056,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "public",
+      "scenario": "REAL_SINGLE@x3",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9444194799878984,
+        "production": 0.9093849548860138,
+        "best": 0.9193465145663896
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.507296542150883,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 31.08726831421006,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -10962,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 142.94889210071617,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.503452510188465,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 38.66303333824324,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -14183,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 99.48496490803484,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x1.5",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9234165761853058,
+        "production": 0.8949692363373145,
+        "best": 0.9163590300398118
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.7057546145494031,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 8.437905668541756,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -539,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.8447339847991304,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 27.08476912474156,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1193,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x1.5",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9441006152732537,
+        "production": 0.9170104958378574,
+        "best": 0.9416214259862469
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.24791892870068555,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 4.246745195288282,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -240,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 124.95806248689452,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.70901194353963,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 32.64282599215002,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1110,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 99.79068112362373,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x1.5",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9535830618892508,
+        "production": 0.9315779949330438,
+        "best": 0.9498190372783206
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.3764024610930172,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 7.50090155066715,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -223,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 160.01664545187506,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.2005066956206965,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 32.1608040201005,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -879,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 96.43868759589283,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x2",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9356916904559833,
+        "production": 0.9081860967517938,
+        "best": 0.9252758274824473
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.0415862973536028,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 13.939081053175018,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -946,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.750559370418948,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 29.957983193277315,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1609,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x2",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9527942802767276,
+        "production": 0.9289149499781395,
+        "best": 0.949540930483759
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.32533497929686517,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 6.4475025484199815,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -352,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 118.2875950305952,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.387933029858813,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 33.59261939218524,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1371,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x2",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9612812797366458,
+        "production": 0.9425970218347349,
+        "best": 0.9570634981868683
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.42177815497774773,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 9.82330038933813,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -361,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 162.94959278010126,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.8684257901910861,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 32.549283154121866,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1062,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 98.04513668150032,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x3",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9397568750866265,
+        "production": 0.9026358914987811,
+        "best": 0.9207520403088387
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.9004834777787805,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 23.98148148148148,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -2336,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.7120983587845435,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 38.12594205325741,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -3550,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x3",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9566745208025894,
+        "production": 0.9327289181675132,
+        "best": 0.9492307566875657
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.7443764115023677,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 14.661955998072907,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -956,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 115.51837540080572,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.394560263507617,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 35.59568537147012,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -2235,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_HALF@x3",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9645993167717055,
+        "production": 0.9451786747980074,
+        "best": 0.9597563859016901
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.4842930870015416,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 12.034035656401942,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -600,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 160.48424646903615,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.9420641973698083,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 35.42534205829864,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1730,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 98.91187372952291,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x1.5",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9161599710459646,
+        "production": 0.8832066594281578,
+        "best": 0.9089757509952949
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.7184220050669654,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 7.892644135188864,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -594,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.295331161780679,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 28.21506042764177,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1368,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x1.5",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9395222584147666,
+        "production": 0.9076547231270359,
+        "best": 0.9359211002533478
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.3601158161418705,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 5.619881389438008,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -271,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 124.81151832460733,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.1867535287730675,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 34.509112286890065,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1244,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 99.80323201875576,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x1.5",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9498914223669924,
+        "production": 0.9276692001447702,
+        "best": 0.9448968512486428
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.49945711183496666,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 9.064039408866996,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -264,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 159.87002833968532,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.2222222222222254,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 30.723042281711287,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -895,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 96.51622418879056,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x2",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9320397088702004,
+        "production": 0.90140935627395,
+        "best": 0.918473368824422
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.3566340045778391,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 16.640378548895896,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1053,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 3.0630352596250354,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 31.06821442545976,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1721,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x2",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9497080986549392,
+        "production": 0.9242342411850938,
+        "best": 0.9458632307177944
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.384486793714478,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 7.102137767220906,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -395,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 118.00314465408806,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.547385746984543,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 33.62186014935505,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1434,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x2",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9590309389707584,
+        "production": 0.9388035902579533,
+        "best": 0.9536815574929918
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.5349381477766646,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 11.549139367018324,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -422,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 162.58231627008516,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.022734871280507,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 33.05316242908174,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -1128,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 98.02535800312343,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x3",
+      "multiplier": 0.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9320277530920564,
+        "production": 0.8906916259691977,
+        "best": 0.9128598566688136
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 1.9167896423242792,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 21.99663173652695,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -2307,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 4.133612712285872,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 37.816066234056834,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -3936,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x3",
+      "multiplier": 1,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.9496954823771127,
+        "production": 0.9206378971570202,
+        "best": 0.9416320840093597
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.8063398367752939,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 13.814778600363177,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -987,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 115.32400377559814,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.9057585220092497,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 36.613930552701866,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -2592,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 100,
+          "low": null,
+          "high": null
+        }
+      }
+    },
+    {
+      "data": "univ",
+      "scenario": "REAL_SINGLE@x3",
+      "multiplier": 1.5,
+      "best_baseline": "MA30_FIXED_LT/ONE_EACH",
+      "fill": {
+        "candidate": 0.957677349922138,
+        "production": 0.9333240931734242,
+        "best": 0.9522555502107571
+      },
+      "vs_best": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 0.5421799711380904,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 11.355874316939897,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -643,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 160.27805747037408,
+          "low": null,
+          "high": null
+        }
+      },
+      "vs_production": {
+        "wins": 1,
+        "runs": 1,
+        "fill_pp": {
+          "mean": 2.4353256748713803,
+          "low": null,
+          "high": null
+        },
+        "unmet_reduction_pct": {
+          "mean": 36.52482269503546,
+          "low": null,
+          "high": null
+        },
+        "stockout_days": {
+          "mean": -2088,
+          "low": null,
+          "high": null
+        },
+        "cost_ratio_pct": {
+          "mean": 98.94095147023667,
+          "low": null,
+          "high": null
+        }
+      }
+    }
+  ]
+}

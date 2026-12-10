@@ -28,6 +28,8 @@ import { authService } from "@/services/auth";
 import { canAccess, ROUTE_ACCESS } from "@/lib/rbac";
 import { getStatusVariant } from "@/lib/status-registry";
 import { purchaseOrderStatusLabel } from "@/lib/purchase-order-status";
+import { DateRangeFilter } from "./borrow-shared/date-range-filter";
+import { useDateRange } from "./borrow-shared/use-date-range";
 
 const VIEW_OPTIONS: { value: "all" | "my" | "approval"; label: string }[] = [
   { value: "all", label: "Tất cả" },
@@ -140,6 +142,7 @@ export function PurchaseOrdersPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmBulkApprove, setConfirmBulkApprove] = useState(false);
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const dateRange = useDateRange();
   const PAGE_SIZE = 20;
 
   const load = async () => {
@@ -150,6 +153,7 @@ export function PurchaseOrdersPage() {
       if (status !== "ALL") params.status = status;
       if (supplierId) params.supplier_id = supplierId;
       if (warehouseId) params.warehouse_id = warehouseId;
+      Object.assign(params, dateRange.params);
       const [poResp, supplierRows, warehouseRows] = await Promise.all([
         purchaseOrderService.getAll(params),
         supplierService.getAll(),
@@ -186,7 +190,7 @@ export function PurchaseOrdersPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, supplierId, warehouseId, view, page, debouncedSearch]);
+  }, [status, supplierId, warehouseId, view, page, debouncedSearch, dateRange.params.from, dateRange.params.to]);
 
   useEffect(() => {
     void loadCounts();
@@ -205,10 +209,12 @@ export function PurchaseOrdersPage() {
     setPage(1);
   }, [debouncedSearch]);
 
+  useEffect(() => { setPage(1); }, [dateRange.params.from, dateRange.params.to]);
+
   const selectablePendingRows = useMemo(() => rows.filter((row) => row.status === "PENDING_APPROVAL"), [rows]);
   const allSelectableChecked = selectablePendingRows.length > 0 && selectablePendingRows.every((row) => selectedIds.has(row.id));
   const totalCount = counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : null;
-  const hasFilters = status !== "ALL" || !!supplierId || !!warehouseId || !!search.trim() || view !== "all";
+  const hasFilters = status !== "ALL" || !!supplierId || !!warehouseId || !!search.trim() || view !== "all" || dateRange.active;
 
   const toggleRow = (id: string, checked: boolean) => {
     setSelectedIds((prev) => {
@@ -233,6 +239,8 @@ export function PurchaseOrdersPage() {
     setWarehouseId("");
     setSearch("");
     setView("all");
+    dateRange.setFrom("");
+    dateRange.setTo("");
     setPage(1);
   };
 
@@ -374,6 +382,7 @@ export function PurchaseOrdersPage() {
                           {warehouses.map((warehouse) => <SelectItem key={warehouse.id} value={warehouse.id}>{warehouse.code} - {warehouse.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
+                      <DateRangeFilter range={dateRange} label="Ngày tạo" />
                       {hasFilters && (
                         <Button variant="ghost" size="sm" onClick={clearFilters} className="text-muted-foreground">
                           <X className="h-3.5 w-3.5" />Xóa lọc
