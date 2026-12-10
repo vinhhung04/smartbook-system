@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const { purchasingStopError } = require("../services/purchasing-stop.service");
 
 const { prisma } = require("../lib/prisma");
 const { snapshotFromVariant, poItemTitle, poItemCode, isInvoiceFirst } = require("../services/purchase-order-line.service");
@@ -410,6 +411,8 @@ async function normalizePurchaseOrderPayload(tx, body) {
     if (variantCount !== linkedVariantIds.length) {
       return { invalid: true, message: "Có ấn bản không hợp lệ hoặc đã ngừng hoạt động" };
     }
+    const stopped = await purchasingStopError(tx, linkedVariantIds);
+    if (stopped) return { invalid: true, statusCode: 409, message: stopped };
   }
 
   return {

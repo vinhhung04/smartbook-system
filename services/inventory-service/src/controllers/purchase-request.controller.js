@@ -7,6 +7,7 @@ const {
   scopeErrorStatus,
 } = require('../utils/warehouse-scope.utils');
 const { pushToRooms } = require('../lib/socket-emitter');
+const { purchasingStopError } = require('../services/purchasing-stop.service');
 
 const { prisma } = require('../lib/prisma');
 
@@ -54,6 +55,8 @@ async function createPurchaseRequest(req, res) {
       if (!variant) {
         return res.status(404).json({ message: 'Không tìm thấy ấn bản sách' });
       }
+      const stopped = await purchasingStopError(prisma, [book_variant_id]);
+      if (stopped) return res.status(409).json({ message: stopped, code: 'PURCHASING_STOPPED' });
     }
 
     const request = await prisma.purchase_requests.create({
@@ -201,6 +204,8 @@ async function approvePurchaseRequest(req, res) {
     if (request.status !== 'PENDING') {
       return res.status(400).json({ message: `Không thể duyệt yêu cầu ở trạng thái ${request.status}` });
     }
+    const stopped = await purchasingStopError(prisma, [request.book_variant_id]);
+    if (stopped) return res.status(409).json({ message: stopped, code: 'PURCHASING_STOPPED' });
 
     const updated = await prisma.purchase_requests.update({
       where: { id: req.params.id },
@@ -355,6 +360,8 @@ async function convertPurchaseRequestToPO(req, res) {
     if (!variant) {
       return res.status(400).json({ message: 'Ấn bản sách không còn tồn tại' });
     }
+    const stopped = await purchasingStopError(prisma, [resolvedVariantId]);
+    if (stopped) return res.status(409).json({ message: stopped, code: 'PURCHASING_STOPPED' });
 
     const dateStr = vnDateStamp();
     const suffix = Math.random().toString(36).substring(2, 8).toUpperCase();

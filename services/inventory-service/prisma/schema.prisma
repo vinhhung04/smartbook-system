@@ -135,6 +135,9 @@ model books {
   country_of_origin String?           @db.VarChar(100)
   default_language  String?           @db.VarChar(10)
   is_active         Boolean           @default(true)
+  /// "Ngừng nhập": still lendable, but no new purchase requests, RFQs or purchase orders.
+  purchasing_stopped_at  DateTime?    @db.Timestamptz(6)
+  purchasing_stop_reason String?      @db.VarChar(500)
   metadata          Json              @default("{}")
   created_at        DateTime          @default(now()) @db.Timestamptz(6)
   updated_at        DateTime          @default(now()) @db.Timestamptz(6)

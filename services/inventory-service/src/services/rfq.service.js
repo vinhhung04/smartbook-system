@@ -5,6 +5,7 @@
 
 const { snapshotFromVariant } = require("./purchase-order-line.service");
 const { vnDateStamp } = require("../utils/date-stamp");
+const { purchasingStopError } = require("./purchasing-stop.service");
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_COST = 9999999999.99; // Decimal(12, 2)
@@ -166,7 +167,10 @@ async function loadRequestsForCreate(db, input) {
     where: { purchase_request_id: { in: input.purchase_request_ids }, rfqs: { status: "OPEN" } },
     select: { purchase_request_id: true },
   });
-  return validateRequestsForRfq(requests, input.purchase_request_ids, new Set(open.map((row) => row.purchase_request_id)));
+  const plan = validateRequestsForRfq(requests, input.purchase_request_ids, new Set(open.map((row) => row.purchase_request_id)));
+  const stopped = await purchasingStopError(db, plan.items.map((item) => item.variant_id));
+  if (stopped) throw new RfqError(stopped, 409);
+  return plan;
 }
 
 async function createRfq(db, input, plan, userId) {
@@ -357,6 +361,8 @@ async function awardRfq(db, rfqId, awards, userId) {
     const quotes = await tx.rfq_quotes.findMany({ where: { rfq_item_id: { in: items.map((i) => i.id) } } });
     const active = await tx.suppliers.findMany({ where: { id: { in: [...new Set(quotes.map((q) => q.supplier_id))] }, status: "ACTIVE" }, select: { id: true } });
     const plan = planAward(rfq, items, quotes, awards, new Set(active.map((s) => s.id)));
+    const stopped = await purchasingStopError(tx, plan.flatMap((group) => group.lines.map((line) => line.item.variant_id)));
+    if (stopped) throw new RfqError(stopped, 409);
     // claim the RFQ first, so a double click cannot create the orders twice
     const claimed = await tx.rfqs.updateMany({ where: { id: rfqId, status: "OPEN" }, data: { status: "AWARDED", awarded_at: new Date(), updated_at: new Date() } });
     if (claimed.count !== 1) throw new RfqError("Yêu cầu báo giá đã đóng", 409);
