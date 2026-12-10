@@ -37,6 +37,12 @@ export async function getCatalogPage(params: CustomerCatalogSearchParams, page: 
   };
 }
 
+/** Every branch readers can pick up from (GET /public/catalog/branches), names only. */
+export async function getPublicBranches(): Promise<Array<{ id: string; name: string }>> {
+  const result = await apiFetch<{ data: Array<{ id: string; name: string }> }>('/public/catalog/branches');
+  return (result.data ?? []).map((branch) => ({ id: branch.id, name: branch.name }));
+}
+
 export async function getCatalogBookById(id: string): Promise<CustomerCatalogBook> {
   const book = await apiFetch<PublicCatalogBook>(`/public/catalog/books/${id}`);
   return toCustomerCatalogBook(book);

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import axios from 'axios';
 import { Bell, BellRing, Heart, MapPin, Sparkles, Star } from 'lucide-react';
 import { toast } from 'sonner';
-import { publicCatalogService, type PublicBookDetail } from '@/services/public-catalog';
+import { publicCatalogService, type PublicBookDetail, type PublicBranch } from '@/services/public-catalog';
 import { customerBorrowService } from '@/services/customer-borrow';
 import { getApiErrorMessage } from '@/services/api';
 import { useAuthUser } from '@/hooks/useAuthUser';
@@ -49,6 +49,9 @@ export function PublicBookDetailPage() {
   const [wishlistBusy, setWishlistBusy] = useState(false);
   const [alertOn, setAlertOn] = useState(false);
   const [alertBusy, setAlertBusy] = useState(false);
+  const [publicBranches, setPublicBranches] = useState<PublicBranch[]>([]);
+  const [branchAlerts, setBranchAlerts] = useState<Set<string>>(() => new Set());
+  const [branchAlertBusy, setBranchAlertBusy] = useState<string | null>(null);
   const { target, requestReserve, closeReserve } = useReserveAction();
   const resumedReserve = useRef(false);
 
@@ -76,9 +79,18 @@ export function PublicBookDetailPage() {
       .then((res) => setInWishlist(Array.isArray(res?.data) && res.data.some((item: { book_id: string }) => item.book_id === id)))
       .catch(() => {});
     customerBorrowService.getMyAvailabilityAlerts()
-      .then((res) => setAlertOn(Array.isArray(res?.data) && res.data.some((item: { book_id: string; status: string }) => item.book_id === id && item.status === 'ACTIVE')))
+      .then((res) => {
+        const mine = (Array.isArray(res?.data) ? res.data : [])
+          .filter((item: { book_id: string; status: string }) => item.book_id === id && item.status === 'ACTIVE');
+        setAlertOn(mine.some((item: { warehouse_id?: string | null }) => !item.warehouse_id));
+        setBranchAlerts(new Set(mine.filter((item: { warehouse_id?: string | null }) => item.warehouse_id).map((item: { warehouse_id: string }) => item.warehouse_id)));
+      })
       .catch(() => {});
   }, [id, isCustomer]);
+
+  useEffect(() => {
+    publicCatalogService.getBranches().then(setPublicBranches).catch(() => { /* the per-branch list just stays hidden */ });
+  }, []);
 
   // Back from login with ?reserve=1: continue the reservation the reader started.
   useEffect(() => {
@@ -154,6 +166,35 @@ export function PublicBookDetailPage() {
     }
   };
 
+  // "Báo khi chi nhánh này có sách": only that branch's restock notifies.
+  const toggleBranchAlert = async (branch: PublicBranch) => {
+    if (!isAuthenticated) {
+      navigate(buildLoginUrl(`/books/${id}`));
+      return;
+    }
+    if (!isCustomer) {
+      toast.info('Thông báo khi có sách dành cho tài khoản bạn đọc.');
+      return;
+    }
+    const on = branchAlerts.has(branch.id);
+    try {
+      setBranchAlertBusy(branch.id);
+      if (on) await customerBorrowService.unsubscribeAvailabilityAlert(id, branch.id);
+      else await customerBorrowService.subscribeAvailabilityAlert(id, branch.id);
+      setBranchAlerts((current) => {
+        const next = new Set(current);
+        if (on) next.delete(branch.id);
+        else next.add(branch.id);
+        return next;
+      });
+      toast.success(on ? `Đã tắt thông báo tại ${branch.name}` : `Sẽ báo cho bạn khi ${branch.name} có sách`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Chưa cập nhật được thông báo'));
+    } finally {
+      setBranchAlertBusy(null);
+    }
+  };
+
   if (status === 'loading' && !book) return <DetailSkeleton />;
   if (status === 'not-found') {
     return (
@@ -197,6 +238,8 @@ export function PublicBookDetailPage() {
       {alertOn ? 'Đã bật thông báo' : 'Báo khi có sách'}
     </button>
   );
+
+  const emptyBranches = publicBranches.filter((branch) => !book.pickup_branches.some((pickup) => pickup.warehouse_id === branch.id));
 
   const description = (book.description || '').trim();
   const isLong = description.length > DESCRIPTION_PREVIEW_CHARS;
@@ -324,6 +367,36 @@ export function PublicBookDetailPage() {
                   {inWishlist ? 'Đã yêu thích' : 'Yêu thích'}
                 </button>
               </div>
+              {emptyBranches.length > 0 ? (
+                <div className="mt-4 border-t border-border pt-3" data-testid="branch-alerts">
+                  <p className="text-[12.5px] font-medium text-muted-foreground">Chi nhánh đang hết sách</p>
+                  <ul className="mt-2 space-y-1.5">
+                    {emptyBranches.map((branch) => {
+                      const on = branchAlerts.has(branch.id);
+                      return (
+                        <li key={branch.id} className="flex items-center gap-2 text-[13.5px]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          <Link to={`/branches/${branch.id}`} className="flex-1 hover:text-indigo-700 hover:underline dark:hover:text-indigo-300">{branch.name}</Link>
+                          <button
+                            type="button"
+                            onClick={() => void toggleBranchAlert(branch)}
+                            disabled={branchAlertBusy === branch.id}
+                            aria-pressed={isCustomer ? on : undefined}
+                            aria-label={`${on ? 'Tắt' : 'Bật'} thông báo khi ${branch.name} có sách`}
+                            className={cn(
+                              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 disabled:opacity-60',
+                              on ? 'border-indigo-300 text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300' : 'border-border hover:bg-muted',
+                            )}
+                          >
+                            {on ? <BellRing className="h-3.5 w-3.5" aria-hidden="true" /> : <Bell className="h-3.5 w-3.5" aria-hidden="true" />}
+                            {on ? 'Đã bật' : 'Báo khi có'}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
               {!isAuthenticated ? (
                 <p className="mt-3 text-[12.5px] text-muted-foreground">
                   {book.reservable ? 'Cần đăng nhập để đặt trước.' : 'Cần đăng nhập để nhận thông báo.'} Sau khi đăng nhập, bạn sẽ quay lại đúng cuốn sách này.

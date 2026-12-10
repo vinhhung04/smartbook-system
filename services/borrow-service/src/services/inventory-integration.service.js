@@ -244,6 +244,17 @@ async function getBookPublicAvailability({ bookId, requestId }) {
   }
 }
 
+/** A branch readers can pick up from (the public catalog's branch), or null. */
+async function getPublicBranch({ warehouseId, requestId }) {
+  try {
+    return await requestInventory(`/public/catalog/branches/${encodeURIComponent(warehouseId)}`,
+      { method: 'GET', headers: { ...correlationHeader(requestId) } });
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+}
+
 async function getBookVariantIds({ bookId, requestId }) {
   const result = await requestInventory(
     `/api/borrow-integration/books/${encodeURIComponent(bookId)}/variant-ids`,
@@ -283,6 +294,7 @@ module.exports = {
   getReturnLocations,
   getVariantPublicAvailability,
   getBookPublicAvailability,
+  getPublicBranch,
   getBookVariantIds,
   checkAvailability,
   reserveStock,

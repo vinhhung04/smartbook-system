@@ -34,7 +34,7 @@ export default function CustomerSavedBooksScreen() {
       const books = (await Promise.all(chunks.map(getCatalogBooksByIds))).flat();
       if (requestId !== requestRef.current) return;
       const byId = new Map(books.map((book) => [book.id, book]));
-      const alertIds = new Set(alerts.data.filter((a) => a.status === 'ACTIVE').map((a) => a.book_id));
+      const alertIds = new Set(alerts.data.filter((a) => a.status === 'ACTIVE' && !a.warehouse_id).map((a) => a.book_id));
       setRows(ids.flatMap((id) => (byId.has(id) ? [{ book: byId.get(id)!, alert: alertIds.has(id) }] : [])));
       // Saved books no longer in the public catalog are counted, not shown as broken cards.
       setMissing(ids.filter((id) => !byId.has(id)).length);

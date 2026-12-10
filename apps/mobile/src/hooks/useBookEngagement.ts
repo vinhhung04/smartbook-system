@@ -12,14 +12,18 @@ import { useSubmitLock } from '../lib/submitLock';
 export function useBookEngagement(bookId: string | undefined) {
   const [saved, setSaved] = useState<boolean | null>(null);
   const [alertActive, setAlertActive] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<'wishlist' | 'alert' | null>(null);
+  /** branches with an ACTIVE per-branch alert; null until loaded */
+  const [branchAlerts, setBranchAlerts] = useState<Set<string> | null>(null);
+  const [busy, setBusy] = useState<'wishlist' | 'alert' | `branch:${string}` | null>(null);
   const lock = useSubmitLock();
 
   const load = useCallback(async () => {
     if (!bookId) return;
     const [wishlist, alerts] = await Promise.allSettled([engagementApi.getMyWishlist(), engagementApi.getMyAvailabilityAlerts()]);
     setSaved(wishlist.status === 'fulfilled' ? wishlist.value.data.some((entry) => entry.book_id === bookId) : null);
-    setAlertActive(alerts.status === 'fulfilled' ? alerts.value.data.some((alert) => alert.book_id === bookId && alert.status === 'ACTIVE') : null);
+    const mine = alerts.status === 'fulfilled' ? alerts.value.data.filter((alert) => alert.book_id === bookId && alert.status === 'ACTIVE') : null;
+    setAlertActive(mine ? mine.some((alert) => !alert.warehouse_id) : null);
+    setBranchAlerts(mine ? new Set(mine.flatMap((alert) => (alert.warehouse_id ? [alert.warehouse_id] : []))) : null);
   }, [bookId]);
 
   useEffect(() => {
@@ -66,5 +70,29 @@ export function useBookEngagement(bookId: string | undefined) {
     });
   }, [bookId, alertActive, lock, load]);
 
-  return { saved, alertActive, busy, toggleWishlist, toggleAlert, reload: load };
+  const toggleBranchAlert = useCallback(async (warehouseId: string, branchName: string) => {
+    if (!bookId || branchAlerts === null) return;
+    const on = branchAlerts.has(warehouseId);
+    await lock.run(async () => {
+      setBusy(`branch:${warehouseId}`);
+      try {
+        if (on) await engagementApi.unsubscribeAvailabilityAlert(bookId, warehouseId);
+        else await engagementApi.subscribeAvailabilityAlert(bookId, warehouseId);
+        setBranchAlerts((current) => {
+          const next = new Set(current ?? []);
+          if (on) next.delete(warehouseId);
+          else next.add(warehouseId);
+          return next;
+        });
+        if (!on) Alert.alert('Đã đăng ký', `Thư viện sẽ gửi thông báo cho bạn khi ${branchName} có sách.`);
+      } catch (err) {
+        Alert.alert(err instanceof ApiError && err.status === 409 ? 'Chi nhánh đã có sách' : 'Chưa đăng ký được', err instanceof ApiError ? err.message : 'Vui lòng thử lại.');
+        await load();
+      } finally {
+        setBusy(null);
+      }
+    });
+  }, [bookId, branchAlerts, lock, load]);
+
+  return { saved, alertActive, branchAlerts, busy, toggleWishlist, toggleAlert, toggleBranchAlert, reload: load };
 }
