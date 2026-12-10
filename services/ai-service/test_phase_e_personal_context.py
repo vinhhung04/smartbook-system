@@ -49,6 +49,7 @@ class PersonalContextSelectionTest(unittest.TestCase):
             ("Tôi muốn biết giờ mở cửa và wifi", "GENERAL_QUERY", set()),  # "tôi" alone loads nothing
             ("Phí phạt trễ hạn tính thế nào?", "FINE_SUMMARY_QUERY", set()),  # policy -> documents only
             ("Sách này phát hành năm nào?", "BOOK_SEARCH_QUERY", set()),  # "phát" is not "phạt"
+            ("Đơn PO-20261125-JWN7BH đang ở trạng thái nào?", "GENERAL_QUERY", {"supplier_orders"}),
         ]
         for question, intent, expected in cases:
             with self.subTest(question):
@@ -228,6 +229,13 @@ class OwnTasksQuestionTests(unittest.TestCase):
             self.assertTrue(intent.asks_about_own_data(m), m)
             self.assertIn("tasks", upc.select_personal_topics(m, None), m)
         self.assertFalse(intent.asks_about_own_data("Tôi cần làm gì để gia hạn thẻ?"))
+
+    def test_a_record_named_by_its_number_is_answered_from_own_data(self):
+        import intent
+        summary = "📦 Đơn đặt hàng của NCC (1 đơn):\n  - PO-20261125-JWN7BH [RECEIVED], gửi NCC: ACKNOWLEDGED"
+        self.assertTrue(intent.names_loaded_record("Đơn PO-20261125-JWN7BH đang ở trạng thái nào?", summary))
+        self.assertFalse(intent.names_loaded_record("Đơn PO-20990101-XXXXXX đang ở trạng thái nào?", summary))
+        self.assertFalse(intent.names_loaded_record("Thư viện có chỗ đậu xe không?", summary))
 
 
 class LibrarianFineTotalsTests(unittest.TestCase):

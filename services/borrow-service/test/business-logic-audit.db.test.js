@@ -330,3 +330,27 @@ test('SB02: overdue sweep preserves the rate of an expired but still ACTIVE memb
   const fine = await prisma.fines.findFirst({ where: { loan_item_id: items[0].id, fine_type: 'OVERDUE' } });
   assert.equal(Number(fine.amount), 15000);
 });
+
+async function overdueLoanWithRenewalRequest() {
+  const { customer, loan, items } = await fixture(1);
+  await prisma.loan_items.update({ where: { id: items[0].id }, data: { status: 'OVERDUE' } });
+  await prisma.loan_transactions.update({ where: { id: loan.id }, data: { status: 'OVERDUE' } });
+  await prisma.customer_notifications.create({ data: { customer_id: customer.id, channel: 'IN_APP', template_code: 'LOAN_RENEWAL_REQUEST', body: 'renew', reference_type: 'LOAN', reference_id: loan.id } });
+  return { loan, item: items[0] };
+}
+test('renewing an overdue loan past today puts the copy and the loan back on time', options, async () => {
+  const { loan, item } = await overdueLoanWithRenewalRequest();
+  const response = await invoke(loans.reviewLoanRenewal, loan.id, { decision: 'APPROVE', extension_days: 7 });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  const storedItem = await prisma.loan_items.findUnique({ where: { id: item.id } });
+  assert.equal(storedItem.status, 'BORROWED');
+  assert.ok(storedItem.due_date > new Date());
+  assert.equal((await prisma.loan_transactions.findUnique({ where: { id: loan.id } })).status, 'BORROWED');
+});
+test('a renewal that still ends before today leaves the loan overdue', options, async () => {
+  const { loan, item } = await overdueLoanWithRenewalRequest();
+  const response = await invoke(loans.reviewLoanRenewal, loan.id, { decision: 'APPROVE', extension_days: 1 });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal((await prisma.loan_items.findUnique({ where: { id: item.id } })).status, 'OVERDUE');
+  assert.equal((await prisma.loan_transactions.findUnique({ where: { id: loan.id } })).status, 'OVERDUE');
+});
