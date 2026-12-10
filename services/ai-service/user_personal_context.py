@@ -101,7 +101,8 @@ _TOPIC_KEYWORDS: dict[str, tuple[str, ...]] = {
     "analytics": ("tong quan", "kpi", "chi so", "bao cao"),
     "stock": ("ton kho", "het hang", "sap het", "nhap them"),
     "supplier_orders": ("don hang", "don dat hang", "purchase order", "giao hang", "hoa don", "bao thieu",
-                        "thieu hang", "xac nhan don", "phieu giao", "giao du", "da giao", "cho xac nhan"),
+                        "thieu hang", "xac nhan don", "phieu giao", "giao du", "da giao", "cho xac nhan",
+                        "po"),  # an order named by its number: "Đơn PO-20261125-JWN7BH ..."
 }
 # An explicit request for one's whole account loads every topic of the role.
 _WHOLE_ACCOUNT = ("tai khoan cua toi", "thong tin cua toi", "ho so cua toi", "tinh hinh cua toi",
