@@ -17,6 +17,8 @@ import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { type StageTab } from './borrow-shared/stage-tabs';
 import { ListFooter } from './borrow-shared/list-footer';
 import { sumCounts, useServerList } from './borrow-shared/use-server-list';
+import { DateRangeFilter } from './borrow-shared/date-range-filter';
+import { useDateRange } from './borrow-shared/use-date-range';
 
 const customerStatuses: CustomerStatus[] = ['ACTIVE', 'SUSPENDED', 'BLOCKED', 'INACTIVE'];
 const PAGE_SIZE = 20;
@@ -59,10 +61,11 @@ const initialFormState: CustomerFormState = {
 
 export function BorrowCustomersPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | CustomerStatus>('ALL');
+  const dateRange = useDateRange();
   const list = useServerList(borrowService.getCustomers, {
     pageSize: PAGE_SIZE,
     errorMessage: 'Không tải được danh sách khách hàng',
-    params: statusFilter === 'ALL' ? {} : { status: statusFilter },
+    params: { ...(statusFilter === 'ALL' ? {} : { status: statusFilter }), ...dateRange.params },
   });
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -298,6 +301,7 @@ export function BorrowCustomersPage() {
                 onSearchChange={list.setSearch}
                 searchPlaceholder="Tìm tên, mã khách, email, số điện thoại..."
                 showSearchClear
+                filters={<DateRangeFilter range={dateRange} label="Ngày tạo" />}
               />
             </div>
 

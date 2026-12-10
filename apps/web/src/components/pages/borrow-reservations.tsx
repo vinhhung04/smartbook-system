@@ -20,6 +20,8 @@ import { ListFooter } from './borrow-shared/list-footer';
 import { BorrowFormDialog, type BorrowFormMode } from './borrow-shared/borrow-form-dialog';
 import { ReadyPickDialog } from './borrow-shared/ready-pick-dialog';
 import { sumCounts, useServerList } from './borrow-shared/use-server-list';
+import { DateRangeFilter } from './borrow-shared/date-range-filter';
+import { useDateRange } from './borrow-shared/use-date-range';
 import { useBookTitles } from './borrow-shared/use-book-titles';
 
 const PAGE_SIZE = 15;
@@ -73,6 +75,7 @@ export function BorrowReservationsPage() {
   const tab: TabKey = isTabKey(tabParam) ? tabParam : 'all';
   const activeTab = TABS.find((item) => item.key === tab) ?? TABS[0];
 
+  const dateRange = useDateRange();
   const list = useServerList(borrowService.getReservations, {
     pageSize: PAGE_SIZE,
     errorMessage: 'Không tải được danh sách đặt trước',
@@ -80,6 +83,7 @@ export function BorrowReservationsPage() {
       ...(activeTab.statuses.length ? { status: activeTab.statuses.join(',') } : {}),
       // Working stages: what lapses first comes first. Otherwise newest first.
       ...(activeTab.key !== 'all' && activeTab.key !== 'done' ? { sort: 'expires_at' } : {}),
+      ...dateRange.params,
     },
   });
   const bookTitle = useBookTitles();
@@ -319,6 +323,7 @@ export function BorrowReservationsPage() {
                   onSearchChange={list.setSearch}
                   searchPlaceholder="Tìm đặt trước..."
                   showSearchClear
+                  filters={<DateRangeFilter range={dateRange} label="Ngày đặt" />}
                 />
               </div>
 
